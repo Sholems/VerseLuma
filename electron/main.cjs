@@ -12,6 +12,7 @@ const { readEasyWorshipSongs } = require('./easyworship-songs.cjs')
 const { PresentationServer } = require('./web-server.cjs')
 const { MediaStore, exportPowerPoint, importKind, IMAGE_EXTENSIONS: MEDIA_IMAGE_EXTENSIONS, VIDEO_EXTENSIONS: MEDIA_VIDEO_EXTENSIONS } = require('./media-store.cjs')
 const { OfflineSpeechService } = require('./offline-speech.cjs')
+const { AppLogger } = require('./app-logger.cjs')
 
 const VOSK_MODEL_SCHEME = 'vosk-model'
 const MEDIA_SCHEME = 'sw-media'
@@ -52,6 +53,7 @@ let bibleLibrary = null
 let jsonStore = null
 let webServer = null
 let mediaStore = null
+let logger = { info() {}, error() {} }
 // Set when the app did not quit normally last time (a power cut or crash), so the operator window can recover.
 let wasRunning = false
 
@@ -296,6 +298,14 @@ function secureWindowOptions(overrides = {}) {
   }
 }
 
+function monitorWindow(window, kind) {
+  window.webContents.on('did-fail-load', (_event, code, description, url, isMainFrame) => {
+    if (isMainFrame) logger.error('window.load-failed', { kind, code, description, url })
+  })
+  window.webContents.on('render-process-gone', (_event, details) => logger.error('window.renderer-gone', { kind, ...details }))
+  window.on('unresponsive', () => logger.error('window.unresponsive', { kind }))
+}
+
 function createOperatorWindow() {
   operatorWindow = new BrowserWindow(secureWindowOptions({
     title: 'Spoken Word Presenter',
@@ -306,6 +316,7 @@ function createOperatorWindow() {
   }))
 
   operatorWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  monitorWindow(operatorWindow, 'operator')
   operatorWindow.once('ready-to-show', () => operatorWindow.show())
   operatorWindow.on('closed', () => {
     operatorWindow = null
@@ -366,6 +377,7 @@ function openPresentationWindow(kind, preferredId) {
   else outputWindow = window
 
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  monitorWindow(window, kind)
   window.once('ready-to-show', () => window.show())
   window.webContents.on('did-finish-load', () => {
     const payload = kind === 'stage' ? stagePayload : currentPayload
@@ -407,6 +419,8 @@ function identifyDisplays() {
 
 app.whenReady().then(() => {
   if (!isFirstInstance) return
+  logger = new AppLogger(path.join(app.getPath('userData'), 'logs'))
+  logger.info('app.start', { version: app.getVersion(), packaged: app.isPackaged })
   configurePermissions()
   registerVoskModelProtocol()
   backgroundLibrary = new BackgroundLibrary(path.join(app.getPath('userData'), 'backgrounds'))
@@ -469,8 +483,13 @@ app.whenReady().then(() => {
   })
 
   createOperatorWindow()
-  speechService.start().catch(() => {})
+  speechService.start().catch(error => logger.error('speech.start-failed', error))
 })
 
-app.on('before-quit', () => speechService?.stop())
+process.on('uncaughtExceptionMonitor', error => logger.error('process.uncaught-exception', error))
+process.on('unhandledRejection', error => logger.error('process.unhandled-rejection', error))
+app.on('before-quit', () => {
+  logger.info('app.stop')
+  speechService?.stop()
+})
 app.on('window-all-closed', () => app.quit())

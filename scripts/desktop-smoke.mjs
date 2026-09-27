@@ -134,7 +134,23 @@ try {
   )
   if (!outputReady) throw new Error('Projector window did not receive the Scripture payload')
 
-  console.log('Desktop smoke test passed: live microphone recognition, offline speech, operator, projector, and Scripture handoff are working.')
+  await evaluate(operator, 'window.spokenWordDesktop.openStage()')
+  const stagePages = await waitForPages(items => items.some(page => page.url.endsWith('/stage.html')))
+  const stage = stagePages.find(page => page.url.endsWith('/stage.html'))
+  await evaluate(operator, `window.spokenWordDesktop.sendToStage({
+    current: { heading: 'John 1:1 · KJV', verses: [{ number: 1, text: 'In the beginning was the Word.' }] },
+    next: { heading: 'John 1:2 · KJV', verses: [{ number: 2, text: 'The same was in the beginning with God.' }] },
+    screen: 'Projector · John 1:1',
+    message: { id: 1, text: 'Two minutes left' }
+  })`)
+  const stageReady = await waitForEvaluation(stage, `({
+    current: document.querySelector('#currentText')?.textContent,
+    next: document.querySelector('#nextText')?.textContent,
+    message: document.querySelector('#message')?.textContent
+  })`, value => value?.current?.includes('In the beginning') && value?.next?.includes('The same was') && value?.message === 'Two minutes left')
+  if (!stageReady?.current?.includes('In the beginning')) throw new Error(`Stage display did not receive its feed: ${JSON.stringify(stageReady)}`)
+
+  console.log('Desktop smoke test passed: live microphone recognition, offline speech, operator, projector, stage display, and Scripture handoff are working.')
 } finally {
   rmSync(speechSample, { force: true })
   if (process.platform === 'win32') {
