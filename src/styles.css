@@ -41,12 +41,6 @@ kbd { display: inline-grid; place-items: center; min-width: 20px; height: 19px; 
 /* Top bar */
 .topbar { display: flex; align-items: center; gap: 20px; padding: 0 18px; border-bottom: 1px solid var(--line); background: linear-gradient(180deg, #121720, #0e1218); }
 .brand { display: flex; align-items: center; gap: 11px; min-width: 330px; }
-.brand-mark { position: relative; width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(145deg, var(--accent-strong), #b9771c); box-shadow: 0 4px 14px rgba(227,170,62,.25); }
-.brand-mark::before, .brand-mark::after { content: ""; position: absolute; background: var(--accent-ink); border-radius: 2px; }
-.brand-mark::before { left: 13.5px; top: 6px; width: 3px; height: 18px; }
-.brand-mark::after { left: 8px; top: 11px; width: 14px; height: 3px; }
-.brand strong { display: block; font-size: 14.5px; letter-spacing: .01em; }
-.brand small { display: block; color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
 .topbar-status { display: flex; align-items: center; gap: 9px; color: var(--muted); font-size: 12.5px; }
 .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); }
 .status-dot.on { background: var(--preview); box-shadow: 0 0 0 4px rgba(45,189,110,.15); }
@@ -191,7 +185,7 @@ input[type="range"]:disabled { opacity: .35; }
 .swatches button.auto { background: conic-gradient(#fff 0 25%, #1d1a16 0 50%, #f2cf78 0 75%, #6fa3ff 0); }
 .swatches button.active { box-shadow: 0 0 0 2px var(--accent); }
 .switches { display: grid; gap: 10px; margin-top: 14px; }
-.switch { display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 13px; cursor: pointer; }
+.switch { position: relative; display: flex; align-items: center; gap: 10px; color: var(--text); font-size: 13px; cursor: pointer; }
 .switch input { position: absolute; opacity: 0; pointer-events: none; }
 .switch span { position: relative; width: 32px; height: 18px; border-radius: 10px; background: var(--raised); border: 1px solid var(--line-strong); transition: background .15s; }
 .switch span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); transition: transform .15s, background .15s; }
@@ -457,3 +451,34 @@ input[type="range"]:disabled { opacity: .35; }
 .chords-row { grid-template-columns: 1fr auto !important; align-items: center; }
 .follow-button { margin-right: auto; }
 .follow-button.active { border-color: var(--preview); background: rgba(45,189,110,.14); color: #7be3a8; }
+
+/* Church branding */
+[hidden] { display: none !important; }
+.logo-picker { display: flex; gap: 12px; align-items: center; margin-top: 10px; }
+.logo-preview { flex: none; display: grid; place-items: center; width: 116px; height: 72px; border: 1px dashed var(--line-strong); border-radius: 10px; background: repeating-conic-gradient(#1a2029 0% 25%, #141920 0% 50%) 50% / 14px 14px; overflow: hidden; }
+.logo-preview img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.logo-preview span { color: var(--faint); font-size: 11.5px; }
+.logo-actions { display: grid; justify-items: start; gap: 6px; }
+.logo-actions small { color: var(--faint); font-size: 11.5px; line-height: 1.4; }
+.brand-logo { display: block; height: 30px; width: auto; }
+
+/* Faster Bible selection */
+.version-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.version-chip { min-width: 46px; height: 28px; padding: 0 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--bg); color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .03em; }
+.version-chip:hover { color: var(--text); border-color: #3a4556; }
+.version-chip.active { border-color: var(--accent); background: rgba(227,170,62,.14); color: var(--accent-strong); }
+.finder-hint .link-button { font-size: 12px; }
+.chapter-steps { display: inline-flex; gap: 4px; margin-left: 8px; }
+.chapter-steps button { width: 26px; height: 24px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--raised); color: var(--text); font-size: 15px; line-height: 1; }
+.chapter-steps button:disabled { opacity: .35; }
+.browse-tip { grid-column: 1 / -1; margin: 6px 0 0; color: var(--faint); font-size: 11.5px; }
+.notes-dialog { width: min(680px, calc(100vw - 32px)); }
+.notes-body { display: grid; gap: 12px; padding: 0 18px 12px; }
+.notes-body textarea { width: 100%; box-sizing: border-box; min-height: 140px; padding: 10px 12px; border: 1px solid var(--line-strong); border-radius: 9px; background: var(--bg); color: var(--text); font-family: inherit; font-size: 13.5px; line-height: 1.5; resize: vertical; }
+.notes-found { display: grid; gap: 6px; max-height: 300px; overflow-y: auto; }
+.notes-item { display: grid; gap: 2px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); text-align: left; }
+.notes-item:hover { border-color: var(--line-strong); }
+.notes-item.active { border-color: var(--accent); box-shadow: inset 2px 0 0 var(--accent); }
+.notes-item strong { font-size: 13.5px; }
+.notes-item small { color: var(--muted); font-family: var(--serif); font-size: 12.5px; }
+.notes-dialog .dialog-foot .hint { flex: 1; padding: 0; }

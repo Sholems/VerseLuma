@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-const executable = resolve('release', 'win-unpacked', 'Spoken Word Presenter.exe')
+const executable = resolve('release', 'win-unpacked', 'VerseLuma.exe')
 const debugPort = 9333
 const speechSample = resolve(tmpdir(), 'spoken-word-desktop-smoke.wav')
 const userDataDirectory = mkdtempSync(join(tmpdir(), 'spoken-word-smoke-profile-'))
@@ -116,6 +116,18 @@ try {
     throw new Error(`Live microphone recognition did not detect Scripture: ${JSON.stringify(liveRecognition)}`)
   }
 
+  await evaluate(operator, `(() => {
+    const input = document.querySelector('#referenceInput')
+    input.value = 'Romans 8:28'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+  })()`)
+  const searchPreview = await waitForEvaluation(operator, "document.querySelector('#detectedReference')?.textContent", value => value?.startsWith('Romans 8:28 ·'))
+  if (!searchPreview?.startsWith('Romans 8:28 ·')) throw new Error(`Keyboard search did not preview Scripture: ${searchPreview}`)
+  await evaluate(operator, `document.querySelector('#referenceInput').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true }))`)
+  const searchLive = await waitForEvaluation(operator, "document.querySelector('#liveReference')?.textContent", value => value?.startsWith('Romans 8:28'))
+  if (!searchLive?.startsWith('Romans 8:28')) throw new Error(`Shift+Enter did not send the preview live: ${searchLive}`)
+
   await evaluate(operator, 'window.spokenWordDesktop.openOutput()')
   const outputPages = await waitForPages(items => items.some(page => page.url.endsWith('/output.html')))
   const output = outputPages.find(page => page.url.endsWith('/output.html'))
@@ -125,7 +137,7 @@ try {
     slide: { reference: 'John 1:1', translation: 'KJV', verses: [{ number: 1, text: 'In the beginning was the Word.' }] },
     style: { backgroundId: 'midnight', font: 'sitka', size: 100, bold: false, effect: 'shadow', align: 'center', referencePosition: 'below', verseNumbers: true, versesPerSlide: 'auto', textColor: 'auto', dim: 35 },
     background: { id: 'midnight', kind: 'gradient', text: '#ffffff', css: '#0b2344' },
-    churchName: 'SPOKEN WORD'
+    branding: { name: 'VerseLuma test', line: 'Welcome', logoUrl: null, layout: 'name', corner: 'off', cornerSize: 9, cornerOpacity: 85, logoCard: false }
   })`)
   const outputReady = await waitForEvaluation(
     output,
@@ -146,8 +158,8 @@ try {
     heading: document.querySelector('#currentHeading')?.textContent,
     current: document.querySelector('#currentText')?.textContent,
     message: document.querySelector('#message')?.textContent
-  })`, value => value?.heading?.startsWith('John 3:16') && value?.current && !value.current.includes('Nothing on the projector') && value?.message === 'Two minutes left')
-  if (!stageReady?.heading?.startsWith('John 3:16')) throw new Error(`Stage display did not receive its feed: ${JSON.stringify(stageReady)}`)
+  })`, value => value?.heading?.startsWith('Romans 8:28') && value?.current && !value.current.includes('Nothing on the projector') && value?.message === 'Two minutes left')
+  if (!stageReady?.heading?.startsWith('Romans 8:28')) throw new Error(`Stage display did not receive its feed: ${JSON.stringify(stageReady)}`)
 
   console.log('Desktop smoke test passed: live microphone recognition, offline speech, operator, projector, stage display, and Scripture handoff are working.')
 } finally {

@@ -178,12 +178,32 @@ function buildVideo(slide, playVideo) {
   return content
 }
 
-function buildLogo(churchName) {
+// The logo screen: the church's logo and/or name, with a short line such as "Welcome" underneath.
+function buildLogo(branding = {}) {
   const content = element('div', 'stage-content logo')
   const body = element('div', 'stage-body')
-  body.append(element('p', 'stage-logo-name', churchName || 'SPOKEN WORD'), element('p', 'stage-logo-welcome', 'Welcome'))
+  const layout = branding.logoUrl ? branding.layout : 'name'
+  if (layout !== 'name') {
+    const image = element('img', `stage-logo-image${layout === 'logo' ? ' large' : ''}${branding.logoCard ? ' on-card' : ''}`)
+    image.src = branding.logoUrl
+    image.alt = ''
+    body.append(image)
+  }
+  if (layout !== 'logo' && branding.name) body.append(element('p', 'stage-logo-name', branding.name))
+  if (layout !== 'logo' && branding.line) body.append(element('p', `stage-logo-welcome${branding.name || layout !== 'name' ? '' : ' alone'}`, branding.line))
   content.append(body)
   return content
+}
+
+// The church logo in a corner of the screen, like a TV channel's logo. It stays out of the way of pictures,
+// videos, the logo screen itself and a black screen.
+function cornerLogoVisible(payload) {
+  const branding = payload.branding
+  if (!branding?.logoUrl || !branding.corner || branding.corner === 'off') return false
+  if (payload.mode !== 'content' && payload.mode !== 'clear') return false
+  if (payload.mode === 'content' && (payload.slide?.kind === 'image' || payload.slide?.kind === 'video')) return false
+  // The pre-service countdown sits in the top right.
+  return !(payload.corner && branding.corner === 'top-right')
 }
 
 // Largest font size (in whole pixels) at which the verses fit their box.
@@ -215,7 +235,9 @@ export function createStage(host, { aspect = null, playVideo = true } = {}) {
   const blackout = element('div', 'stage-blackout')
   const alertBand = element('div', 'stage-alert')
   const corner = element('div', 'stage-corner')
-  stage.append(backgroundLayers, dim, contentLayers, corner, blackout, alertBand)
+  const brandCorner = element('img', 'stage-brand-corner')
+  brandCorner.alt = ''
+  stage.append(backgroundLayers, dim, contentLayers, brandCorner, corner, blackout, alertBand)
   host.append(stage)
 
   let backgroundKey = null
@@ -285,7 +307,7 @@ export function createStage(host, { aspect = null, playVideo = true } = {}) {
 
   function renderContent(payload) {
     const { mode, slide, style } = payload
-    const key = JSON.stringify([mode, slide, style, payload.background.text, payload.churchName, mode === 'countdown' ? payload.countdown : null])
+    const key = JSON.stringify([mode, slide, style, payload.background.text, mode === 'logo' ? payload.branding : null, mode === 'countdown' ? payload.countdown : null])
     if (key === contentKey) return
     contentKey = key
 
@@ -294,7 +316,7 @@ export function createStage(host, { aspect = null, playVideo = true } = {}) {
       const builders = { lyrics: buildLyrics, text: buildText, points: buildPoints, giving: buildGiving, image: buildImage, video: current => buildVideo(current, playVideo) }
       content = builders[slide.kind] ? builders[slide.kind](slide) : buildScripture(slide, style)
     }
-    if (mode === 'logo') content = buildLogo(payload.churchName)
+    if (mode === 'logo') content = buildLogo(payload.branding)
     if (mode === 'countdown') content = buildCountdown(payload.countdown)
     styleContent(content, payload)
     fade(contentLayers, content)
@@ -348,6 +370,13 @@ export function createStage(host, { aspect = null, playVideo = true } = {}) {
         }
       }
       corner.classList.toggle('on', Boolean(payload.corner) && mode !== 'countdown')
+      const branding = payload.branding
+      if (branding?.logoUrl && brandCorner.getAttribute('src') !== branding.logoUrl) brandCorner.src = branding.logoUrl
+      brandCorner.className = `stage-brand-corner ${branding?.corner || 'off'}${branding?.logoCard ? ' on-card' : ''}${cornerLogoVisible(payload) ? ' on' : ''}`
+      if (branding) {
+        brandCorner.style.setProperty('--brand-size', `${Math.round(STAGE_WIDTH * branding.cornerSize / 100)}px`)
+        brandCorner.style.setProperty('--brand-opacity', String(branding.cornerOpacity / 100))
+      }
       corner.style.color = resolveTextColor(style, background)
     }
   }

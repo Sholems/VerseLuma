@@ -33,6 +33,14 @@ export function findCompleteReference(text) {
   return match ? withoutPosition(match) : null
 }
 
+// Once interim speech has stopped changing briefly, a reference may safely end with its verse number.
+// Reuse the completion rules by adding a word that cannot extend the number.
+export function findSettledReference(text) {
+  const lastWord = tokenize(text).at(-1)
+  if (lastWord === 'and' || lastWord === 'hundred' || /^(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)$/.test(lastWord || '')) return null
+  return findCompleteReference(`${text} settled`)
+}
+
 // Detects references in a stream of transcript chunks, including ones split across chunks.
 export class TranscriptDetector {
   constructor({ contextWords = 12 } = {}) {

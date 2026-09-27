@@ -17,6 +17,28 @@ export function mediaItem(entry) {
   }
 }
 
+// Whether this computer can show a video. Some MKV and MOV files use codecs the projector cannot decode; the
+// sound may still play, so a missing picture counts as not playable too.
+export function videoPlays(url, { timeoutMs = 8000 } = {}) {
+  return new Promise(resolve => {
+    const video = document.createElement('video')
+    const finish = result => {
+      clearTimeout(timer)
+      video.onloadeddata = video.onerror = null
+      video.removeAttribute('src')
+      video.load()
+      resolve(result)
+    }
+    // A slow disk is not a reason to convert; only a clear failure is.
+    const timer = setTimeout(() => finish(true), timeoutMs)
+    video.muted = true
+    video.preload = 'auto'
+    video.onloadeddata = () => finish(video.videoWidth > 0)
+    video.onerror = () => finish(false)
+    video.src = url
+  })
+}
+
 export function describeMedia(entry) {
   const count = entry.files?.length || 0
   if (entry.kind === 'video') return 'Video'

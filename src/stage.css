@@ -28,6 +28,17 @@
 
 .stage-content.logo { text-align: center !important; }
 .stage-logo-name { margin: 0; font-size: 120px; line-height: 1.1; letter-spacing: .06em; font-weight: 700; }
+.stage-logo-image { display: block; max-width: 70%; max-height: 420px; margin: 0 auto 48px; object-fit: contain; filter: drop-shadow(0 8px 30px rgba(0, 0, 0, .35)); }
+.stage-logo-image.large { max-width: 80%; max-height: 720px; margin-bottom: 0; }
+.stage-logo-image.on-card, .stage-brand-corner.on-card { box-sizing: border-box; background: #fff; border-radius: 24px; padding: 28px 40px; box-shadow: 0 10px 40px rgba(0, 0, 0, .35); filter: none; }
+.stage-brand-corner.on-card { border-radius: 12px; padding: 10px 14px; }
+.stage-logo-welcome.alone { margin: 0; font-size: 96px; letter-spacing: .3em; opacity: 1; }
+.stage-brand-corner { position: absolute; width: var(--brand-size, 170px); max-height: calc(var(--brand-size, 170px) * .7); object-fit: contain; opacity: 0; transition: opacity 400ms ease; pointer-events: none; filter: drop-shadow(0 3px 12px rgba(0, 0, 0, .45)); }
+.stage-brand-corner.on { opacity: var(--brand-opacity, .85); }
+.stage-brand-corner.top-left { left: 56px; top: 44px; object-position: left top; }
+.stage-brand-corner.top-right { right: 56px; top: 44px; object-position: right top; }
+.stage-brand-corner.bottom-left { left: 56px; bottom: 44px; object-position: left bottom; }
+.stage-brand-corner.bottom-right { right: 56px; bottom: 44px; object-position: right bottom; }
 .stage-logo-welcome { margin: 36px 0 0; font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-size: 44px; letter-spacing: .5em; text-transform: uppercase; opacity: .75; }
 
 .stage-lines { line-height: 1.38; }

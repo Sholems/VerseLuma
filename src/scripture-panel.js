@@ -2,7 +2,7 @@
 // and the Bible version picker.
 import { BOOK_DATA, parseReference, parseRelativeVerse } from './reference-parser.js'
 import { chapterCount, verseCount } from './bible.js'
-import { suggest } from './scripture-search.js'
+import { findWrittenReferences, suggest } from './scripture-search.js'
 
 const SHORT_NAMES = ['Gen', 'Exod', 'Lev', 'Num', 'Deut', 'Josh', 'Judg', 'Ruth', '1 Sam', '2 Sam', '1 Kgs', '2 Kgs', '1 Chr', '2 Chr', 'Ezra', 'Neh',
   'Esth', 'Job', 'Ps', 'Prov', 'Eccl', 'Song', 'Isa', 'Jer', 'Lam', 'Ezek', 'Dan', 'Hos', 'Joel', 'Amos', 'Obad', 'Jonah', 'Mic', 'Nah', 'Hab',
@@ -43,8 +43,17 @@ export function createScripturePanel(container, api) {
         <label class="version-picker" title="Bible version"><span class="sr-only">Bible version</span><select id="translation"></select></label>
       </div>
       <div id="finderResults" class="finder-results" role="listbox" hidden></div>
-      <p class="hint finder-hint">Try “jo”, “jn 3 16”, “ps 23” or a phrase like “lord is my shepherd”. <kbd>Ctrl</kbd><kbd>F</kbd> jumps here.</p>
+      <div class="version-chips" role="group" aria-label="Bible version"></div>
+      <p class="hint finder-hint">Try “jo”, “jn316”, “ps 23” or words like “lord is my shepherd”. <kbd>Enter</kbd> previews, <kbd>Enter</kbd> again goes live, <kbd>Shift</kbd><kbd>Enter</kbd> goes straight to live. <button type="button" class="link-button" data-open-notes>Paste sermon notes…</button></p>
     </div>
+    <dialog class="dialog notes-dialog" aria-labelledby="notesTitle">
+      <header><h2 id="notesTitle">Scriptures from sermon notes</h2><button type="button" class="icon-button" data-close-notes aria-label="Close">×</button></header>
+      <div class="notes-body">
+        <textarea data-notes-text rows="7" placeholder="Paste the preacher’s notes or outline here. Every reference in it (John 3:16, Ps 23, 1 Cor. 13:4-7…) is listed below."></textarea>
+        <div class="notes-found" data-notes-found></div>
+      </div>
+      <footer class="dialog-foot"><p class="hint" data-notes-count></p><button type="button" class="button accent" data-notes-add disabled>Add all to the service</button></footer>
+    </dialog>
     <div class="browse">
       <div class="browse-head">
         <nav class="crumbs" aria-label="Browse the Bible"></nav>
@@ -69,6 +78,10 @@ export function createScripturePanel(container, api) {
   let items = []
   let active = -1
   let browse = { testament: 'old', book: null, chapter: null }
+  // What the search box last sent to preview, so pressing Enter again sends it live.
+  let lastPicked = null
+  // The verse clicked first in the verse grid; Shift-clicking another selects everything between.
+  let anchorVerse = null
 
   // ——— Search ———
 
@@ -95,7 +108,7 @@ export function createScripturePanel(container, api) {
           <span class="finder-text"><strong>${escapeHtml(item.label)}</strong><small>${item.kind === 'text' ? highlight(item.detail, item.words) : escapeHtml(item.detail)}</small></span>
           ${item.kind === 'book' ? '<kbd>Tab</kbd>' : ''}
         </button>`).join('')}
-      <p class="finder-keys"><kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> preview · <kbd>Tab</kbd> complete · <kbd>Esc</kbd> close</p>`
+      <p class="finder-keys"><kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> preview · <kbd>Shift</kbd><kbd>Enter</kbd> live · <kbd>Tab</kbd> complete · <kbd>Esc</kbd> close</p>`
     results.hidden = false
     combobox.setAttribute('aria-expanded', 'true')
     results.querySelector('.active')?.scrollIntoView({ block: 'nearest' })
@@ -105,6 +118,12 @@ export function createScripturePanel(container, api) {
     items = suggest(input.value, { translation: api.translation() })
     active = items.length ? 0 : -1
     renderResults()
+  }
+
+  function pick(parsed) {
+    const shown = api.pick(parsed)
+    lastPicked = shown ? input.value : null
+    return shown
   }
 
   function choose(item) {
@@ -117,20 +136,28 @@ export function createScripturePanel(container, api) {
     }
     closeResults()
     input.value = item.label
-    api.pick(item.parsed)
+    pick(item.parsed)
     return true
   }
 
-  function submit() {
-    if (active >= 0 && !results.hidden) return choose(items[active])
-    const text = input.value
-    const found = parseReference(text) || parseRelativeVerse(text, api.currentPassage())
-    if (found) {
-      closeResults()
-      return api.pick(found)
+  function submit({ live = false } = {}) {
+    // Enter on what is already on preview sends it live.
+    if (lastPicked !== null && input.value === lastPicked && results.hidden) return api.goLive()
+    let shown
+    if (active >= 0 && !results.hidden) shown = choose(items[active])
+    else {
+      const text = input.value
+      const found = parseReference(text) || parseRelativeVerse(text, api.currentPassage())
+      if (found) {
+        closeResults()
+        shown = pick(found)
+      } else {
+        refreshSuggestions()
+        shown = choose(items[0])
+      }
     }
-    refreshSuggestions()
-    return choose(items[0])
+    if (live && shown && lastPicked !== null) api.goLive()
+    return shown
   }
 
   input.addEventListener('input', refreshSuggestions)
@@ -143,7 +170,7 @@ export function createScripturePanel(container, api) {
       renderResults()
     } else if (event.key === 'Enter') {
       event.preventDefault()
-      submit()
+      submit({ live: event.shiftKey || event.ctrlKey })
     } else if (event.key === 'Tab' && !results.hidden && items[active]?.kind === 'book') {
       event.preventDefault()
       choose(items[active])
@@ -157,7 +184,7 @@ export function createScripturePanel(container, api) {
     const option = event.target.closest('[data-index]')
     if (option) choose(items[Number(option.dataset.index)])
   })
-  container.querySelector('#findButton').addEventListener('click', submit)
+  container.querySelector('#findButton').addEventListener('click', () => submit())
   document.addEventListener('click', event => { if (!container.querySelector('.finder').contains(event.target)) closeResults() })
 
   // ——— Browse ———
@@ -193,11 +220,14 @@ export function createScripturePanel(container, api) {
       browseBody.innerHTML = Array.from({ length: chapters }, (_, index) => `<button type="button" class="number-tile" data-chapter="${index + 1}">${index + 1}</button>`).join('')
       return
     }
-    crumbs.innerHTML = `${crumb('Books', 'books')}<i>›</i>${crumb(browse.book, 'book')}<i>›</i>${crumb(`Chapter ${browse.chapter}`, 'chapter', true)}`
+    const chapters = chapterCount(browse.book, translation)
+    crumbs.innerHTML = `${crumb('Books', 'books')}<i>›</i>${crumb(browse.book, 'book')}<i>›</i>${crumb(`Chapter ${browse.chapter}`, 'chapter', true)}` +
+      `<span class="chapter-steps"><button type="button" data-step-chapter="-1" aria-label="Previous chapter" title="Previous chapter" ${browse.chapter > 1 ? '' : 'disabled'}>‹</button><button type="button" data-step-chapter="1" aria-label="Next chapter" title="Next chapter" ${browse.chapter < chapters ? '' : 'disabled'}>›</button></span>`
     const verses = verseCount(browse.book, browse.chapter, translation)
     browseBody.className = 'browse-body numbers'
     browseBody.innerHTML = `<button type="button" class="whole-chapter" data-whole>Whole chapter</button>` +
-      Array.from({ length: verses }, (_, index) => `<button type="button" class="number-tile" data-verse="${index + 1}">${index + 1}</button>`).join('')
+      Array.from({ length: verses }, (_, index) => `<button type="button" class="number-tile" data-verse="${index + 1}">${index + 1}</button>`).join('') +
+      `<p class="browse-tip">Shift-click a second verse to show a range.</p>`
   }
 
   function openBrowseBook(book) {
@@ -213,6 +243,14 @@ export function createScripturePanel(container, api) {
     renderBrowse()
   })
   crumbs.addEventListener('click', event => {
+    const step = event.target.closest('[data-step-chapter]')?.dataset.stepChapter
+    if (step) {
+      const chapter = browse.chapter + Number(step)
+      browse = { ...browse, chapter }
+      anchorVerse = null
+      renderBrowse()
+      return api.pick({ book: browse.book, chapter, startVerse: 1, endVerse: null, reference: `${browse.book} ${chapter}` })
+    }
     const action = event.target.closest('[data-crumb]')?.dataset.crumb
     if (action === 'books') browse = { ...browse, book: null, chapter: null }
     if (action === 'book') browse = { ...browse, chapter: null }
@@ -227,6 +265,7 @@ export function createScripturePanel(container, api) {
     }
     if (target.dataset.chapter) {
       browse = { ...browse, chapter: Number(target.dataset.chapter) }
+      anchorVerse = null
       renderBrowse()
       return api.pick({ book: browse.book, chapter: browse.chapter, startVerse: 1, endVerse: null, reference: `${browse.book} ${browse.chapter}` })
     }
@@ -234,8 +273,13 @@ export function createScripturePanel(container, api) {
     if (target.dataset.whole !== undefined) return api.pick({ book: browse.book, chapter: browse.chapter, startVerse: 1, endVerse: null, reference })
     if (target.dataset.verse) {
       const verse = Number(target.dataset.verse)
-      for (const tile of browseBody.querySelectorAll('.number-tile')) tile.classList.toggle('active', tile === target)
-      api.pick({ book: browse.book, chapter: browse.chapter, startVerse: verse, endVerse: verse, reference: `${reference}:${verse}` })
+      const [first, last] = event.shiftKey && anchorVerse ? [Math.min(anchorVerse, verse), Math.max(anchorVerse, verse)] : [verse, verse]
+      if (!event.shiftKey || !anchorVerse) anchorVerse = verse
+      for (const tile of browseBody.querySelectorAll('.number-tile')) {
+        const number = Number(tile.dataset.verse)
+        tile.classList.toggle('active', number >= first && number <= last)
+      }
+      api.pick({ book: browse.book, chapter: browse.chapter, startVerse: first, endVerse: last, reference: first === last ? `${reference}:${first}` : `${reference}:${first}–${last}` })
     }
   })
 
@@ -245,6 +289,54 @@ export function createScripturePanel(container, api) {
     if (event.target.closest('[data-clear-recent]')) return api.clearRecent()
     const entry = event.target.closest('[data-recent]')
     if (entry) api.pickRecent(Number(entry.dataset.recent))
+  })
+
+  // ——— Versions ———
+
+  const chips = container.querySelector('.version-chips')
+  chips.addEventListener('click', event => {
+    const chip = event.target.closest('[data-version]')
+    if (chip && chip.dataset.version !== api.translation()) api.changeTranslation(chip.dataset.version)
+  })
+
+  // ——— Scriptures from sermon notes ———
+
+  const notesDialog = container.querySelector('.notes-dialog')
+  const notesText = notesDialog.querySelector('[data-notes-text]')
+  const notesFound = notesDialog.querySelector('[data-notes-found]')
+  let noteItems = []
+
+  function renderNotes() {
+    noteItems = findWrittenReferences(notesText.value, { translation: api.translation() })
+    notesFound.innerHTML = noteItems.length
+      ? noteItems.map((item, index) => `<button type="button" class="notes-item" data-note="${index}"><strong>${escapeHtml(item.label)}</strong><small>${escapeHtml(item.detail)}</small></button>`).join('')
+      : `<p class="hint">${notesText.value.trim() ? 'No Bible references found yet.' : ''}</p>`
+    notesDialog.querySelector('[data-notes-count]').textContent = noteItems.length
+      ? `${noteItems.length} reference${noteItems.length === 1 ? '' : 's'} found. Click one to preview it, double-click to send it live.`
+      : ''
+    notesDialog.querySelector('[data-notes-add]').disabled = !noteItems.length
+  }
+
+  container.querySelector('[data-open-notes]').addEventListener('click', () => {
+    renderNotes()
+    notesDialog.showModal()
+    notesText.focus()
+  })
+  notesText.addEventListener('input', renderNotes)
+  notesDialog.querySelector('[data-close-notes]').addEventListener('click', () => notesDialog.close())
+  notesFound.addEventListener('click', event => {
+    const item = noteItems[Number(event.target.closest('[data-note]')?.dataset.note)]
+    if (!item) return
+    for (const button of notesFound.querySelectorAll('.notes-item')) button.classList.toggle('active', button.dataset.note === event.target.closest('[data-note]').dataset.note)
+    api.pick(item.parsed)
+  })
+  notesFound.addEventListener('dblclick', event => {
+    const item = noteItems[Number(event.target.closest('[data-note]')?.dataset.note)]
+    if (item && api.pick(item.parsed)) api.goLive()
+  })
+  notesDialog.querySelector('[data-notes-add]').addEventListener('click', () => {
+    api.addToService(noteItems.map(item => item.parsed))
+    notesDialog.close()
   })
 
   translationSelect.addEventListener('change', () => {
@@ -270,6 +362,8 @@ export function createScripturePanel(container, api) {
       translationSelect.innerHTML = translations.map(info => `<option value="${escapeHtml(info.id)}" title="${escapeHtml(info.name)}">${escapeHtml(info.abbreviation)}</option>`).join('') +
         (canManage ? '<option disabled>──────</option><option value="__manage">Manage versions…</option>' : '')
       translationSelect.value = current
+      chips.innerHTML = translations.map(info => `<button type="button" class="version-chip${info.id === current ? ' active' : ''}" data-version="${escapeHtml(info.id)}" title="${escapeHtml(info.name)}" aria-pressed="${info.id === current}">${escapeHtml(info.abbreviation)}</button>`).join('')
+      chips.hidden = translations.length < 2
     },
     refresh() {
       renderBrowse()

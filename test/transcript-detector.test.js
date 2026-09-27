@@ -53,7 +53,7 @@ test('detects relative verse commands against the current passage', () => {
 })
 
 test('finds a reference in unfinished speech only once another word follows it', async () => {
-  const { findCompleteReference } = await import('../src/transcript-detector.js')
+  const { findCompleteReference, findSettledReference } = await import('../src/transcript-detector.js')
   assert.equal(findCompleteReference('romans eight verse twenty'), null)
   assert.equal(findCompleteReference('romans eight verse twenty eight'), null)
   assert.equal(findCompleteReference('romans eight verse twenty eight and we know')?.reference, 'Romans 8:28')
@@ -67,6 +67,11 @@ test('finds a reference in unfinished speech only once another word follows it',
   assert.equal(findCompleteReference('psalm one hundred nineteen verse one hundred and five thy word')?.reference, 'Psalms 119:105')
   assert.equal(findCompleteReference('first corinthians thirteen verses four two seven love')?.reference, '1 Corinthians 13:4–7')
   assert.equal(findCompleteReference('first corinthians thirteen verses four seven love')?.reference, '1 Corinthians 13:4–7')
+  assert.equal(findSettledReference('revelation twenty one verse four')?.reference, 'Revelation 21:4')
+  assert.equal(findSettledReference('romans eight verse twenty'), null)
+  assert.equal(findSettledReference('psalm one hundred nineteen verse one hundred and'), null)
+  assert.equal(findSettledReference('first corinthians thirteen verses four'), null)
+  assert.equal(findSettledReference('first corinthians thirteen verses four seven')?.reference, '1 Corinthians 13:4–7')
 })
 
 test('ignores a bare "verse four" in speech but follows "go back to verse four"', () => {

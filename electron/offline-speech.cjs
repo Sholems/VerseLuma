@@ -55,7 +55,7 @@ class OfflineSpeechService {
     this.directory = getWhisperDirectory(options)
     this.executable = path.join(this.directory, 'whisper-cli.exe')
     this.model = path.join(this.directory, MODEL_NAME)
-    this.tempDirectory = path.join(os.tmpdir(), 'spoken-word-presenter')
+    this.tempDirectory = path.join(os.tmpdir(), 'verseluma')
     this.queue = Promise.resolve()
     this.activeProcess = null
     this.lastError = ''
@@ -63,7 +63,7 @@ class OfflineSpeechService {
 
   async start() {
     const available = fs.existsSync(this.executable) && fs.existsSync(this.model)
-    if (!available) this.lastError = 'Offline speech files are missing. Reinstall Spoken Word Presenter.'
+    if (!available) this.lastError = 'Offline speech files are missing. Reinstall VerseLuma.'
     return {
       available,
       engine: 'Whisper.cpp',

@@ -4,9 +4,10 @@ const { execFile } = require('node:child_process')
 const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
+const { convertVideo, CONVERT_VIDEO_EXTENSIONS, PLAYABLE_VIDEO_EXTENSIONS } = require('./video-convert.cjs')
 
 const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp']
-const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.m4v', '.mov']
+const VIDEO_EXTENSIONS = PLAYABLE_VIDEO_EXTENSIONS
 const MEDIA_FILE_NAME = /^[0-9a-f-]{36}\.[a-z0-9]{2,5}$/
 const MAX_FILE_BYTES = 2 * 1024 * 1024 * 1024
 
@@ -14,6 +15,7 @@ function importKind(filePath) {
   const extension = path.extname(filePath).toLowerCase()
   if (IMAGE_EXTENSIONS.includes(extension)) return 'image'
   if (VIDEO_EXTENSIONS.includes(extension)) return 'video'
+  if (CONVERT_VIDEO_EXTENSIONS.includes(extension)) return 'convert'
   if (extension === '.pdf') return 'pdf'
   if (['.pptx', '.ppt', '.ppsx', '.pps', '.odp'].includes(extension)) return 'powerpoint'
   return null
@@ -37,6 +39,16 @@ class MediaStore {
     await fs.promises.mkdir(this.directory, { recursive: true })
     const file = `${randomUUID()}${extension}`
     await fs.promises.writeFile(path.join(this.directory, file), Buffer.from(buffer))
+    return file
+  }
+
+  // Converts a video the projector cannot play into an MP4 kept in the store.
+  async convertIn(sourcePath, onProgress) {
+    const stats = await fs.promises.stat(sourcePath)
+    if (!stats.isFile() || stats.size > MAX_FILE_BYTES) throw new Error(`${path.basename(sourcePath)} is too large or not a file.`)
+    await fs.promises.mkdir(this.directory, { recursive: true })
+    const file = `${randomUUID()}.mp4`
+    await convertVideo(sourcePath, path.join(this.directory, file), { onProgress })
     return file
   }
 
@@ -82,4 +94,4 @@ function exportPowerPoint(sourcePath, { timeoutMs = 300_000 } = {}) {
   })
 }
 
-module.exports = { MediaStore, exportPowerPoint, importKind, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS }
+module.exports = { MediaStore, exportPowerPoint, importKind, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, CONVERT_VIDEO_EXTENSIONS }

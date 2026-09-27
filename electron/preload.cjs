@@ -39,6 +39,13 @@ contextBridge.exposeInMainWorld('spokenWordDesktop', {
   serverUpdate: (feed, summary) => ipcRenderer.send('server:update', feed, summary),
   importMedia: () => ipcRenderer.invoke('media:import'),
   saveMediaPages: pages => ipcRenderer.invoke('media:save-pages', pages),
+  chooseLogo: () => ipcRenderer.invoke('branding:choose-logo'),
+  convertMedia: (file, title) => ipcRenderer.invoke('media:convert', file, title),
+  onMediaProgress: callback => {
+    const listener = (_event, progress) => callback(progress)
+    ipcRenderer.on('media:progress', listener)
+    return () => ipcRenderer.removeListener('media:progress', listener)
+  },
   readStore: name => ipcRenderer.invoke('store:read', name),
   writeStore: (name, data) => ipcRenderer.invoke('store:write', name, data),
   listBibles: () => ipcRenderer.invoke('bibles:list'),

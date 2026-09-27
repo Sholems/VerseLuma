@@ -5,7 +5,7 @@ import {
   getAudioErrorMessage
 } from './audio-input.js'
 import { OfflineRecognitionController } from './offline-recognition.js'
-import { TranscriptDetector, findCompleteReference } from './transcript-detector.js'
+import { TranscriptDetector, findCompleteReference, findSettledReference } from './transcript-detector.js'
 import { VoskRecognitionController, loadVoskModel } from './vosk-recognition.js'
 
 const escapeHtml = value => String(value).replace(/[&<>"']/g, character => ({
@@ -35,7 +35,18 @@ export function createVoiceController({
     audio: new AudioInputMonitor({ mediaDevices, storage }),
     audioDevices: [],
     audioConnected: false,
-    audioPurpose: null
+    audioPurpose: null,
+    partialTimer: null,
+    partialText: ''
+  }
+
+  function clearPartialTimer() {
+    if (state.partialTimer !== null) globalThis.clearTimeout(state.partialTimer)
+    state.partialTimer = null
+  }
+
+  function showPartialReference(parsed) {
+    if (parsed && normalizeReference(parsed) !== getPreviewReference()) onDetected(parsed)
   }
 
   function detect(text) {
@@ -87,14 +98,24 @@ export function createVoiceController({
     ui.transcript.textContent = 'Loading the offline speech model…'
     const controller = new VoskRecognitionController({
       onTranscript: text => {
+        clearPartialTimer()
+        state.partialText = ''
         state.transcript = `${state.transcript} ${text}`.trim().slice(-700)
         showTranscript()
         detect(text)
       },
       onPartial: text => {
+        const changed = text !== state.partialText
+        state.partialText = text
+        if (changed) clearPartialTimer()
         showTranscript(text)
-        const parsed = findCompleteReference(text)
-        if (parsed && normalizeReference(parsed) !== getPreviewReference()) onDetected(parsed)
+        showPartialReference(findCompleteReference(text))
+        if (text && changed) {
+          state.partialTimer = globalThis.setTimeout(() => {
+            state.partialTimer = null
+            showPartialReference(findSettledReference(text))
+          }, 900)
+        }
       },
       onError: stopWithError
     })
@@ -182,6 +203,8 @@ export function createVoiceController({
   }
 
   async function stopAudioInput() {
+    clearPartialTimer()
+    state.partialText = ''
     await state.audio.stop()
     state.audioConnected = false
     state.audioPurpose = null
@@ -205,6 +228,8 @@ export function createVoiceController({
           onSamples(samples, sampleRate)
         } : null,
         onDisconnected: () => {
+          clearPartialTimer()
+          state.partialText = ''
           state.audioConnected = false
           state.audioPurpose = null
           if (state.listening) {

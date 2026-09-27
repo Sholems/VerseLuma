@@ -1,9 +1,9 @@
 {
-  "name": "spoken-word-presenter",
-  "version": "0.7.0",
+  "name": "verseluma",
+  "version": "0.8.0",
   "private": true,
   "description": "Voice-assisted Bible scripture presentation for live church services",
-  "author": "Spoken Word Presenter",
+  "author": "VerseLuma",
   "main": "electron/main.cjs",
   "type": "module",
   "scripts": {
@@ -14,6 +14,7 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test",
     "test:desktop": "node scripts/desktop-smoke.mjs",
+    "brand": "electron scripts/build-brand.cjs",
     "bibles": "node scripts/build-bibles.mjs"
   },
   "devDependencies": {
@@ -32,7 +33,7 @@
   },
   "build": {
     "appId": "org.spokenword.presenter",
-    "productName": "Spoken Word Presenter",
+    "productName": "VerseLuma",
     "electronDist": "node_modules/electron/dist",
     "directories": {
       "output": "release"
@@ -67,7 +68,7 @@
       "target": [
         "nsis"
       ],
-      "artifactName": "Spoken-Word-Presenter-Setup-${version}.${ext}"
+      "artifactName": "VerseLuma-Setup-${version}.${ext}"
     },
     "nsis": {
       "oneClick": false,

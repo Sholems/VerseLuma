@@ -67,6 +67,20 @@ function verseItem(book, chapter, start, end, translation) {
   }
 }
 
+// "jn316" or "ps119105": numbers typed without a separator, split wherever the chapter and verse both exist.
+function splitNumbers(book, digits, translation) {
+  const items = []
+  for (let cut = 1; cut < digits.length; cut++) {
+    if (digits[cut] === '0') continue
+    const chapter = Number(digits.slice(0, cut))
+    const verse = Number(digits.slice(cut))
+    if (chapter > (chapterCount(book.name, translation) || 0) || verse > verseCount(book.name, chapter, translation)) continue
+    const item = verseItem(book, chapter, verse, null, translation)
+    if (item) items.push(item)
+  }
+  return items
+}
+
 function numbersStartingWith(typed, max) {
   const result = []
   for (let value = 1; value <= max && result.length < 8; value++) if (String(value).startsWith(typed)) result.push(value)
@@ -98,6 +112,7 @@ export function suggest(input, { translation = 'kjv', limit = 8 } = {}) {
         else for (const verse of numbersStartingWith(verseText, verseCount(book.name, chapter, translation))) items.push(verseItem(book, chapter, verse, null, translation))
       } else {
         for (const number of numbersStartingWith(chapterText, chapterCount(book.name, translation) || book.chapters)) items.push(chapterItem(book, number, translation))
+        if (chapterText.length >= 3 || !items.some(Boolean)) items.push(...splitNumbers(book, chapterText, translation))
       }
     } else {
       // Several books match ("jo 3"): offer the same chapter or verse in each of them.
@@ -106,6 +121,7 @@ export function suggest(input, { translation = 'kjv', limit = 8 } = {}) {
           ? verseItem(book, Number(chapterText), Number(verseText), endText ? Number(endText) : null, translation)
           : chapterItem(book, Number(chapterText), translation)
         if (item) items.push(item)
+        else if (!verseText) items.push(...splitNumbers(book, chapterText, translation))
       }
     }
   }
@@ -118,7 +134,8 @@ export function suggest(input, { translation = 'kjv', limit = 8 } = {}) {
     if (item) items.unshift(item)
   }
 
-  const references = items.filter(Boolean).slice(0, limit)
+  const seen = new Set()
+  const references = items.filter(item => item && !seen.has(item.label) && seen.add(item.label)).slice(0, limit)
   if (references.length || text.length < 3) return references
 
   const { total, words, results } = searchVerses(text, translation, { limit })
@@ -130,4 +147,50 @@ export function suggest(input, { translation = 'kjv', limit = 8 } = {}) {
     total: index === 0 ? total : undefined,
     parsed: result.parsed
   }))
+}
+
+// Every Bible reference written in a block of text, such as a preacher's sermon notes: "John 10:11-18",
+// "Ps 23", "1 Cor. 13:4–7", "Isaiah 53 verse 5". Short abbreviations only count when a verse is given, so ordinary
+// words ("it is 5 minutes") are not mistaken for books.
+const WRITTEN_REFERENCE = /(?<![A-Za-z0-9])([1-3]\s*|(?:I{1,3}|[1-3](?:st|nd|rd)|[Ff]irst|[Ss]econd|[Tt]hird)\s+)?(Song\s+of\s+(?:Solomon|Songs)|[A-Za-z]{2,}\.?)\s*(\d{1,3})(?:\s*[:.]\s*(\d{1,3})|\s*,?\s+(?:verses?|vv?\.?)\s*(\d{1,3}))?(?:\s*[-–—]\s*(\d{1,3}))?/g
+
+function writtenBook(prefix, word, hasVerse) {
+  const name = word.replace(/\.$/, '')
+  if (/^song\s+of\s+songs$/i.test(name)) return BOOKS.find(book => book.name === 'Song of Solomon')
+  const typed = `${prefix ? `${ORDINALS[prefix.trim().toLowerCase()] || prefix.trim()} ` : ''}${name}`
+  const key = normalizeBookInput(typed)
+  const matches = matchBooks(typed)
+  const digit = /^[1-3]/.test(key) ? key[0] : ''
+  const expanded = ABBREVIATIONS[digit ? key.slice(1) : key]?.toLowerCase().replace(/\s+/g, '')
+  const exact = matches.find(book => book.key === key || book.key === `${key}s` || (expanded && book.key === `${digit}${expanded}`))
+  if (exact) return name.length >= 3 || hasVerse ? exact : null
+  // A clear start of one book's name, such as "Rom" or "Matt".
+  return name.length >= 3 && matches.length === 1 && matches[0].key.startsWith(key) ? matches[0] : null
+}
+
+export function findWrittenReferences(text, { translation = 'kjv', limit = 100 } = {}) {
+  const found = []
+  const seen = new Set()
+  const source = String(text || '')
+  const pattern = new RegExp(WRITTEN_REFERENCE.source, 'g')
+  let match
+  while ((match = pattern.exec(source))) {
+    const [, prefix, word, chapterText, verseText, spokenVerse, endText] = match
+    const start = verseText || spokenVerse
+    const book = writtenBook(prefix, word, Boolean(start))
+    if (!book) {
+      // "and 2 Cor 5:17": the number after an ordinary word may begin the next reference.
+      pattern.lastIndex = match.index + (prefix?.length || 0) + word.length
+      continue
+    }
+    const chapter = Number(chapterText)
+    const item = start
+      ? verseItem(book, chapter, Number(start), endText ? Number(endText) : null, translation)
+      : chapterItem(book, chapter, translation)
+    if (!item || seen.has(item.label)) continue
+    seen.add(item.label)
+    found.push(item)
+    if (found.length >= limit) break
+  }
+  return found
 }

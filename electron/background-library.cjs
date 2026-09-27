@@ -1,9 +1,10 @@
 const { randomUUID } = require('node:crypto')
 const fs = require('node:fs')
 const path = require('node:path')
+const { convertVideo, CONVERT_VIDEO_EXTENSIONS, PLAYABLE_VIDEO_EXTENSIONS } = require('./video-convert.cjs')
 
 const IMAGE_EXTENSIONS = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.bmp']
-const VIDEO_EXTENSIONS = ['.mp4', '.webm', '.m4v', '.mov']
+const VIDEO_EXTENSIONS = PLAYABLE_VIDEO_EXTENSIONS
 const MEDIA_FILE_NAME = /^[0-9a-f-]{36}\.[a-z0-9]{2,5}$/
 const MAX_FILE_BYTES = 1024 * 1024 * 1024
 
@@ -11,6 +12,7 @@ function mediaKind(filePath) {
   const extension = path.extname(filePath).toLowerCase()
   if (IMAGE_EXTENSIONS.includes(extension)) return 'image'
   if (VIDEO_EXTENSIONS.includes(extension)) return 'video'
+  if (CONVERT_VIDEO_EXTENSIONS.includes(extension)) return 'convert'
   return null
 }
 
@@ -39,10 +41,12 @@ class BackgroundLibrary {
     return (await this.readIndex()).map(entry => ({ ...entry, id: `media:${entry.file}` }))
   }
 
-  async import(sourcePaths) {
+  // Videos the projector cannot play (WMV, AVI…) are converted to MP4 on the way in.
+  async import(sourcePaths, { onProgress = () => {}, convert = convertVideo } = {}) {
     const entries = await this.readIndex()
     await fs.promises.mkdir(this.directory, { recursive: true })
     const skipped = []
+    const errors = []
     for (const sourcePath of sourcePaths) {
       const kind = mediaKind(sourcePath)
       const stats = await fs.promises.stat(sourcePath).catch(() => null)
@@ -50,12 +54,23 @@ class BackgroundLibrary {
         skipped.push(path.basename(sourcePath))
         continue
       }
+      const name = path.basename(sourcePath, path.extname(sourcePath)).slice(0, 60)
+      if (kind === 'convert') {
+        const file = `${randomUUID()}.mp4`
+        try {
+          await convert(sourcePath, path.join(this.directory, file), { onProgress: percent => onProgress({ title: name, percent }) })
+          entries.push({ file, kind: 'video', name })
+        } catch (error) {
+          errors.push(error.message)
+        }
+        continue
+      }
       const file = `${randomUUID()}${path.extname(sourcePath).toLowerCase()}`
       await fs.promises.copyFile(sourcePath, path.join(this.directory, file))
-      entries.push({ file, kind, name: path.basename(sourcePath, path.extname(sourcePath)).slice(0, 60) })
+      entries.push({ file, kind, name })
     }
     await this.writeIndex(entries)
-    return { backgrounds: await this.list(), skipped }
+    return { backgrounds: await this.list(), skipped, errors }
   }
 
   async remove(id) {
@@ -73,4 +88,4 @@ class BackgroundLibrary {
   }
 }
 
-module.exports = { BackgroundLibrary, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, mediaKind }
+module.exports = { BackgroundLibrary, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, CONVERT_VIDEO_EXTENSIONS, mediaKind }

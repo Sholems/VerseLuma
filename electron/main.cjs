@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { Readable } = require('node:stream')
 const { fileURLToPath } = require('node:url')
-const { BackgroundLibrary, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS } = require('./background-library.cjs')
+const { BackgroundLibrary, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, CONVERT_VIDEO_EXTENSIONS } = require('./background-library.cjs')
 const { fileResponse } = require('./file-response.cjs')
 const { BibleLibrary } = require('./bible-library.cjs')
 const { JsonStore } = require('./json-store.cjs')
@@ -25,8 +25,34 @@ protocol.registerSchemesAsPrivileged([
   { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }
 ])
 
+// Copies a folder, skipping anything that cannot be read (such as files an older copy of the app has locked).
+function copyFolder(source, target) {
+  fs.mkdirSync(target, { recursive: true })
+  for (const entry of fs.readdirSync(source, { withFileTypes: true })) {
+    if (/^(Singleton|lockfile$|LOCK$|running\.flag$)/.test(entry.name)) continue
+    const from = path.join(source, entry.name)
+    const to = path.join(target, entry.name)
+    try {
+      if (entry.isDirectory()) copyFolder(from, to)
+      else fs.copyFileSync(from, to)
+    } catch {}
+  }
+}
+
 // Automated tests run the app against a throwaway data folder instead of the operator's real settings.
-if (process.env.SPOKEN_WORD_USER_DATA) app.setPath('userData', process.env.SPOKEN_WORD_USER_DATA)
+// VerseLuma used to be called Spoken Word Presenter: the first time it starts, it brings that data across
+// (settings, songs, services, imported Bibles, backgrounds, media and the speech model cache).
+if (process.env.SPOKEN_WORD_USER_DATA) {
+  app.setPath('userData', process.env.SPOKEN_WORD_USER_DATA)
+} else {
+  const dataFolder = path.join(app.getPath('appData'), 'VerseLuma')
+  const previousFolder = path.join(app.getPath('appData'), 'spoken-word-presenter')
+  if (!fs.existsSync(dataFolder) && fs.existsSync(previousFolder)) {
+    try { copyFolder(previousFolder, dataFolder) } catch {}
+  }
+  app.setPath('userData', dataFolder)
+}
+app.setName('VerseLuma')
 
 // Two copies sharing one data folder would fight over the speech model and the projector, so opening the app
 // again brings the running copy to the front instead.
@@ -141,11 +167,11 @@ function registerBackgroundHandlers() {
       title: 'Add background pictures or videos',
       properties: ['openFile', 'multiSelections'],
       filters: [
-        { name: 'Pictures and videos', extensions: [...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS].map(extension => extension.slice(1)) }
+        { name: 'Pictures and videos', extensions: [...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS, ...CONVERT_VIDEO_EXTENSIONS].map(extension => extension.slice(1)) }
       ]
     })
-    if (result.canceled) return { backgrounds: await backgroundLibrary.list(), skipped: [] }
-    return backgroundLibrary.import(result.filePaths)
+    if (result.canceled) return { backgrounds: await backgroundLibrary.list(), skipped: [], errors: [] }
+    return backgroundLibrary.import(result.filePaths, { onProgress: progress => event.sender.send('media:progress', progress) })
   })
   ipcMain.handle('backgrounds:remove', (event, id) => {
     if (!fromOperator(event)) throw new Error('Backgrounds are managed from the operator window.')
@@ -192,7 +218,10 @@ function registerBackgroundHandlers() {
     return readEasyWorshipSongs(result.filePaths[0])
   })
   // Phones and streaming software. Remote buttons arrive in the operator window as keyboard actions.
-  webServer = new PresentationServer({ onControl: action => operatorWindow?.webContents.send('presenter:control', action) })
+  webServer = new PresentationServer({
+    onControl: action => operatorWindow?.webContents.send('presenter:control', action),
+    resolveLogo: file => mediaStore.resolve(file)
+  })
   app.on('before-quit', () => webServer.stop())
   ipcMain.handle('server:start', event => {
     if (!fromOperator(event)) throw new Error('Sharing is managed from the operator window.')
@@ -214,7 +243,7 @@ function registerBackgroundHandlers() {
   // copied in and their pages drawn by the operator window, which sends them back through media:save-pages.
   ipcMain.handle('media:import', async event => {
     if (!fromOperator(event)) throw new Error('Media is managed from the operator window.')
-    const extensions = [...MEDIA_IMAGE_EXTENSIONS, ...MEDIA_VIDEO_EXTENSIONS, '.pdf', '.pptx', '.ppt', '.ppsx', '.pps'].map(extension => extension.slice(1))
+    const extensions = [...MEDIA_IMAGE_EXTENSIONS, ...MEDIA_VIDEO_EXTENSIONS, ...CONVERT_VIDEO_EXTENSIONS, '.pdf', '.pptx', '.ppt', '.ppsx', '.pps'].map(extension => extension.slice(1))
     // Automated tests pass files in SPOKEN_WORD_TEST_FILES (separated by |) instead of using the file picker.
     const result = process.env.SPOKEN_WORD_TEST_FILES ? { canceled: false, filePaths: process.env.SPOKEN_WORD_TEST_FILES.split('|') } : await dialog.showOpenDialog(operatorWindow, {
       title: 'Add pictures, videos, PowerPoint or PDF',
@@ -228,6 +257,10 @@ function registerBackgroundHandlers() {
       try {
         const kind = importKind(filePath)
         if (kind === 'image' || kind === 'video') found.entries.push({ kind, title, files: [await mediaStore.copyIn(filePath)] })
+        else if (kind === 'convert') {
+          event.sender.send('media:progress', { title, percent: 0 })
+          found.entries.push({ kind: 'video', title, files: [await mediaStore.convertIn(filePath, percent => event.sender.send('media:progress', { title, percent }))] })
+        }
         else if (kind === 'pdf') found.pdfs.push({ title, file: await mediaStore.copyIn(filePath) })
         else if (kind === 'powerpoint') {
           const { slides, output } = await exportPowerPoint(filePath)
@@ -237,10 +270,34 @@ function registerBackgroundHandlers() {
           found.entries.push({ kind: 'slides', title, files })
         } else found.errors.push(`${path.basename(filePath)} is not a picture, video, PowerPoint or PDF.`)
       } catch (error) {
-        found.errors.push(`${path.basename(filePath)}: ${error.message}`)
+        const name = path.basename(filePath)
+        found.errors.push(error.message.includes(name) ? error.message : `${name}: ${error.message}`)
       }
     }
     return found
+  })
+  // The church's own logo, for the logo screen, the corner of the projector and the phone pages.
+  ipcMain.handle('branding:choose-logo', async event => {
+    if (!fromOperator(event)) throw new Error('Branding is managed from the operator window.')
+    const result = process.env.SPOKEN_WORD_TEST_FILES ? { canceled: false, filePaths: process.env.SPOKEN_WORD_TEST_FILES.split('|') } : await dialog.showOpenDialog(operatorWindow, {
+      title: 'Choose your church logo',
+      message: 'A PNG with a transparent background looks best on every background.',
+      properties: ['openFile'],
+      filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp', 'svg', 'gif', 'bmp'] }]
+    })
+    if (result.canceled) return null
+    const filePath = result.filePaths[0]
+    if (!/[.](png|jpe?g|webp|svg|gif|bmp)$/i.test(filePath)) throw new Error(`${path.basename(filePath)} is not a picture.`)
+    return mediaStore.copyIn(filePath)
+  })
+  // A video that was copied in but turns out not to play (an MKV or MOV with an unusual codec) is converted to MP4.
+  ipcMain.handle('media:convert', async (event, file, title) => {
+    if (!fromOperator(event)) throw new Error('Media is managed from the operator window.')
+    const source = mediaStore.resolve(String(file))
+    if (!source || !fs.existsSync(source)) throw new Error('The video could not be found.')
+    const converted = await mediaStore.convertIn(source, percent => event.sender.send('media:progress', { title, percent }))
+    fs.rmSync(source, { force: true })
+    return converted
   })
   ipcMain.handle('media:save-pages', async (event, pages) => {
     if (!fromOperator(event)) throw new Error('Media is managed from the operator window.')
@@ -308,7 +365,7 @@ function monitorWindow(window, kind) {
 
 function createOperatorWindow() {
   operatorWindow = new BrowserWindow(secureWindowOptions({
-    title: 'Spoken Word Presenter',
+    title: 'VerseLuma',
     width: 1440,
     height: 900,
     minWidth: 1024,
@@ -326,8 +383,8 @@ function createOperatorWindow() {
 }
 
 const PRESENTATION_WINDOWS = {
-  output: { title: 'Spoken Word Projector', page: 'output.html', message: 'presenter:output-message', state: 'presenter:output-state' },
-  stage: { title: 'Spoken Word Stage Display', page: 'stage.html', message: 'presenter:stage-message', state: 'presenter:stage-state' }
+  output: { title: 'VerseLuma Projector', page: 'output.html', message: 'presenter:output-message', state: 'presenter:output-state' },
+  stage: { title: 'VerseLuma Stage Display', page: 'stage.html', message: 'presenter:stage-message', state: 'presenter:stage-state' }
 }
 
 function presentationWindow(kind) {

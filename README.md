@@ -1,6 +1,6 @@
-# Spoken Word Presenter
+# VerseLuma
 
-Spoken Word Presenter is a Windows desktop application for live church services. It listens for Bible references, lets an operator confirm the detected passage, and sends a clean KJV display to a native projector window.
+VerseLuma (formerly Spoken Word Presenter) is a Windows desktop application for live church services. It listens for Bible references, lets an operator confirm the detected passage, and sends a clean KJV display to a native projector window.
 
 ## Current features
 
@@ -29,9 +29,9 @@ Spoken Word Presenter is a Windows desktop application for live church services.
 
 ## Install on a Windows computer
 
-1. Run `Spoken-Word-Presenter-Setup-0.7.0.exe` from the `release` folder.
+1. Run `VerseLuma-Setup-0.8.0.exe` from the `release` folder.
 2. Choose an installation folder and finish setup.
-3. Open **Spoken Word Presenter** from the desktop or Start menu.
+3. Open **VerseLuma** from the desktop or Start menu.
 4. Click **Open projector**. If a second display is connected, the projector window opens there in full screen automatically.
 5. Double-click the projector window whenever you need to enter or leave full screen.
 6. With a third screen facing the pulpit, choose **Stage** in the top bar and open the stage display. **Screens** lets you choose which screen shows what.
@@ -67,7 +67,7 @@ The selected input feeds the offline speech engine directly, and quiet inputs ar
 
 Both run locally without an internet connection. The first time the Vosk engine starts, it unpacks its model, which can take a little while; later starts are quick.
 
-If the app closes unexpectedly, diagnostics are saved in `%APPDATA%\spoken-word-presenter\logs\app.log`. The previous log is kept as `app.previous.log` after the log reaches 1 MB.
+If the app closes unexpectedly, diagnostics are saved in `%APPDATA%\VerseLuma\logs\app.log`. The previous log is kept as `app.previous.log` after the log reaches 1 MB.
 
 ## Testing recognition with your own voice
 

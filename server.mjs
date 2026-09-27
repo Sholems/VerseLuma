@@ -24,7 +24,7 @@ const server = createServer(async (request, response) => {
 
 server.listen(port, '127.0.0.1', () => {
   const url = `http://localhost:${port}`
-  console.log(`Spoken Word Presenter is running at ${url}`)
+  console.log(`VerseLuma is running at ${url}`)
   console.log('Keep this window open during the service. Press Ctrl+C to stop.')
   if (process.platform === 'win32') exec(`start "" "${url}"`)
 })

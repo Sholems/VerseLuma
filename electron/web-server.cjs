@@ -1,10 +1,13 @@
 // A small web server on the church network for phones and streaming software. It is off until the operator
 // turns it on. Pages: / (follow along), /remote (PIN-protected remote), /overlay (livestream caption),
 // /summary (today's scriptures). /events streams the live slide to every open page.
+const fs = require('node:fs')
 const http = require('node:http')
+const path = require('node:path')
 const os = require('node:os')
 const { followPage, overlayPage, remotePage, summaryPage } = require('./web-pages.cjs')
 
+const LOGO_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.gif': 'image/gif', '.bmp': 'image/bmp' }
 const REMOTE_ACTIONS = new Set(['ping', 'next', 'previous', 'black', 'clear', 'logo', 'go-live', 'next-item', 'previous-item'])
 const MAX_ATTEMPTS = 5
 const LOCK_MS = 60_000
@@ -21,8 +24,10 @@ function randomPin() {
 }
 
 class PresentationServer {
-  constructor({ onControl }) {
+  constructor({ onControl, resolveLogo = () => null }) {
     this.onControl = onControl
+    this.resolveLogo = resolveLogo
+    this.logoPath = null
     this.server = null
     this.clients = new Set()
     this.feed = {}
@@ -40,8 +45,11 @@ class PresentationServer {
     return { running: this.running, address: lanAddress(), port, pin: this.pin }
   }
 
+  // The feed names the church logo by its file in the media store; pages load it from /logo.
   update(feed, summary) {
-    this.feed = feed || {}
+    const { logoFile, ...rest } = feed || {}
+    this.logoPath = logoFile ? this.resolveLogo(logoFile) : null
+    this.feed = { ...rest, logo: this.logoPath ? `/logo?v=${encodeURIComponent(logoFile)}` : null }
     if (summary !== undefined) this.summary = summary
     const message = `event: feed\ndata: ${JSON.stringify(this.feed)}\n\n`
     for (const client of this.clients) client.write(message)
@@ -72,7 +80,12 @@ class PresentationServer {
     if (request.method === 'GET' && url.pathname === '/') return send(200, 'text/html; charset=utf-8', followPage())
     if (request.method === 'GET' && url.pathname === '/remote') return send(200, 'text/html; charset=utf-8', remotePage())
     if (request.method === 'GET' && url.pathname === '/overlay') return send(200, 'text/html; charset=utf-8', overlayPage())
-    if (request.method === 'GET' && url.pathname === '/summary') return send(200, 'text/html; charset=utf-8', summaryPage(this.summary, this.feed.church))
+    if (request.method === 'GET' && url.pathname === '/summary') return send(200, 'text/html; charset=utf-8', summaryPage(this.summary, this.feed.church, this.feed.logo))
+    if (request.method === 'GET' && url.pathname === '/logo') {
+      const type = this.logoPath && LOGO_TYPES[path.extname(this.logoPath).toLowerCase()]
+      if (!type) return send(404, 'text/plain', 'Not found')
+      return fs.readFile(this.logoPath, (error, data) => error ? send(404, 'text/plain', 'Not found') : send(200, type, data))
+    }
     if (request.method === 'GET' && url.pathname === '/events') {
       response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' })
       response.write(`retry: 2000\nevent: feed\ndata: ${JSON.stringify(this.feed)}\n\n`)

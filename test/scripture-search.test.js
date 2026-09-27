@@ -80,3 +80,25 @@ test('reads on past the end of a passage, verse by verse', () => {
   show.goLive()
   assert.equal(show.step(1), false, 'stops at the end of the chapter')
 })
+
+test('understands references typed without spaces, such as jn316', async () => {
+  const { suggest: find } = await import('../src/scripture-search.js')
+  assert.equal(find('jn316')[0].label, 'John 3:16')
+  assert.equal(find('ps23')[0].label, 'Psalms 23')
+  assert.equal(find('ps119105')[0].label, 'Psalms 119:105')
+  assert.equal(find('rom828')[0].label, 'Romans 8:28')
+  assert.equal(find('1cor134')[0].label, '1 Corinthians 13:4')
+  assert.equal(find('gen11')[0].label, 'Genesis 11', 'a whole chapter comes first when it exists')
+})
+
+test('finds every reference in pasted sermon notes', async () => {
+  const { findWrittenReferences } = await import('../src/scripture-search.js')
+  const notes = `The Good Shepherd — read John 10:11-18 and Psalm 23.
+    Ps 23:1, 1 Cor. 13:4-7; and 2 cor 5:17. Heb 11:1, Jn 3:16, Song of Solomon 2:4, Isaiah 53 verse 5, II Kings 5:14, 1st John 1:9.
+    It is 5 minutes long, and I am 3 years in.`
+  assert.deepEqual(findWrittenReferences(notes).map(item => item.label), [
+    'John 10:11–18', 'Psalms 23', 'Psalms 23:1', '1 Corinthians 13:4–7', '2 Corinthians 5:17', 'Hebrews 11:1', 'John 3:16',
+    'Song of Solomon 2:4', 'Isaiah 53:5', '2 Kings 5:14', '1 John 1:9'
+  ])
+  assert.deepEqual(findWrittenReferences('John 3:16 and again John 3:16, then Jude 99:1').map(item => item.label), ['John 3:16'])
+})

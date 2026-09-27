@@ -17,18 +17,34 @@ import { readStore, writeStore } from './storage.js'
 import { alertDuration, formatDuration, nextClockTime, remaining } from './timers.js'
 import { buildStageFeed, slideSummary } from './stage-feed.js'
 import { qrSvg } from './qr.js'
-import { describeMedia, mediaItem, mediaUrl, renderPdfPages } from './media.js'
+import { describeMedia, mediaItem, mediaUrl, renderPdfPages, videoPlays } from './media.js'
 import { createStage } from './stage.js'
 import { createDesignPanel } from './design-panel.js'
 import { SHORTCUTS, shortcutAction } from './shortcuts.js'
 import { mediaBackground, normalizeStyle, resolveBackground } from './look.js'
 import { createGoLiveCountdown } from './countdown-controller.js'
 import { createVoiceController } from './voice-controller.js'
+import { brandingForScreen, logoUrl, normalizeBranding, readBranding, saveBranding } from './branding.js'
+import topbarLogo from './assets/logo-topbar.png'
 
 const desktop = window.spokenWordDesktop
 const STYLE_STORAGE_KEY = 'spoken-word-style'
 const RECENT_STORAGE_KEY = 'spoken-word-recent'
 const TRANSLATION_STORAGE_KEY = 'spoken-word-translation'
+const RECENT_VERSIONS_KEY = 'spoken-word-recent-versions'
+
+// The versions used most recently are loaded in the background at start-up, so switching to them is instant.
+function readRecentVersions() {
+  try {
+    const ids = JSON.parse(localStorage.getItem(RECENT_VERSIONS_KEY))
+    return Array.isArray(ids) ? ids.filter(id => typeof id === 'string').slice(0, 4) : []
+  } catch { return [] }
+}
+
+function rememberVersion(id) {
+  const ids = [id, ...readRecentVersions().filter(other => other !== id)].slice(0, 4)
+  try { localStorage.setItem(RECENT_VERSIONS_KEY, JSON.stringify(ids)) } catch {}
+}
 
 function readStoredRecent() {
   try {
@@ -53,7 +69,7 @@ const state = {
   liveEntryId: null,
   mediaBackgrounds: [],
   autoMode: localStorage.getItem('spoken-word-auto') || 'confirm',
-  churchName: localStorage.getItem('spoken-word-church') || 'SPOKEN WORD',
+  branding: readBranding(),
   projectorOpen: false,
   alert: null,
   screenCountdown: null,
@@ -86,7 +102,7 @@ const kbd = keys => keys.map(key => `<kbd>${key}</kbd>`).join('')
 
 document.querySelector('#app').innerHTML = `
   <header class="topbar">
-    <div class="brand"><span class="brand-mark" aria-hidden="true"></span><div><strong>Spoken Word</strong><small>Scripture presenter</small></div></div>
+    <div class="brand"><img class="brand-logo" src="${topbarLogo}" alt="VerseLuma"></div>
     <div class="topbar-status" role="status">
       <button type="button" class="status-item" id="projectorStatusItem" title="Screens"><span class="status-dot" id="projectorDot"></span><span id="outputStatus">Projector closed</span></button>
       ${desktop?.isDesktop ? '<button type="button" class="status-item" id="stageStatusItem" title="Stage display"><span class="status-dot" id="stageDot"></span><span id="stageStatus">Stage display off</span></button>' : ''}
@@ -426,6 +442,11 @@ document.querySelector('#app').innerHTML = `
 `
 
 const $ = selector => document.querySelector(selector)
+
+// The operator screen fills the window and never scrolls as a whole (panels scroll inside it). If focusing a
+// control ever scrolls the page, put it back straight away rather than leaving the layout shifted.
+window.addEventListener('scroll', () => { if (window.scrollY || window.scrollX) window.scrollTo(0, 0) })
+
 const ui = {
   listenButton: $('#listenButton'), listenBadge: $('#listenBadge'), transcript: $('#transcript'),
   detectedReference: $('#detectedReference'), liveReference: $('#liveReference'),
@@ -469,7 +490,7 @@ function payloadFor(mode, slide, translation) {
     slide: slide ? { ...slide, translation: slide.kind === 'scripture' ? translationInfo(translation).abbreviation : undefined } : null,
     style: state.style,
     background: currentBackground(),
-    churchName: state.churchName,
+    branding: brandingForScreen(state.branding),
     alert: state.alert,
     countdown: state.screenCountdown,
     corner: state.loop?.corner && show.live?.key === state.loop.key ? state.loop.corner : null,
@@ -895,6 +916,7 @@ async function changeTranslation(id) {
   }
   state.translation = id
   localStorage.setItem(TRANSLATION_STORAGE_KEY, id)
+  rememberVersion(id)
   renderTranslations()
   scripture.refresh()
   // Show the passage on preview in the newly chosen version; what is live stays until it is sent again.
@@ -906,8 +928,18 @@ const scripture = createScripturePanel($('#scripturePanel'), {
   translation: () => state.translation,
   currentPassage: () => show.preview?.parsed || show.live?.parsed,
   pick: parsed => {
-    if (!showDetected(parsed)) scripture.showInvalid()
+    const shown = showDetected(parsed)
+    if (!shown) scripture.showInvalid()
+    return shown
+  },
+  goLive: () => {
+    if (show.preview) goLive()
     return true
+  },
+  addToService: passages => {
+    updateService(service => service.items.push(...passages.map(parsed => scriptureEntry(parsed, state.translation))))
+    flashTab('service')
+    showToast(`Added ${passages.length} scripture${passages.length === 1 ? '' : 's'} to the service.`)
   },
   pickRecent: index => {
     const entry = state.recent[index]
@@ -994,12 +1026,20 @@ function cancelCountdown() {
 
 // ——— Design ———
 
+// The look and the church's branding are kept in the browser's storage for a quick start, and in the app's data
+// folder too, because the browser's storage is not written to disk straight away and a power cut could lose it.
+function saveSettings() {
+  writeStore('settings', { style: state.style, branding: state.branding })
+}
+
 function saveStyle() {
   try { localStorage.setItem(STYLE_STORAGE_KEY, JSON.stringify(state.style)) } catch {}
+  saveSettings()
 }
 
 const design = createDesignPanel($('[data-panel="design"]'), {
   canImport: Boolean(desktop?.isDesktop),
+  canUploadLogo: Boolean(desktop?.isDesktop),
   onStyle: async changes => {
     state.style = normalizeStyle({ ...state.style, ...changes })
     saveStyle()
@@ -1015,7 +1055,9 @@ const design = createDesignPanel($('[data-panel="design"]'), {
   onImport: async () => {
     const result = await desktop.importBackgrounds()
     setMediaBackgrounds(result.backgrounds)
-    if (result.skipped.length) window.alert(`These files could not be added: ${result.skipped.join(', ')}`)
+    const problems = [...(result.errors || [])]
+    if (result.skipped.length) problems.push(`These files could not be added: ${result.skipped.join(', ')}`)
+    if (problems.length) window.alert(problems.join('\n\n'))
   },
   onRemove: async id => {
     setMediaBackgrounds(await desktop.removeBackground(id))
@@ -1025,19 +1067,38 @@ const design = createDesignPanel($('[data-panel="design"]'), {
     refreshShow('preview')
     design.update({ style: state.style })
   },
-  onChurchName: value => {
-    state.churchName = value.trim() || 'SPOKEN WORD'
-    localStorage.setItem('spoken-word-church', state.churchName)
-    if (show.mode === 'logo') refreshShow('live')
+  onBranding: changes => setBranding(changes),
+  onUploadLogo: async () => {
+    try {
+      const file = await desktop.chooseLogo()
+      if (file) setBranding({ logoFile: file })
+    } catch (error) {
+      showToast(`The logo could not be added: ${cleanError(error)}`)
+    }
   }
 })
+
+function setBranding(changes) {
+  state.branding = normalizeBranding({ ...state.branding, ...changes })
+  saveBranding(state.branding)
+  saveSettings()
+  design.setBranding(state.branding, logoUrl(state.branding))
+  refreshShow('live')
+  refreshShow('preview')
+  sendWeb()
+}
+
+function churchName() {
+  return state.branding.name.trim()
+}
 
 function setMediaBackgrounds(entries) {
   state.mediaBackgrounds = entries.map(entry => mediaBackground({ ...entry, url: `sw-media://backgrounds/${entry.file}` }))
   design.update({ style: state.style, backgrounds: state.mediaBackgrounds })
 }
 
-design.update({ style: state.style, backgrounds: state.mediaBackgrounds, churchName: state.churchName })
+design.update({ style: state.style, backgrounds: state.mediaBackgrounds })
+design.setBranding(state.branding, logoUrl(state.branding))
 
 const voice = createVoiceController({
   desktop,
@@ -1482,7 +1543,7 @@ function logLiveScripture() {
 function summaryFor(key, whatsapp = false) {
   const day = state.history[key]
   if (!day) return ''
-  return summaryText(day, { churchName: state.churchName === 'SPOKEN WORD' ? '' : state.churchName, whatsapp, getVerses: (parsed, translation) => getPassageFor(parsed, translation) })
+  return summaryText(day, { churchName: churchName(), whatsapp, getVerses: (parsed, translation) => getPassageFor(parsed, translation) })
 }
 
 function getPassageFor(parsed, translation) {
@@ -1619,8 +1680,8 @@ function webFeed() {
     ...show.liveSlide,
     translation: show.live?.kind === 'scripture' ? translationInfo(show.live.translation).abbreviation : undefined
   }, show.live) : null
-  const screens = { black: 'The screen is dark for a moment', clear: 'Waiting for the next slide…', logo: 'Welcome', countdown: 'The service will begin shortly' }
-  return { church: state.churchName === 'SPOKEN WORD' ? '' : state.churchName, current, screen: current ? null : screens[show.mode] }
+  const screens = { black: 'The screen is dark for a moment', clear: 'Waiting for the next slide…', logo: state.branding.line || churchName() || 'Welcome', countdown: 'The service will begin shortly' }
+  return { church: churchName(), logoFile: state.branding.logoFile, current, screen: current ? null : screens[show.mode] }
 }
 
 function sendWeb() {
@@ -1733,6 +1794,16 @@ voice.initialize()
 
 // ——— Media (pictures, videos, PDF and PowerPoint) ———
 
+// Errors from the desktop app arrive wrapped in Electron's own wording.
+function cleanError(error) {
+  return String(error?.message || error).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
+}
+
+// Converting a WMV or AVI video can take a while, so its progress is shown as it goes.
+desktop?.onMediaProgress?.(({ title, percent }) => {
+  showToast(percent >= 100 ? `“${title}” is ready.` : `Converting “${title}” to MP4 so it plays smoothly… ${percent}%`, { duration: percent >= 100 ? 3000 : 0 })
+})
+
 function mediaDetail(entry) {
   return describeMedia(entry)
 }
@@ -1745,7 +1816,19 @@ async function openMediaImport() {
   if (!desktop?.isDesktop) return window.alert('Pictures, videos, PowerPoint and PDF can be added in the desktop app.')
   showToast('Choose pictures, videos, PowerPoint or PDF files…', { duration: 4000 })
   const found = await desktop.importMedia()
-  const entries = found.entries.map(entry => ({ ...entry, type: 'media', id: `item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}` }))
+  const entries = []
+  for (const entry of found.entries) {
+    // Videos that were copied in as they are, but that this computer cannot show, are converted to MP4.
+    if (entry.kind === 'video' && !(await videoPlays(mediaUrl(entry.files[0])))) {
+      try {
+        entry.files = [await desktop.convertMedia(entry.files[0], entry.title)]
+      } catch (error) {
+        found.errors.push(cleanError(error))
+        continue
+      }
+    }
+    entries.push({ ...entry, type: 'media', id: `item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}` })
+  }
   for (const pdf of found.pdfs) {
     try {
       const pages = await renderPdfPages(mediaUrl(pdf.file), { onProgress: (number, total) => showToast(`Preparing “${pdf.title}”: page ${number} of ${total}…`, { duration: 0 }) })
@@ -1788,7 +1871,25 @@ function videoCommand(action) {
 $('#videoToggle').addEventListener('click', () => videoCommand(state.videoPlaying ? 'pause' : 'play'))
 $('#videoRestart').addEventListener('click', () => videoCommand('restart'))
 
-const storesReady = Promise.all([readStore('songs', []), readStore('services', null), readStore('history', {})]).then(([songs, services, history]) => {
+const storesReady = Promise.all([readStore('songs', []), readStore('services', null), readStore('history', {}), readStore('settings', null)]).then(([songs, services, history, settings]) => {
+  let changed = false
+  if (settings?.branding && JSON.stringify(normalizeBranding(settings.branding)) !== JSON.stringify(state.branding)) {
+    changed = true
+    state.branding = normalizeBranding(settings.branding)
+    saveBranding(state.branding)
+    design.setBranding(state.branding, logoUrl(state.branding))
+  }
+  if (settings?.style && JSON.stringify(normalizeStyle(settings.style)) !== JSON.stringify(state.style)) {
+    changed = true
+    state.style = normalizeStyle(settings.style)
+    try { localStorage.setItem(STYLE_STORAGE_KEY, JSON.stringify(state.style)) } catch {}
+    show.setVersesPerSlide(state.style.versesPerSlide)
+    design.update({ style: state.style })
+  }
+  if (changed) {
+    refreshShow('live')
+    refreshShow('preview')
+  }
   state.songs = Array.isArray(songs) ? songs.map(normalizeSong) : []
   state.services = normalizeServices(services)
   state.history = history && typeof history === 'object' ? history : {}
@@ -1809,7 +1910,18 @@ const biblesReady = refreshImportedBibles()
     renderTranslations()
     scripture.refresh()
     show.rebuildScripture()
+    preloadRecentVersions()
   })
+
+function preloadRecentVersions() {
+  const waiting = readRecentVersions().filter(id => id !== state.translation && listTranslations().some(info => info.id === id) && !isTranslationLoaded(id))
+  const next = () => {
+    const id = waiting.shift()
+    if (!id) return
+    loadTranslation(id).catch(() => {}).finally(() => (window.requestIdleCallback || setTimeout)(next))
+  }
+  ;(window.requestIdleCallback || setTimeout)(next)
+}
 
 // After a power cut or crash, bring back what was on preview and live, and reopen the projector.
 Promise.all([storesReady, biblesReady, recoveryState]).then(([, , { wasRunning, session }]) => {

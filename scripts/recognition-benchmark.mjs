@@ -101,7 +101,7 @@ async function runCase(audioFile) {
   const profileDirectory = mkdtempSync(join(workDir, 'profile-'))
   const executable = useDev
     ? resolve('node_modules', 'electron', 'dist', 'electron.exe')
-    : resolve('release', 'win-unpacked', 'Spoken Word Presenter.exe')
+    : resolve('release', 'win-unpacked', 'VerseLuma.exe')
   const app = spawn(executable, [
     ...(useDev ? ['.'] : []),
     `--remote-debugging-port=${debugPort}`,

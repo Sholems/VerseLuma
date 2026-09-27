@@ -30,6 +30,8 @@ function followPage() {
   body { min-height: 100vh; background: #0b0e13; color: #eef2f7; display: flex; flex-direction: column; }
   header { padding: 14px 18px; border-bottom: 1px solid #242b37; display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: #9aa4b5; }
   header b { color: #f0bc55; }
+  header > span:first-child { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  #logo { height: 34px; max-width: 120px; object-fit: contain; }
   main { flex: 1; padding: 22px 18px 40px; }
   h1 { margin: 0 0 14px; font-size: 18px; color: #f0bc55; }
   .verses { font-family: Georgia, "Times New Roman", serif; font-size: clamp(20px, 5.4vw, 34px); line-height: 1.5; }
@@ -40,7 +42,7 @@ function followPage() {
   a { color: #f0bc55; }
   footer { padding: 16px 18px 28px; font-size: 14px; }
 </style></head><body>
-<header><span><b id="church">Follow along</b></span><span class="size"><button id="smaller" aria-label="Smaller text">A−</button><button id="larger" aria-label="Larger text">A+</button></span></header>
+<header><span><img id="logo" alt="" hidden><b id="church">Follow along</b></span><span class="size"><button id="smaller" aria-label="Smaller text">A−</button><button id="larger" aria-label="Larger text">A+</button></span></header>
 <main><h1 id="heading"></h1><div class="verses" id="text"><p class="waiting">Waiting for the next slide…</p></div></main>
 <footer><a href="/summary">Today’s scriptures</a></footer>
 <script>${RENDER_SCRIPT}
@@ -51,6 +53,9 @@ function followPage() {
   apply()
   listen(feed => {
     document.getElementById('church').textContent = feed.church || 'Follow along'
+    const logo = document.getElementById('logo')
+    if (feed.logo && logo.getAttribute('src') !== feed.logo) logo.src = feed.logo
+    logo.hidden = !feed.logo
     document.getElementById('heading').textContent = feed.current ? feed.current.heading : ''
     document.getElementById('text').innerHTML = feed.current ? slideHtml(feed.current) : '<p class="waiting">' + escapeHtml(feed.screen || 'Waiting for the next slide…') + '</p>'
   })
@@ -151,7 +156,7 @@ function overlayPage() {
 </script></body></html>`
 }
 
-function summaryPage(summary, church) {
+function summaryPage(summary, church, logo) {
   const escape = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c])
   const blocks = String(summary || '').split('\n\n')
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -160,7 +165,8 @@ function summaryPage(summary, church) {
   h1 { font-size: 20px; color: #f0bc55; } h2 { font-size: 16px; color: #f0bc55; margin: 26px 0 6px; }
   p { font-family: Georgia, serif; font-size: 18px; line-height: 1.5; margin: 0 0 6px; }
   a { color: #f0bc55; }
-</style></head><body>${summary
+  .logo { display: block; max-height: 64px; max-width: 220px; margin: 0 0 12px; }
+</style></head><body>${logo ? `<img class="logo" src="${escape(logo)}" alt="">` : ''}${summary
     ? blocks.map((block, index) => {
       const [first, ...rest] = block.split('\n')
       return `${index === 0 ? `<h1>${escape(first)}</h1>` : `<h2>${escape(first)}</h2>`}${rest.map(line => `<p>${escape(line)}</p>`).join('')}`
