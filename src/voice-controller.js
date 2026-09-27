@@ -26,6 +26,7 @@ export function createVoiceController({
 }) {
   const state = {
     listening: false,
+    starting: false,
     recognition: null,
     speech: null,
     engine: storage.getItem('spoken-word-engine') === 'whisper' ? 'whisper' : 'vosk',
@@ -245,36 +246,43 @@ export function createVoiceController({
       ui.audioStatus.textContent = 'Audio input stopped.'
       return
     }
-    if (state.audioPurpose === 'test') await stopAudioInput()
-    if (desktop?.isDesktop) {
-      try {
+    if (state.starting) return
+    state.starting = true
+    ui.listenButton.disabled = true
+    try {
+      if (state.audioPurpose === 'test') await stopAudioInput()
+      if (desktop?.isDesktop) {
         state.speech = state.engine === 'vosk' ? await setupVoskRecognition() : await setupWhisperRecognition()
-      } catch (error) {
-        ui.transcript.textContent = `Offline recognition could not start: ${error.message}`
+      } else {
+        if (!state.recognition) state.recognition = setupBrowserRecognition()
+        if (!state.recognition) {
+          ui.transcript.textContent = 'Voice recognition is unavailable in this browser. Manual Scripture search remains available.'
+          return
+        }
+      }
+      if (!await connectAudioInput('listening')) {
+        state.speech?.stop()
+        state.speech = null
         return
       }
-    } else {
-      if (!state.recognition) state.recognition = setupBrowserRecognition()
-      if (!state.recognition) {
-        ui.transcript.textContent = 'Voice recognition is unavailable in this browser. Manual Scripture search remains available.'
-        return
+      state.transcript = ''
+      state.detector.reset()
+      setListening(true, desktop?.isDesktop
+        ? 'Listening offline. Speak a Bible reference clearly.'
+        : 'Listening. Speak a Bible reference clearly.')
+      if (!desktop?.isDesktop) {
+        try { state.recognition.start() } catch (error) {
+          setListening(false, `Voice recognition could not start: ${error.message}`)
+          await stopAudioInput()
+        }
       }
-    }
-    if (!await connectAudioInput('listening')) {
+    } catch (error) {
+      ui.transcript.textContent = `Offline recognition could not start: ${error.message}`
       state.speech?.stop()
       state.speech = null
-      return
-    }
-    state.transcript = ''
-    state.detector.reset()
-    setListening(true, desktop?.isDesktop
-      ? 'Listening offline. Speak a Bible reference clearly.'
-      : 'Listening. Speak a Bible reference clearly.')
-    if (!desktop?.isDesktop) {
-      try { state.recognition.start() } catch (error) {
-        setListening(false, `Voice recognition could not start: ${error.message}`)
-        await stopAudioInput()
-      }
+    } finally {
+      state.starting = false
+      ui.listenButton.disabled = false
     }
   }
 
