@@ -159,5 +159,6 @@ try {
   }
   console.log(`\n${correct}/${cases.length} correct`)
 } finally {
-  rmSync(workDir, { recursive: true, force: true })
+  await new Promise(done => setTimeout(done, 1000))
+  try { rmSync(workDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 }) } catch {}
 }
