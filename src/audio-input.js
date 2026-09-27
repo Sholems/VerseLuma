@@ -47,6 +47,8 @@ export class AudioInputMonitor {
   constructor(options = {}) {
     this.mediaDevices = options.mediaDevices || globalThis.navigator?.mediaDevices
     this.AudioContextClass = options.AudioContextClass || globalThis.AudioContext || globalThis.webkitAudioContext
+    this.AudioWorkletNodeClass = options.AudioWorkletNodeClass || globalThis.AudioWorkletNode
+    this.workletUrl = options.workletUrl || new URL('./audio-capture-worklet.js', import.meta.url)
     this.requestFrame = options.requestFrame || globalThis.requestAnimationFrame?.bind(globalThis)
     this.cancelFrame = options.cancelFrame || globalThis.cancelAnimationFrame?.bind(globalThis)
     this.storage = options.storage || globalThis.localStorage
@@ -54,7 +56,7 @@ export class AudioInputMonitor {
     this.context = null
     this.source = null
     this.analyser = null
-    this.processor = null
+    this.workletNode = null
     this.silentGain = null
     this.frameId = null
     this.onDisconnected = null
@@ -109,14 +111,17 @@ export class AudioInputMonitor {
         this.startMeter(onLevel)
       }
       if (onSamples) {
-        this.processor = this.context.createScriptProcessor(4096, 1, 1)
+        if (!this.context.audioWorklet || !this.AudioWorkletNodeClass) throw new Error('AudioWorkletUnavailable')
+        await this.context.audioWorklet.addModule(this.workletUrl)
+        this.workletNode = new this.AudioWorkletNodeClass(this.context, 'spoken-word-audio-capture')
         this.silentGain = this.context.createGain()
         this.silentGain.gain.value = 0
-        this.processor.onaudioprocess = event => {
-          onSamples(new Float32Array(event.inputBuffer.getChannelData(0)), this.context.sampleRate)
+        this.workletNode.port.onmessage = event => {
+          const samples = event.data instanceof Float32Array ? event.data : new Float32Array(event.data)
+          onSamples(samples, this.context.sampleRate)
         }
-        this.source.connect(this.processor)
-        this.processor.connect(this.silentGain)
+        this.source.connect(this.workletNode)
+        this.workletNode.connect(this.silentGain)
         this.silentGain.connect(this.context.destination)
       }
     }
@@ -146,9 +151,9 @@ export class AudioInputMonitor {
     if (this.frameId !== null && this.cancelFrame) this.cancelFrame(this.frameId)
     this.frameId = null
     this.analyser = null
-    if (this.processor) this.processor.onaudioprocess = null
-    this.processor?.disconnect?.()
-    this.processor = null
+    if (this.workletNode) this.workletNode.port.onmessage = null
+    this.workletNode?.disconnect?.()
+    this.workletNode = null
     this.silentGain?.disconnect?.()
     this.silentGain = null
     this.source?.disconnect?.()
