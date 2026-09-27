@@ -24,6 +24,11 @@
     "vite": "^7.1.7",
     "vosk-browser": "^0.0.8"
   },
+  "overrides": {
+    "vosk-browser": {
+      "uuid": "^11.1.1"
+    }
+  },
   "build": {
     "appId": "org.spokenword.presenter",
     "productName": "Spoken Word Presenter",
