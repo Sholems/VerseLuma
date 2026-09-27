@@ -1,8 +1,9 @@
 {
   "name": "spoken-word-presenter",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "private": true,
   "description": "Voice-assisted Bible scripture presentation for live church services",
+  "author": "Spoken Word Presenter",
   "main": "electron/main.cjs",
   "type": "module",
   "scripts": {
@@ -62,10 +63,10 @@
       }
     ],
     "win": {
+      "icon": "build/icon.png",
       "target": [
         "nsis"
       ],
-      "signAndEditExecutable": false,
       "artifactName": "Spoken-Word-Presenter-Setup-${version}.${ext}"
     },
     "nsis": {

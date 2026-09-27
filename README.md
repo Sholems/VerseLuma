@@ -29,7 +29,7 @@ Spoken Word Presenter is a Windows desktop application for live church services.
 
 ## Install on a Windows computer
 
-1. Run `Spoken-Word-Presenter-Setup-0.6.1.exe` from the `release` folder.
+1. Run `Spoken-Word-Presenter-Setup-0.7.0.exe` from the `release` folder.
 2. Choose an installation folder and finish setup.
 3. Open **Spoken Word Presenter** from the desktop or Start menu.
 4. Click **Open projector**. If a second display is connected, the projector window opens there in full screen automatically.
@@ -66,6 +66,8 @@ The selected input feeds the offline speech engine directly, and quiet inputs ar
 - **Full transcript** uses the bundled Whisper.cpp engine. It writes down everything that is said, but is slower and much less accurate at catching references.
 
 Both run locally without an internet connection. The first time the Vosk engine starts, it unpacks its model, which can take a little while; later starts are quick.
+
+If the app closes unexpectedly, diagnostics are saved in `%APPDATA%\spoken-word-presenter\logs\app.log`. The previous log is kept as `app.previous.log` after the log reaches 1 MB.
 
 ## Testing recognition with your own voice
 
