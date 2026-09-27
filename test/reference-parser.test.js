@@ -88,6 +88,8 @@ test('retrieves Song of Solomon from the bundled Bible', () => {
 
 test('reads "two" between verse numbers as a range when speech engines mishear "to"', () => {
   assert.equal(parseReference('first corinthians chapter thirteen verses four two seven')?.reference, '1 Corinthians 13:4–7')
+  assert.equal(parseReference('first corinthians chapter thirteen verses four seven')?.reference, '1 Corinthians 13:4–7')
+  assert.equal(parseReference('john chapter three verse sixteen seventeen')?.reference, 'John 3:16')
   assert.equal(parseReference('romans eight verse twenty eight two thirty')?.reference, 'Romans 8:28–30')
   assert.equal(parseReference('john one two')?.reference, 'John 1:2')
   assert.equal(parseReference('psalm twenty two')?.reference, 'Psalms 22')

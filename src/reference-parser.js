@@ -113,7 +113,7 @@ export function readNumber(tokens, index) {
   return tail ? { value: hundreds.value + tail.value, next: tail.next } : hundreds
 }
 
-function readVerseRange(tokens, index) {
+function readVerseRange(tokens, index, { implicitRange = false } = {}) {
   const start = readNumber(tokens, index)
   if (!start || start.value < 1 || start.value > MAX_VERSE) return null
   // Speech engines often hear "four to seven" as "four two seven".
@@ -121,6 +121,12 @@ function readVerseRange(tokens, index) {
   if (RANGE_WORDS.has(tokens[start.next]) || heardAsTwo) {
     const endIndex = VERSE_WORDS.has(tokens[start.next + 1]) ? start.next + 2 : start.next + 1
     const end = readNumber(tokens, endIndex)
+    if (end && end.value > start.value && end.value <= MAX_VERSE) {
+      return { startVerse: start.value, endVerse: end.value, next: end.next }
+    }
+  }
+  if (implicitRange) {
+    const end = readNumber(tokens, start.next)
     if (end && end.value > start.value && end.value <= MAX_VERSE) {
       return { startVerse: start.value, endVerse: end.value, next: end.next }
     }
@@ -140,7 +146,7 @@ function readReferenceAfterBook(tokens, index, book) {
 
   // "Jude verse three" — single-chapter books are often cited by verse alone.
   if (book.chapters === 1 && !saidChapter && VERSE_WORDS.has(tokens[position])) {
-    const verses = readVerseRange(tokens, position + 1)
+    const verses = readVerseRange(tokens, position + 1, { implicitRange: tokens[position] === 'verses' })
     return verses && { chapter: 1, ...verses }
   }
 
@@ -149,8 +155,9 @@ function readReferenceAfterBook(tokens, index, book) {
   position = chapter.next
 
   let versePosition = tokens[position] === 'from' && VERSE_WORDS.has(tokens[position + 1]) ? position + 1 : position
+  const implicitRange = tokens[versePosition] === 'verses'
   if (VERSE_WORDS.has(tokens[versePosition])) versePosition++
-  const verses = readVerseRange(tokens, versePosition)
+  const verses = readVerseRange(tokens, versePosition, { implicitRange })
 
   if (!verses && book.chapters === 1 && !saidChapter && chapter.value > 1) {
     // "Jude 3" means Jude 1:3.
@@ -206,7 +213,7 @@ export function findRelativeVersesInTokens(tokens, current, { requireLead = fals
   for (let index = 0; index < tokens.length; index++) {
     if (tokens[index] !== 'verse' && tokens[index] !== 'verses') continue
     if (requireLead && !RELATIVE_LEAD_WORDS.has(tokens[index - 1])) continue
-    const verses = readVerseRange(tokens, index + 1)
+    const verses = readVerseRange(tokens, index + 1, { implicitRange: tokens[index] === 'verses' })
     if (!verses) continue
     found.push({
       ...toResult({ book: current.book, chapter: current.chapter, startVerse: verses.startVerse, endVerse: verses.endVerse }),

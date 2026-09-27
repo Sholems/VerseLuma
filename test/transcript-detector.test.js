@@ -66,6 +66,7 @@ test('finds a reference in unfinished speech only once another word follows it',
   assert.equal(findCompleteReference('psalm one nineteen verse one hundred and'), null)
   assert.equal(findCompleteReference('psalm one hundred nineteen verse one hundred and five thy word')?.reference, 'Psalms 119:105')
   assert.equal(findCompleteReference('first corinthians thirteen verses four two seven love')?.reference, '1 Corinthians 13:4–7')
+  assert.equal(findCompleteReference('first corinthians thirteen verses four seven love')?.reference, '1 Corinthians 13:4–7')
 })
 
 test('ignores a bare "verse four" in speech but follows "go back to verse four"', () => {
