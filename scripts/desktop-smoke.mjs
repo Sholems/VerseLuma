@@ -1,11 +1,12 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { resolve } from 'node:path'
+import { join, resolve } from 'node:path'
 
 const executable = resolve('release', 'win-unpacked', 'Spoken Word Presenter.exe')
 const debugPort = 9333
 const speechSample = resolve(tmpdir(), 'spoken-word-desktop-smoke.wav')
+const userDataDirectory = mkdtempSync(join(tmpdir(), 'spoken-word-smoke-profile-'))
 const synthesis = spawnSync('powershell.exe', ['-NoProfile', '-Command', [
   'Add-Type -AssemblyName System.Speech',
   '$synth = New-Object System.Speech.Synthesis.SpeechSynthesizer',
@@ -22,6 +23,7 @@ const app = spawn(executable, [
   '--use-fake-ui-for-media-stream',
   `--use-file-for-fake-audio-capture=${speechSample}`
 ], {
+  env: { ...process.env, SPOKEN_WORD_USER_DATA: userDataDirectory },
   stdio: 'ignore',
   windowsHide: true
 })
@@ -140,4 +142,6 @@ try {
   } else {
     app.kill('SIGTERM')
   }
+  await new Promise(resolvePromise => setTimeout(resolvePromise, 1000))
+  try { rmSync(userDataDirectory, { recursive: true, force: true, maxRetries: 10, retryDelay: 250 }) } catch {}
 }

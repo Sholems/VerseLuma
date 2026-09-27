@@ -107,7 +107,11 @@ async function runCase(audioFile) {
     '--use-fake-device-for-media-stream',
     '--use-fake-ui-for-media-stream',
     `--use-file-for-fake-audio-capture=${audioFile}`
-  ], { stdio: 'ignore', windowsHide: true })
+  ], {
+    env: { ...process.env, SPOKEN_WORD_USER_DATA: join(workDir, 'profile') },
+    stdio: 'ignore',
+    windowsHide: true
+  })
 
   try {
     const pages = await poll(listPages, items => items?.some(page => page.url.endsWith('/index.html')), 45_000)
