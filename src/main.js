@@ -30,6 +30,7 @@ import { createStage } from './stage.js'
 import { createDesignPanel } from './design-panel.js'
 import { SHORTCUTS, shortcutAction } from './shortcuts.js'
 import { mediaBackground, normalizeStyle, resolveBackground } from './look.js'
+import { createGoLiveCountdown } from './countdown-controller.js'
 
 const desktop = window.spokenWordDesktop
 const STYLE_STORAGE_KEY = 'spoken-word-style'
@@ -65,8 +66,6 @@ const state = {
   liveEntryId: null,
   mediaBackgrounds: [],
   autoMode: localStorage.getItem('spoken-word-auto') || 'confirm',
-  countdownTimer: null,
-  countdown: 0,
   churchName: localStorage.getItem('spoken-word-church') || 'SPOKEN WORD',
   projectorOpen: false,
   audio: new AudioInputMonitor(),
@@ -74,7 +73,7 @@ const state = {
   audioConnected: false,
   audioPurpose: null,
   alert: null,
-  countdown: null,
+  screenCountdown: null,
   stageOpen: false,
   stageMessage: null,
   stageTimer: null,
@@ -490,7 +489,7 @@ function payloadFor(mode, slide, translation) {
     background: currentBackground(),
     churchName: state.churchName,
     alert: state.alert,
-    countdown: state.countdown,
+    countdown: state.screenCountdown,
     corner: state.loop?.corner && show.live?.key === state.loop.key ? state.loop.corner : null,
     video: state.videoCommand
   }
@@ -1003,21 +1002,18 @@ ui.versionsDialog.addEventListener('click', async event => {
   }
 })
 
-function startCountdown() {
-  cancelCountdown()
-  state.countdown = 5
-  ui.countdown.hidden = false
-  ui.countdown.textContent = `Going live in ${state.countdown} · click or Esc to cancel`
-  state.countdownTimer = setInterval(() => {
-    state.countdown--
-    if (state.countdown <= 0) { goLive(); return }
-    ui.countdown.textContent = `Going live in ${state.countdown} · click or Esc to cancel`
-  }, 1000)
-}
+const goLiveCountdown = createGoLiveCountdown({
+  onTick: seconds => {
+    ui.countdown.hidden = false
+    ui.countdown.textContent = `Going live in ${seconds} · click or Esc to cancel`
+  },
+  onComplete: () => goLive()
+})
+
+function startCountdown() { goLiveCountdown.start() }
 
 function cancelCountdown() {
-  clearInterval(state.countdownTimer)
-  state.countdownTimer = null
+  goLiveCountdown.cancel()
   ui.countdown.hidden = true
 }
 
@@ -1431,7 +1427,7 @@ function sendStage() {
     nextEntryTitle: nextEntryTitle(),
     message: state.stageMessage,
     timer: state.stageTimer,
-    countdown: state.countdown,
+    countdown: state.screenCountdown,
     chords: state.stageChords.show ? state.stageChords : null
   }))
 }
@@ -1441,7 +1437,7 @@ function sendStage() {
 function renderChips() {
   const chips = []
   if (state.alert) chips.push(`<button type="button" class="chip alert" data-chip="alert" title="Stop the alert">${ICONS.bell}<span>Alert scrolling</span><b>Stop</b></button>`)
-  if (show.mode === 'countdown' && state.countdown) chips.push(`<button type="button" class="chip countdown" data-chip="countdown" title="Stop the countdown">${ICONS.timer}<span>${formatDuration(remaining(state.countdown.endsAt))}</span><b>Stop</b></button>`)
+  if (show.mode === 'countdown' && state.screenCountdown) chips.push(`<button type="button" class="chip countdown" data-chip="countdown" title="Stop the countdown">${ICONS.timer}<span>${formatDuration(remaining(state.screenCountdown.endsAt))}</span><b>Stop</b></button>`)
   if (state.stageTimer) {
     const time = state.stageTimer.kind === 'countdown' ? formatDuration(state.stageTimer.endsAt - Date.now()) : formatDuration(Date.now() - state.stageTimer.startedAt)
     chips.push(`<button type="button" class="chip timer${state.stageTimer.kind === 'countdown' && Date.now() > state.stageTimer.endsAt ? ' over' : ''}" data-chip="timer" title="Stop the sermon timer">${ICONS.timer}<span>Sermon ${time}</span><b>Stop</b></button>`)
@@ -1525,7 +1521,7 @@ countdownForm.addEventListener('submit', event => {
     event.preventDefault()
     return window.alert('Enter a time such as 10:30.')
   }
-  state.countdown = { endsAt, label: countdownForm.elements.label.value.trim() }
+  state.screenCountdown = { endsAt, label: countdownForm.elements.label.value.trim() }
   show.showMode('countdown')
   renderChips()
 })
@@ -1662,7 +1658,7 @@ function runAction(action) {
       break
     case 'cancel':
       if (document.querySelector('dialog[open]')) document.querySelector('dialog[open]').close()
-      else if (state.countdownTimer) cancelCountdown()
+      else if (goLiveCountdown.active) cancelCountdown()
       else document.activeElement?.blur?.()
       break
     case 'help': ui.shortcutsDialog.showModal(); break
