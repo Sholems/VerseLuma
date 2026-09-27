@@ -35,7 +35,7 @@ const SOUND_ALIKES = {
   galatians: ['ga lay shuns', 'gal lay shuns', 'ga lotions'],
   philippians: ['philippi ans', 'philippi ins'],
   colossians: ['co lotions', 'kalash ins'],
-  thessalonians: ['tessa lonnie ans', 'thessaloniki', 'thessalonika', 'thessaloniki ins', 'thessaloniki ans', 'thessalonika ins', 'thessalonika ans']
+  thessalonians: ['tessa lonnie ans', 'this lonnie ans', 'thessaloniki', 'thessalonika', 'thessaloniki ins', 'thessaloniki ans', 'thessalonika ins', 'thessalonika ans']
 }
 
 // Abbreviations and misspellings that only make sense in typed searches.

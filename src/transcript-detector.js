@@ -22,7 +22,13 @@ function withoutPosition({ start, end, ...reference }) {
 // that cannot extend it, so "verse twenty" or "verses four to" is not taken before the speaker finishes.
 export function findCompleteReference(text) {
   const tokens = tokenize(text)
-  const isComplete = found => found.endVerse !== null && found.end < tokens.length && !canExtendReference(tokens[found.end], tokens[found.end - 1])
+  const isComplete = found => {
+    if (found.endVerse === null || found.end >= tokens.length || canExtendReference(tokens[found.end], tokens[found.end - 1])) return false
+    // Do not flash only the first verse while a speaker is still saying a range such as
+    // "verses four to seven". The final transcript can still accept "verses four".
+    const pluralRange = tokens.slice(found.start, found.end).includes('verses')
+    return !pluralRange || found.endVerse !== found.startVerse
+  }
   const match = findReferencesInTokens(tokens).filter(isComplete).at(-1)
   return match ? withoutPosition(match) : null
 }

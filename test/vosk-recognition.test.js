@@ -19,6 +19,7 @@ test('every grammar word exists in the bundled speech model vocabulary', () => {
 
 test('sound-alike spellings from the speech model map back to book names', () => {
   assert.equal(parseReference('first tessa lonnie ans five sixteen')?.reference, '1 Thessalonians 5:16')
+  assert.equal(parseReference('first this lonnie ins five verse seventeen')?.reference, '1 Thessalonians 5:17')
   assert.equal(parseReference('first thessaloniki ins five verse seventeen')?.reference, '1 Thessalonians 5:17')
   assert.equal(parseReference('first tessa lonnie ins five verse seventeen')?.reference, '1 Thessalonians 5:17')
   assert.equal(parseReference('kalash ans three sixteen')?.reference, 'Colossians 3:16')
