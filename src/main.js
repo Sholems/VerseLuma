@@ -8,7 +8,7 @@ import { FollowRecognizer } from './vosk-recognition.js'
 import { Follower, slideWords, textWords } from './follow.js'
 import { ShowController, givingItem, loopItem, pointsItem, scriptureItem, songItem, textItem } from './show-controller.js'
 import { firstLine, normalizeSong, songFromText, songSlides } from './songs.js'
-import { givingEntry, moveItem, newService, normalizeServices, pointsEntry, scriptureEntry, songEntry, textEntry } from './service.js'
+import { cloneService, givingEntry, moveItem, newService, normalizeServices, pointsEntry, sectionEntry, serviceFromTemplate, scriptureEntry, songEntry, textEntry } from './service.js'
 import { dayKey, formatDay, logPassage, summaryText } from './sermon-log.js'
 import { RUNNING_KEY, SESSION_KEY, describeRecovery, shouldRecover } from './session.js'
 import { createSongsPanel } from './songs-panel.js'
@@ -25,6 +25,7 @@ import { mediaBackground, normalizeStyle, resolveBackground } from './look.js'
 import { createGoLiveCountdown } from './countdown-controller.js'
 import { createVoiceController } from './voice-controller.js'
 import { brandingForScreen, logoUrl, normalizeBranding, readBranding, saveBranding } from './branding.js'
+import { announcementEntry, normalizeAnnouncements, saveAnnouncement } from './announcements.js'
 import topbarLogo from './assets/logo-topbar.png'
 
 const desktop = window.spokenWordDesktop
@@ -64,6 +65,7 @@ const state = {
   translation: localStorage.getItem(TRANSLATION_STORAGE_KEY) || DEFAULT_TRANSLATION,
   recent: readStoredRecent(),
   songs: [],
+  announcements: normalizeAnnouncements(null),
   services: normalizeServices(null),
   previewEntryId: null,
   liveEntryId: null,
@@ -349,12 +351,9 @@ document.querySelector('#app').innerHTML = `
       <header><h2>Alert</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></header>
       <div class="editor-fields padded">
         <p class="hint first">Scrolls along the bottom of the projector without interrupting what is on screen — even a black screen.</p>
-        <div class="template-list">
-          <button type="button" class="template" data-template="Parent of child number ___, please come to the children's church.">Nursery / children</button>
-          <button type="button" class="template" data-template="The owner of vehicle ___, please move it. It is blocking the entrance.">Vehicle</button>
-          <button type="button" class="template" data-template="Ushers, please come to the front.">Ushers</button>
-          <button type="button" class="template" data-template="Welcome! Kindly switch your phones to silent.">Phones</button>
-        </div>
+        <div class="announcement-library" id="announcementLibrary"></div>
+        <input type="hidden" name="announcementId">
+        <label class="field"><span class="field-label">Saved name</span><input name="title" maxlength="60" autocomplete="off" placeholder="e.g. Weekly welcome"></label>
         <label class="field"><span class="field-label">Message</span><textarea name="text" rows="3" maxlength="200" required placeholder="Type the alert, or pick one above"></textarea></label>
         <label class="field"><span class="field-label">Scroll</span>
           <select name="repeats"><option value="1">Once</option><option value="2" selected>Twice</option><option value="3">Three times</option><option value="0">Until I stop it</option></select>
@@ -362,7 +361,10 @@ document.querySelector('#app').innerHTML = `
       </div>
       <footer class="dialog-foot">
         <button type="button" class="link-button danger" data-stop-alert>Stop the current alert</button>
+        <button type="button" class="link-button danger" data-delete-announcement hidden>Delete saved</button>
         <span class="spacer"></span>
+        <button type="button" class="button" data-add-announcement-service>Add to service</button>
+        <button type="button" class="button" data-save-announcement>Save</button>
         <button type="button" class="button" data-close>Cancel</button>
         <button type="submit" class="button accent" value="send">Show alert</button>
       </footer>
@@ -403,6 +405,7 @@ document.querySelector('#app').innerHTML = `
         <button type="button" class="template" data-message="Please speak up">Speak up</button>
       </div>
       <div class="row"><input id="stageMessageInput" maxlength="80" placeholder="Or type a message" autocomplete="off"><button type="button" class="button accent" data-send-message>Send</button></div>
+      <label class="switch"><input type="checkbox" id="stageMessageFull"><span></span>Take over the full stage display</label>
       <button type="button" class="link-button danger" data-clear-message>Clear the message</button>
       <h3 class="dialog-section">For the band</h3>
       <div class="row chords-row">
@@ -415,6 +418,7 @@ document.querySelector('#app').innerHTML = `
         <button type="button" class="button" data-timer="elapsed">Count up</button>
         <button type="button" class="link-button danger" data-timer="stop">Stop</button>
       </div>
+      <label class="switch"><input type="checkbox" id="stageTimerFull"><span></span>Show the timer full screen on the stage display</label>
     </div>
   </dialog>
 
@@ -730,6 +734,7 @@ function entryForPreview() {
 }
 
 async function itemForEntry(entry) {
+  if (entry.type === 'section') return null
   if (entry.type === 'song') {
     const song = state.songs.find(item => item.id === entry.songId)
     return song ? songItem(song) : null
@@ -761,7 +766,8 @@ function stepService(direction) {
   const items = currentService().items
   if (!items.length) return
   const current = items.findIndex(entry => entry.id === state.previewEntryId)
-  const next = current === -1 ? (direction > 0 ? 0 : items.length - 1) : current + direction
+  let next = current === -1 ? (direction > 0 ? 0 : items.length - 1) : current + direction
+  while (next >= 0 && next < items.length && items[next].type === 'section') next += direction
   if (next >= 0 && next < items.length) previewServiceItem(next)
 }
 
@@ -817,6 +823,7 @@ textForm.addEventListener('submit', () => {
 })
 
 function describeEntry(entry) {
+  if (entry.type === 'section') return { title: entry.title || 'Section', detail: '' }
   if (entry.type === 'song') {
     const song = state.songs.find(item => item.id === entry.songId)
     return song ? { title: song.title, detail: song.author } : { title: entry.title || 'Missing song', detail: 'Not in the song library', missing: true }
@@ -829,7 +836,7 @@ function describeEntry(entry) {
 }
 
 servicePanel = createServicePanel($('[data-panel="service"]'), {
-  state: () => ({ service: currentService(), services: state.services.services }),
+  state: () => ({ service: currentService(), services: state.services.services, templates: state.services.templates }),
   previewEntryId: () => state.previewEntryId,
   liveEntryId: () => (show.mode === 'content' ? state.liveEntryId : null),
   describe: describeEntry,
@@ -838,7 +845,16 @@ servicePanel = createServicePanel($('[data-panel="service"]'), {
   move: (from, to) => updateService(service => { service.items = moveItem(service.items, from, to) }),
   removeItem: index => updateService(service => { service.items.splice(index, 1) }),
   editEntry: index => openEntryEditor(currentService().items[index].type, index),
+  renameSection: index => {
+    const entry = currentService().items[index]
+    const title = window.prompt('Section name', entry.title)
+    if (title?.trim()) updateService(service => { service.items[index].title = title.trim() })
+  },
   newEntry: type => openEntryEditor(type),
+  addSection: () => {
+    const title = window.prompt('Section name', 'Worship')
+    if (title?.trim()) addToService(sectionEntry(title))
+  },
   addMedia: () => openMediaImport(),
   openLoop: () => openLoopDialog(),
   openSummary: () => openSummary(),
@@ -850,6 +866,34 @@ servicePanel = createServicePanel($('[data-panel="service"]'), {
   rename: name => {
     currentService().name = name.trim() || 'Service'
     saveServices()
+  },
+  updateDetails: details => updateService(service => Object.assign(service, details)),
+  duplicateService: () => {
+    const copy = cloneService(currentService())
+    state.services.services.unshift(copy)
+    state.services.currentId = copy.id
+    saveServices()
+  },
+  saveTemplate: () => {
+    const service = currentService()
+    const name = window.prompt('Template name', service.name)
+    if (!name?.trim()) return
+    const template = cloneService(service, name.trim())
+    state.services.templates.unshift(template)
+    saveServices()
+    servicePanel.render()
+    showToast('Service template saved.')
+  },
+  useTemplate: id => {
+    const template = state.services.templates.find(entry => entry.id === id)
+    if (!template) return
+    const name = window.prompt('New service name', template.name)
+    if (!name?.trim()) return
+    const service = serviceFromTemplate(template, { name: name.trim(), date: new Date().toISOString().slice(0, 10) })
+    state.services.services.unshift(service)
+    state.services.currentId = service.id
+    saveServices()
+    servicePanel.render()
   },
   create: () => {
     const service = newService()
@@ -1184,7 +1228,7 @@ desktop?.onStageState?.(setStageState)
 function nextEntryTitle() {
   const items = currentService().items
   const index = items.findIndex(entry => entry.id === (state.liveEntryId || state.previewEntryId))
-  const next = index === -1 ? null : items[index + 1]
+  const next = index === -1 ? null : items.slice(index + 1).find(entry => entry.type !== 'section')
   return next ? describeEntry(next).title : null
 }
 
@@ -1251,19 +1295,71 @@ function stopAlert() {
 }
 
 const alertForm = ui.alertDialog.querySelector('form')
+
+function renderAnnouncementLibrary() {
+  $('#announcementLibrary').innerHTML = state.announcements.length
+    ? state.announcements.map(item => `<button type="button" class="announcement-choice" data-announcement="${escapeHtml(item.id)}"><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.text)}</span></button>`).join('')
+    : '<p class="hint">No saved announcements yet.</p>'
+}
+
+function loadAnnouncement(id) {
+  const item = state.announcements.find(entry => entry.id === id)
+  if (!item) return
+  alertForm.elements.announcementId.value = item.id
+  alertForm.elements.title.value = item.title
+  alertForm.elements.text.value = item.text
+  alertForm.elements.repeats.value = String(item.repeats)
+  ui.alertDialog.querySelector('[data-delete-announcement]').hidden = false
+  alertForm.elements.text.focus()
+  const gap = item.text.indexOf('___')
+  if (gap !== -1) alertForm.elements.text.setSelectionRange(gap, gap + 3)
+}
+
+function currentAnnouncement() {
+  return {
+    id: alertForm.elements.announcementId.value || undefined,
+    title: alertForm.elements.title.value,
+    text: alertForm.elements.text.value,
+    repeats: Number(alertForm.elements.repeats.value),
+    pinned: true
+  }
+}
+
+function persistAnnouncements() {
+  writeStore('announcements', state.announcements)
+  renderAnnouncementLibrary()
+}
+
 $('#alertButton').addEventListener('click', () => {
   ui.alertDialog.querySelector('[data-stop-alert]').hidden = !state.alert
+  renderAnnouncementLibrary()
   ui.alertDialog.showModal()
   alertForm.elements.text.focus()
 })
 ui.alertDialog.addEventListener('click', event => {
-  const template = event.target.closest('[data-template]')?.dataset.template
-  if (template) {
-    const field = alertForm.elements.text
-    field.value = template
-    field.focus()
-    const gap = template.indexOf('___')
-    if (gap !== -1) field.setSelectionRange(gap, gap + 3)
+  const savedId = event.target.closest('[data-announcement]')?.dataset.announcement
+  if (savedId) loadAnnouncement(savedId)
+  if (event.target.closest('[data-save-announcement]')) {
+    const value = currentAnnouncement()
+    if (!value.text.trim()) return alertForm.elements.text.focus()
+    state.announcements = saveAnnouncement(state.announcements, value)
+    persistAnnouncements()
+    loadAnnouncement(state.announcements.find(item => item.id === value.id)?.id || state.announcements[0].id)
+    showToast('Announcement saved for future services.')
+  }
+  if (event.target.closest('[data-delete-announcement]')) {
+    const id = alertForm.elements.announcementId.value
+    state.announcements = state.announcements.filter(item => item.id !== id)
+    persistAnnouncements()
+    alertForm.reset()
+    alertForm.elements.repeats.value = '2'
+    ui.alertDialog.querySelector('[data-delete-announcement]').hidden = true
+  }
+  if (event.target.closest('[data-add-announcement-service]')) {
+    const entry = announcementEntry(currentAnnouncement())
+    if (!entry) return alertForm.elements.text.focus()
+    addToService(entry)
+    showToast('Announcement added to the service.')
   }
   if (event.target.closest('[data-stop-alert]')) {
     stopAlert()
@@ -1309,15 +1405,16 @@ function stopCountdownScreen() {
 // ——— Stage messages and the sermon timer ———
 
 function setStageMessage(text) {
-  state.stageMessage = text ? { id: Date.now(), text } : null
+  state.stageMessage = text ? { id: Date.now(), text, fullScreen: $('#stageMessageFull').checked } : null
   sendStage()
   renderChips()
 }
 
 function setStageTimer(kind) {
   const minutes = Math.max(1, Number($('#sermonMinutes').value) || 30)
-  state.stageTimer = kind === 'countdown' ? { kind, endsAt: Date.now() + minutes * 60_000, label: 'Sermon' }
-    : kind === 'elapsed' ? { kind, startedAt: Date.now(), label: 'Sermon' }
+  const fullScreen = $('#stageTimerFull').checked
+  state.stageTimer = kind === 'countdown' ? { kind, endsAt: Date.now() + minutes * 60_000, label: 'Sermon', fullScreen }
+    : kind === 'elapsed' ? { kind, startedAt: Date.now(), label: 'Sermon', fullScreen }
       : null
   sendStage()
   renderChips()
@@ -1871,7 +1968,7 @@ function videoCommand(action) {
 $('#videoToggle').addEventListener('click', () => videoCommand(state.videoPlaying ? 'pause' : 'play'))
 $('#videoRestart').addEventListener('click', () => videoCommand('restart'))
 
-const storesReady = Promise.all([readStore('songs', []), readStore('services', null), readStore('history', {}), readStore('settings', null)]).then(([songs, services, history, settings]) => {
+const storesReady = Promise.all([readStore('songs', []), readStore('services', null), readStore('announcements', null), readStore('history', {}), readStore('settings', null)]).then(([songs, services, announcements, history, settings]) => {
   let changed = false
   if (settings?.branding && JSON.stringify(normalizeBranding(settings.branding)) !== JSON.stringify(state.branding)) {
     changed = true
@@ -1892,9 +1989,11 @@ const storesReady = Promise.all([readStore('songs', []), readStore('services', n
   }
   state.songs = Array.isArray(songs) ? songs.map(normalizeSong) : []
   state.services = normalizeServices(services)
+  state.announcements = normalizeAnnouncements(announcements)
   state.history = history && typeof history === 'object' ? history : {}
   songsPanel.render()
   servicePanel.render()
+  renderAnnouncementLibrary()
 })
 
 refreshShow('live')

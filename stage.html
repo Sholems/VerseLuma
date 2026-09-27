@@ -20,6 +20,12 @@
       .timer.warning { color: #f0bc55; }
       .screen { padding: 1.2vh 1vw; border-radius: .6vw; background: #2a1414; color: #ff9b9b; font-size: 1.3vw; font-weight: 600; }
       .message { padding: 2.4vh 1.2vw; border-radius: .8vw; background: #f0bc55; color: #1b1305; font-size: 2.6vw; font-weight: 800; line-height: 1.15; animation: pulse 1.6s ease-in-out infinite; }
+      .focus { position: fixed; inset: 0; z-index: 10; display: grid; align-content: center; justify-items: center; gap: 4vh; padding: 8vh 8vw; background: #07090c; text-align: center; }
+      .focus-label { color: #f0bc55; font-size: 2.4vw; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+      .focus-value { max-width: 88vw; font-size: clamp(64px, 9vw, 180px); font-weight: 800; line-height: 1.1; text-wrap: balance; }
+      .focus.timer .focus-value { font-size: clamp(120px, 20vw, 390px); font-variant-numeric: tabular-nums; }
+      .focus-value.warning { color: #f0bc55; }
+      .focus-value.over { color: #ff5a5a; }
       @keyframes pulse { 50% { box-shadow: 0 0 0 .8vw rgba(240, 188, 85, .25); } }
       .next { padding: 2.2vh 3.5vw 3.4vh; border-top: 2px solid #1c2129; color: #9aa4b5; max-height: 26vh; overflow: hidden; }
       .next h2 { color: #7d8797; font-size: 1.3vw; }
@@ -41,6 +47,10 @@
         <div class="message" id="message" hidden></div>
       </aside>
       <section class="next" id="next" hidden><h2 id="nextHeading">Next</h2><div class="next-text" id="nextText"></div></section>
+      <section class="focus" id="focus" hidden>
+        <div class="focus-label" id="focusLabel"></div>
+        <div class="focus-value" id="focusValue"></div>
+      </section>
     </main>
     <script type="module" src="/src/stage-display.js"></script>
   </body>

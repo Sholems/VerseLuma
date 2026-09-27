@@ -55,6 +55,16 @@ function render(next) {
   $('#screen').textContent = feed.screen || ''
   $('#message').hidden = !feed.message
   $('#message').textContent = feed.message?.text || ''
+  const focus = $('#focus')
+  focus.hidden = !feed.focus
+  focus.className = `focus${feed.focus ? ` ${feed.focus.kind}` : ''}`
+  if (feed.focus?.kind === 'message') {
+    $('#focusLabel').textContent = 'Message from the operator'
+    $('#focusValue').textContent = feed.focus.text
+  } else if (feed.focus?.kind === 'timer') {
+    $('#focusLabel').textContent = feed.focus.timer.label || 'Sermon'
+    $('#focusValue').textContent = ''
+  }
   tick()
 }
 
@@ -69,6 +79,11 @@ function tick() {
     $('#timer').textContent = timer.kind === 'countdown' ? formatDuration(left) : formatDuration(now - timer.startedAt)
     $('#timer').classList.toggle('over', left !== null && left < 0)
     $('#timer').classList.toggle('warning', left !== null && left >= 0 && left < 5 * 60_000)
+    if (feed?.focus?.kind === 'timer') {
+      $('#focusValue').textContent = timer.kind === 'countdown' ? formatDuration(left) : formatDuration(now - timer.startedAt)
+      $('#focusValue').classList.toggle('over', left !== null && left < 0)
+      $('#focusValue').classList.toggle('warning', left !== null && left >= 0 && left < 5 * 60_000)
+    }
   }
   $('#countdownBlock').hidden = !feed?.countdown
   if (feed?.countdown) $('#countdown').textContent = formatDuration(remaining(feed.countdown.endsAt))

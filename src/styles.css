@@ -368,6 +368,14 @@ input[type="range"]:disabled { opacity: .35; }
 
 .service-head { display: grid; gap: 8px; }
 .service-head input { font-weight: 650; }
+.service-schedule { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.service-schedule .field { margin-top: 8px; }
+.service-tools { flex-wrap: wrap; }
+.service-template-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; margin-top: 8px; }
+.service-template-row select { min-width: 0; }
+.service-item.kind-section { margin-top: 12px; border: 0; border-bottom: 1px solid var(--line-strong); border-radius: 0; background: transparent; }
+.service-item.kind-section:first-child { margin-top: 2px; }
+.service-section-title { flex: 1; padding: 8px 4px; color: var(--accent-strong); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
 
 /* Batch 3: live tools in the top bar */
 .topbar { gap: 14px; }
@@ -395,6 +403,12 @@ input[type="range"]:disabled { opacity: .35; }
 .template-list { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
 .template { padding: 5px 10px; border: 1px solid var(--line-strong); border-radius: 99px; background: var(--panel-2); color: var(--text); font-size: 12px; font-weight: 600; }
 .template:hover { border-color: var(--accent); color: var(--accent-strong); }
+.announcement-library { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; max-height: 176px; overflow-y: auto; margin-bottom: 10px; }
+.announcement-choice { min-width: 0; padding: 9px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); color: var(--text); text-align: left; }
+.announcement-choice:hover { border-color: var(--accent); }
+.announcement-choice strong, .announcement-choice span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.announcement-choice strong { font-size: 12.5px; }
+.announcement-choice span { margin-top: 2px; color: var(--muted); font-size: 11.5px; }
 .countdown-choice { display: grid; gap: 10px; margin-bottom: 4px; }
 .radio { display: flex; align-items: center; gap: 8px; color: var(--text); font-size: 13.5px; }
 .radio input[type="radio"] { accent-color: var(--accent); }
