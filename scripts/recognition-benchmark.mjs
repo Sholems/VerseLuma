@@ -98,6 +98,7 @@ const readState = `({
 })`
 
 async function runCase(audioFile) {
+  const profileDirectory = mkdtempSync(join(workDir, 'profile-'))
   const executable = useDev
     ? resolve('node_modules', 'electron', 'dist', 'electron.exe')
     : resolve('release', 'win-unpacked', 'Spoken Word Presenter.exe')
@@ -108,7 +109,7 @@ async function runCase(audioFile) {
     '--use-fake-ui-for-media-stream',
     `--use-file-for-fake-audio-capture=${audioFile}`
   ], {
-    env: { ...process.env, SPOKEN_WORD_USER_DATA: join(workDir, 'profile') },
+    env: { ...process.env, SPOKEN_WORD_USER_DATA: profileDirectory },
     stdio: 'ignore',
     windowsHide: true
   })
