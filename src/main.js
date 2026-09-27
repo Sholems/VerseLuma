@@ -4,15 +4,7 @@ import {
 } from './bible.js'
 import { createScripturePanel } from './scripture-panel.js'
 import { openOutput, sendToOutput, onOutputControl } from './presenter.js'
-import {
-  AUDIO_INPUT_STORAGE_KEY,
-  AudioInputMonitor,
-  chooseAudioInput,
-  getAudioErrorMessage
-} from './audio-input.js'
-import { OfflineRecognitionController } from './offline-recognition.js'
-import { TranscriptDetector, findCompleteReference } from './transcript-detector.js'
-import { FollowRecognizer, VoskRecognitionController, loadVoskModel } from './vosk-recognition.js'
+import { FollowRecognizer } from './vosk-recognition.js'
 import { Follower, slideWords, textWords } from './follow.js'
 import { ShowController, givingItem, loopItem, pointsItem, scriptureItem, songItem, textItem } from './show-controller.js'
 import { firstLine, normalizeSong, songFromText, songSlides } from './songs.js'
@@ -31,6 +23,7 @@ import { createDesignPanel } from './design-panel.js'
 import { SHORTCUTS, shortcutAction } from './shortcuts.js'
 import { mediaBackground, normalizeStyle, resolveBackground } from './look.js'
 import { createGoLiveCountdown } from './countdown-controller.js'
+import { createVoiceController } from './voice-controller.js'
 
 const desktop = window.spokenWordDesktop
 const STYLE_STORAGE_KEY = 'spoken-word-style'
@@ -51,12 +44,6 @@ function readStoredStyle() {
 const style = normalizeStyle(readStoredStyle(), { legacyTheme: localStorage.getItem('spoken-word-theme') })
 
 const state = {
-  listening: false,
-  recognition: null,
-  speech: null,
-  engine: localStorage.getItem('spoken-word-engine') === 'whisper' ? 'whisper' : 'vosk',
-  detector: new TranscriptDetector(),
-  transcript: '',
   style,
   translation: localStorage.getItem(TRANSLATION_STORAGE_KEY) || DEFAULT_TRANSLATION,
   recent: readStoredRecent(),
@@ -68,10 +55,6 @@ const state = {
   autoMode: localStorage.getItem('spoken-word-auto') || 'confirm',
   churchName: localStorage.getItem('spoken-word-church') || 'SPOKEN WORD',
   projectorOpen: false,
-  audio: new AudioInputMonitor(),
-  audioDevices: [],
-  audioConnected: false,
-  audioPurpose: null,
   alert: null,
   screenCountdown: null,
   stageOpen: false,
@@ -455,7 +438,6 @@ const ui = {
   stageDialog: $('#stageDialog'), screensDialog: $('#screensDialog'), songDialog: $('#songDialog'), textDialog: $('#textDialog'), addToService: $('#addToService')
 }
 ui.autoMode.value = state.autoMode
-if (ui.engine) ui.engine.value = state.engine
 
 const previewStage = createStage($('#previewScreen'), { aspect: 16 / 9, playVideo: false })
 const liveStage = createStage($('#liveScreen'), { aspect: 16 / 9, playVideo: false })
@@ -588,13 +570,6 @@ function showDetected(found, translation = state.translation) {
   if (state.autoMode === 'automatic') goLive()
   if (state.autoMode === 'countdown') startCountdown()
   return true
-}
-
-function detectFromSpeech(text) {
-  const parsed = state.detector.push(text, show.preview?.parsed || show.live?.parsed)
-  // Speech often repeats a reference; re-detecting it would restart the countdown or re-send the display.
-  if (!parsed || findPassage(parsed, state.translation).parsed.reference === previewReference()) return false
-  return showDetected(parsed)
 }
 
 function goLive(index) {
@@ -1064,280 +1039,15 @@ function setMediaBackgrounds(entries) {
 
 design.update({ style: state.style, backgrounds: state.mediaBackgrounds, churchName: state.churchName })
 
-// ——— Speech recognition ———
-
-function setupRecognition() {
-  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition
-  if (!SpeechRecognition) return null
-  const recognition = new SpeechRecognition()
-  recognition.continuous = true
-  recognition.interimResults = true
-  recognition.lang = 'en-NG'
-  recognition.onresult = event => {
-    let interim = ''
-    let finalText = ''
-    for (let i = event.resultIndex; i < event.results.length; i++) {
-      const words = event.results[i][0].transcript
-      if (event.results[i].isFinal) finalText += words
-      else interim += words
-    }
-    state.transcript = `${state.transcript} ${finalText}`.trim().slice(-700)
-    ui.transcript.textContent = `${state.transcript} ${interim}`.trim()
-    if (finalText) detectFromSpeech(finalText)
-  }
-  recognition.onerror = event => {
-    if (event.error !== 'no-speech') {
-      setListening(false, `Microphone error: ${event.error}`)
-      stopAudioInput()
-    }
-  }
-  recognition.onend = () => { if (state.listening) recognition.start() }
-  return recognition
-}
-
-function showTranscript(partial = '') {
-  ui.transcript.textContent = `${state.transcript} ${partial}`.trim() || 'Listening for Bible references…'
-}
-
-async function setupVoskRecognition() {
-  ui.transcript.textContent = 'Loading the offline speech model…'
-  const controller = new VoskRecognitionController({
-    onTranscript: text => {
-      state.transcript = `${state.transcript} ${text}`.trim().slice(-700)
-      showTranscript()
-      detectFromSpeech(text)
-    },
-    onPartial: text => {
-      showTranscript(text)
-      // Show a reference as soon as it is complete, without waiting for the speaker to pause.
-      const parsed = findCompleteReference(text)
-      if (parsed && findPassage(parsed).parsed.reference !== previewReference()) showDetected(parsed)
-    },
-    onError: async error => {
-      state.speech?.stop()
-      state.speech = null
-      setListening(false, `Offline recognition error: ${error.message}`)
-      await stopAudioInput()
-    }
-  })
-  await controller.start(48_000)
-  return controller
-}
-
-async function setupWhisperRecognition() {
-  const status = await desktop.getSpeechEngineStatus()
-  if (!status?.available) throw new Error(status?.error || 'Offline speech recognition is unavailable.')
-
-  const controller = new OfflineRecognitionController({
-    transcribe: audio => desktop.transcribeAudio(audio),
-    onTranscript: text => {
-      state.transcript = `${state.transcript} ${text}`.trim().slice(-700)
-      ui.transcript.textContent = state.transcript
-      detectFromSpeech(text)
-    },
-    onStatus: statusName => {
-      if (!state.listening) return
-      ui.listenBadge.textContent = statusName === 'processing' ? 'Transcribing' : 'Listening'
-    },
-    onError: async error => {
-      state.speech?.stop()
-      state.speech = null
-      setListening(false, `Offline recognition error: ${error.message}`)
-      await stopAudioInput()
-    }
-  })
-  controller.start()
-  return controller
-}
-
-function setListening(active, message = '') {
-  state.listening = active
-  if (ui.engine) ui.engine.disabled = active
-  ui.listenButton.classList.toggle('active', active)
-  ui.listenBadge.textContent = active ? 'Listening' : 'Stopped'
-  ui.listenBadge.classList.toggle('on', active)
-  ui.listenButton.querySelector('strong').textContent = active ? 'Stop listening' : 'Start listening'
-  updateFollow()
-  if (message) ui.transcript.textContent = message
-}
-
-// ——— Audio input ———
-
-function setAudioLevel(level) {
-  const percent = Math.round(level * 100)
-  ui.audioLevel.style.width = `${percent}%`
-  ui.audioLevelMini.style.width = `${percent}%`
-  ui.audioLevel.classList.toggle('hot', percent > 88)
-  ui.audioMeter.setAttribute('aria-valuenow', String(percent))
-}
-
-function renderAudioDevices(selectedDeviceId) {
-  if (!state.audioDevices.length) {
-    ui.audioInput.innerHTML = '<option value="">No audio inputs found</option>'
-    ui.audioInput.disabled = true
-    ui.testAudio.disabled = true
-    return
-  }
-
-  ui.audioInput.innerHTML = state.audioDevices
-    .map(device => `<option value="${escapeHtml(device.deviceId)}">${escapeHtml(device.label)}</option>`)
-    .join('')
-  ui.audioInput.value = selectedDeviceId
-  ui.audioInput.disabled = false
-  ui.testAudio.disabled = false
-}
-
-async function refreshAudioDevices({ requestPermission = false, quiet = false } = {}) {
-  if (!state.audio.supported) {
-    ui.audioStatus.textContent = 'Audio input selection is unavailable on this computer.'
-    renderAudioDevices('')
-    return false
-  }
-
-  ui.refreshAudio.disabled = true
-  try {
-    const previous = ui.audioInput.value || state.audio.savedDeviceId
-    state.audioDevices = await state.audio.listDevices({ requestPermission })
-    const selected = chooseAudioInput(state.audioDevices, previous)
-    renderAudioDevices(selected)
-    if (selected) localStorage.setItem(AUDIO_INPUT_STORAGE_KEY, selected)
-    if (!quiet) ui.audioStatus.textContent = state.audioDevices.length === 1
-      ? 'One audio input is available.'
-      : `${state.audioDevices.length} audio inputs are available.`
-    return Boolean(selected)
-  } catch (error) {
-    ui.audioStatus.textContent = getAudioErrorMessage(error)
-    renderAudioDevices('')
-    return false
-  } finally {
-    ui.refreshAudio.disabled = false
-  }
-}
-
-async function stopAudioInput() {
-  await state.audio.stop()
-  state.audioConnected = false
-  state.audioPurpose = null
-  setAudioLevel(0)
-  ui.testAudio.textContent = 'Test'
-  ui.audioInput.disabled = !state.audioDevices.length
-  ui.testAudio.disabled = !state.audioDevices.length
-}
-
-async function connectAudioInput(purpose) {
-  if (!ui.audioInput.value) {
-    const available = await refreshAudioDevices({ requestPermission: true })
-    if (!available) return false
-  }
-
-  ui.audioInput.disabled = true
-  ui.testAudio.disabled = true
-  ui.audioStatus.textContent = 'Opening audio input...'
-  try {
-    const selectedId = ui.audioInput.value
-    const connection = await state.audio.connect(selectedId, {
-      onLevel: setAudioLevel,
-      onSamples: purpose === 'listening'
-        ? (samples, sampleRate) => {
-          state.speech?.append(samples, sampleRate)
-          followRecognizer.append(samples, sampleRate)
-        }
-        : null,
-      onDisconnected: () => {
-        state.audioConnected = false
-        state.audioPurpose = null
-        if (state.listening) {
-          setListening(false, 'The selected audio input was disconnected.')
-          state.speech?.stop()
-          state.speech = null
-          state.recognition?.stop()
-        }
-        setAudioLevel(0)
-        ui.audioStatus.textContent = 'Audio input disconnected. Reconnect it, then refresh the list.'
-        ui.testAudio.textContent = 'Test'
-      }
-    })
-    state.audioConnected = true
-    state.audioPurpose = purpose
-    ui.testAudio.textContent = purpose === 'test' ? 'Stop' : 'In use'
-    ui.audioStatus.textContent = purpose === 'listening'
-      ? `Offline recognition is receiving ${connection.label}.`
-      : `Ready: ${connection.label}`
-    await refreshAudioDevices({ quiet: true })
-    return true
-  } catch (error) {
-    await stopAudioInput()
-    ui.audioStatus.textContent = getAudioErrorMessage(error)
-    return false
-  } finally {
-    ui.audioInput.disabled = !state.audioDevices.length || state.audioConnected
-    ui.testAudio.disabled = state.audioPurpose === 'listening'
-  }
-}
-
-ui.listenButton.addEventListener('click', async () => {
-  if (state.listening) {
-    setListening(false)
-    state.speech?.stop()
-    state.speech = null
-    state.recognition?.stop()
-    await stopAudioInput()
-    ui.audioStatus.textContent = 'Audio input stopped.'
-    return
-  }
-
-  if (state.audioPurpose === 'test') await stopAudioInput()
-  if (desktop?.isDesktop) {
-    try {
-      state.speech = state.engine === 'vosk' ? await setupVoskRecognition() : await setupWhisperRecognition()
-    } catch (error) {
-      ui.transcript.textContent = `Offline recognition could not start: ${error.message}`
-      return
-    }
-  } else {
-    if (!state.recognition) state.recognition = setupRecognition()
-    if (!state.recognition) { ui.transcript.textContent = 'Voice recognition is unavailable in this browser. Manual Scripture search remains available.'; return }
-  }
-
-  if (!await connectAudioInput('listening')) {
-    state.speech?.stop()
-    state.speech = null
-    return
-  }
-  state.transcript = ''
-  state.detector.reset()
-  setListening(true, desktop?.isDesktop
-    ? 'Listening offline. Speak a Bible reference clearly.'
-    : 'Listening. Speak a Bible reference clearly.')
-  if (!desktop?.isDesktop) {
-    try {
-      state.recognition.start()
-    } catch (error) {
-      setListening(false, `Voice recognition could not start: ${error.message}`)
-      await stopAudioInput()
-    }
-  }
-})
-
-ui.testAudio.addEventListener('click', async () => {
-  if (state.listening) return
-  if (state.audioPurpose === 'test') {
-    await stopAudioInput()
-    ui.audioStatus.textContent = 'Input test stopped.'
-    return
-  }
-  await connectAudioInput('test')
-})
-
-ui.refreshAudio.addEventListener('click', async () => {
-  if (state.audioConnected) await stopAudioInput()
-  await refreshAudioDevices({ requestPermission: true })
-})
-
-ui.audioInput.addEventListener('change', async event => {
-  localStorage.setItem(AUDIO_INPUT_STORAGE_KEY, event.target.value)
-  if (state.audioConnected) await connectAudioInput(state.audioPurpose)
-  else ui.audioStatus.textContent = 'Input selected. Use Test input to check its signal.'
+const voice = createVoiceController({
+  desktop,
+  ui,
+  getCurrentPassage: () => show.preview?.parsed || show.live?.parsed,
+  getPreviewReference: previewReference,
+  normalizeReference: parsed => findPassage(parsed, state.translation).parsed.reference,
+  onDetected: showDetected,
+  onListeningChange: () => updateFollow(),
+  onSamples: (samples, sampleRate) => followRecognizer.append(samples, sampleRate)
 })
 
 
@@ -1679,39 +1389,7 @@ onOutputControl(runAction)
 $('#shortcutsButton').addEventListener('click', () => ui.shortcutsDialog.showModal())
 ui.shortcutsDialog.querySelector('[data-close]').addEventListener('click', () => ui.shortcutsDialog.close())
 
-// ——— Start ———
-
-navigator.mediaDevices?.addEventListener?.('devicechange', async () => {
-  const selectedBefore = ui.audioInput.value
-  await refreshAudioDevices({ quiet: true })
-  if (selectedBefore && !state.audioDevices.some(device => device.deviceId === selectedBefore)) {
-    if (state.audioConnected) await stopAudioInput()
-    ui.audioStatus.textContent = 'The selected input was disconnected. Choose another input.'
-  }
-})
-
-window.addEventListener('beforeunload', () => { state.audio.stop() })
-refreshAudioDevices({ quiet: true })
-
-function checkSpeechEngine() {
-  const label = ui.listenButton.querySelector('small')
-  const ready = state.engine === 'vosk'
-    ? loadVoskModel().then(() => true)
-    : desktop.getSpeechEngineStatus().then(status => status.available)
-  label.textContent = 'Loading offline voice recognition…'
-  ready
-    .then(available => { label.textContent = available ? 'Offline voice recognition ready' : 'Offline voice recognition unavailable' })
-    .catch(() => { label.textContent = 'Offline voice recognition unavailable' })
-}
-
-ui.engine?.addEventListener('change', event => {
-  state.engine = event.target.value
-  localStorage.setItem('spoken-word-engine', state.engine)
-  checkSpeechEngine()
-})
-
 if (desktop?.isDesktop) {
-  checkSpeechEngine()
   desktop.listBackgrounds().then(entries => {
     setMediaBackgrounds(entries)
     refreshShow('live')
@@ -2007,7 +1685,7 @@ $('#phoneButton')?.addEventListener('click', openPhoneDialog)
 const follower = new Follower()
 const followRecognizer = new FollowRecognizer({
   onPhrase: (text, final) => {
-    if (!state.followEnabled || !state.listening || show.mode !== 'content') return
+    if (!state.followEnabled || !voice.listening || show.mode !== 'content') return
     if (follower.hear(text, { final })) show.step(1)
   }
 })
@@ -2025,11 +1703,11 @@ function followTargets() {
 }
 
 function updateFollow() {
-  const active = state.followEnabled && state.listening && show.mode === 'content'
+  const active = state.followEnabled && voice.listening && show.mode === 'content'
   const targets = active ? followTargets() : null
   $('#followToggle').classList.toggle('active', state.followEnabled)
   $('#followToggle').title = state.followEnabled
-    ? (state.listening ? 'Following: slides move on as they are read or sung. Click to stop.' : 'Auto-follow is on and starts when you Start listening.')
+    ? (voice.listening ? 'Following: slides move on as they are read or sung. Click to stop.' : 'Auto-follow is on and starts when you Start listening.')
     : 'Move to the next verse or line automatically as it is read or sung (needs Start listening)'
   if (!targets) {
     followKey = ''
@@ -2047,9 +1725,11 @@ $('#followToggle').addEventListener('click', () => {
   localStorage.setItem('spoken-word-follow', state.followEnabled ? '1' : '')
   updateFollow()
   showToast(state.followEnabled
-    ? (state.listening ? 'Auto-follow is on: slides move on as they are read or sung.' : 'Auto-follow will start when you click Start listening.')
+    ? (voice.listening ? 'Auto-follow is on: slides move on as they are read or sung.' : 'Auto-follow will start when you click Start listening.')
     : 'Auto-follow is off.')
 })
+
+voice.initialize()
 
 // ——— Media (pictures, videos, PDF and PowerPoint) ———
 
