@@ -1,0 +1,476 @@
+const { app, BrowserWindow, dialog, ipcMain, protocol, screen, session } = require('electron')
+const fs = require('node:fs')
+const path = require('node:path')
+const { Readable } = require('node:stream')
+const { fileURLToPath } = require('node:url')
+const { BackgroundLibrary, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS } = require('./background-library.cjs')
+const { fileResponse } = require('./file-response.cjs')
+const { BibleLibrary } = require('./bible-library.cjs')
+const { JsonStore } = require('./json-store.cjs')
+const { describeDisplays, pickDisplay } = require('./screens.cjs')
+const { readEasyWorshipSongs } = require('./easyworship-songs.cjs')
+const { PresentationServer } = require('./web-server.cjs')
+const { MediaStore, exportPowerPoint, importKind, IMAGE_EXTENSIONS: MEDIA_IMAGE_EXTENSIONS, VIDEO_EXTENSIONS: MEDIA_VIDEO_EXTENSIONS } = require('./media-store.cjs')
+const { OfflineSpeechService } = require('./offline-speech.cjs')
+
+const VOSK_MODEL_SCHEME = 'vosk-model'
+const MEDIA_SCHEME = 'sw-media'
+const OUTPUT_CONTROL_ACTIONS = new Set(['next', 'previous', 'black', 'clear', 'logo'])
+
+// The Vosk speech engine runs in a web worker and downloads its model with fetch(), which cannot read file:// URLs.
+// Imported background pictures and videos are served from the app's data folder under sw-media://backgrounds/.
+protocol.registerSchemesAsPrivileged([
+  { scheme: VOSK_MODEL_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
+  { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }
+])
+
+// Automated tests run the app against a throwaway data folder instead of the operator's real settings.
+if (process.env.SPOKEN_WORD_USER_DATA) app.setPath('userData', process.env.SPOKEN_WORD_USER_DATA)
+
+// Two copies sharing one data folder would fight over the speech model and the projector, so opening the app
+// again brings the running copy to the front instead.
+const isFirstInstance = app.requestSingleInstanceLock()
+if (!isFirstInstance) app.quit()
+app.on('second-instance', () => {
+  if (!operatorWindow) return
+  if (operatorWindow.isMinimized()) operatorWindow.restore()
+  operatorWindow.focus()
+})
+
+const PRELOAD_PATH = path.join(__dirname, 'preload.cjs')
+const DIST_PATH = path.resolve(__dirname, '..', 'dist')
+const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL
+
+let operatorWindow = null
+let outputWindow = null
+let stageWindow = null
+let currentPayload = null
+let stagePayload = null
+let speechService = null
+let backgroundLibrary = null
+let bibleLibrary = null
+let jsonStore = null
+let webServer = null
+let mediaStore = null
+// Set when the app did not quit normally last time (a power cut or crash), so the operator window can recover.
+let wasRunning = false
+
+function isTrustedRendererUrl(value) {
+  try {
+    const url = new URL(value)
+    if (url.protocol === 'file:') {
+      const requestedPath = path.resolve(fileURLToPath(url))
+      return requestedPath === DIST_PATH || requestedPath.startsWith(`${DIST_PATH}${path.sep}`)
+    }
+    if (!DEV_SERVER_URL) return false
+    return url.origin === new URL(DEV_SERVER_URL).origin
+  } catch {
+    return false
+  }
+}
+
+function configurePermissions() {
+  session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
+    const requestingUrl = details.requestingUrl || webContents?.getURL() || requestingOrigin
+    return permission === 'media' && details.mediaType === 'audio' && isTrustedRendererUrl(requestingUrl)
+  })
+
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    const requestingUrl = details.requestingUrl || webContents.getURL()
+    const audioOnly = details.mediaTypes?.length === 1 && details.mediaTypes[0] === 'audio'
+    callback(permission === 'media' && audioOnly && isTrustedRendererUrl(requestingUrl))
+  })
+}
+
+function getVoskDirectory() {
+  return app.isPackaged ? path.join(process.resourcesPath, 'vosk') : path.join(app.getAppPath(), 'vendor', 'vosk')
+}
+
+function registerVoskModelProtocol() {
+  protocol.handle(VOSK_MODEL_SCHEME, async request => {
+    const url = new URL(request.url)
+    const fileName = decodeURIComponent(url.pathname.replace(/^\//, ''))
+    if (url.hostname !== 'models' || !/^[\w.-]+\.tar\.gz$/.test(fileName)) return new Response('Not found', { status: 404 })
+
+    const filePath = path.join(getVoskDirectory(), fileName)
+    try {
+      const { size } = await fs.promises.stat(filePath)
+      return new Response(Readable.toWeb(fs.createReadStream(filePath)), {
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Content-Type': 'application/gzip',
+          'Content-Length': String(size)
+        }
+      })
+    } catch {
+      return new Response('Not found', { status: 404 })
+    }
+  })
+}
+
+function registerMediaProtocol() {
+  protocol.handle(MEDIA_SCHEME, async request => {
+    const url = new URL(request.url)
+    const fileName = decodeURIComponent(url.pathname.slice(1))
+    const filePath = url.hostname === 'backgrounds' ? backgroundLibrary.resolve(fileName)
+      : url.hostname === 'media' ? mediaStore.resolve(fileName)
+        : null
+    if (!filePath) return new Response('Not found', { status: 404 })
+    try {
+      return await fileResponse(request, filePath)
+    } catch {
+      return new Response('Not found', { status: 404 })
+    }
+  })
+}
+
+function fromOperator(event) {
+  return event.sender === operatorWindow?.webContents
+}
+
+function registerBackgroundHandlers() {
+  ipcMain.handle('backgrounds:list', event => {
+    if (!fromOperator(event)) throw new Error('Backgrounds are managed from the operator window.')
+    return backgroundLibrary.list()
+  })
+  ipcMain.handle('backgrounds:import', async event => {
+    if (!fromOperator(event)) throw new Error('Backgrounds are managed from the operator window.')
+    const result = await dialog.showOpenDialog(operatorWindow, {
+      title: 'Add background pictures or videos',
+      properties: ['openFile', 'multiSelections'],
+      filters: [
+        { name: 'Pictures and videos', extensions: [...IMAGE_EXTENSIONS, ...VIDEO_EXTENSIONS].map(extension => extension.slice(1)) }
+      ]
+    })
+    if (result.canceled) return { backgrounds: await backgroundLibrary.list(), skipped: [] }
+    return backgroundLibrary.import(result.filePaths)
+  })
+  ipcMain.handle('backgrounds:remove', (event, id) => {
+    if (!fromOperator(event)) throw new Error('Backgrounds are managed from the operator window.')
+    return backgroundLibrary.remove(id)
+  })
+  ipcMain.handle('bibles:list', event => {
+    if (!fromOperator(event)) throw new Error('Bibles are managed from the operator window.')
+    return bibleLibrary.list()
+  })
+  ipcMain.handle('bibles:load', (event, id) => {
+    if (!fromOperator(event)) throw new Error('Bibles are managed from the operator window.')
+    return bibleLibrary.load(id)
+  })
+  ipcMain.handle('bibles:import', async event => {
+    if (!fromOperator(event)) throw new Error('Bibles are managed from the operator window.')
+    const result = await dialog.showOpenDialog(operatorWindow, {
+      title: 'Import a Bible version',
+      properties: ['openFile', 'multiSelections'],
+      filters: [
+        { name: 'Bible files', extensions: ['ewb', 'xml', 'osis', 'usfm', 'sfm', 'txt', 'csv', 'tsv', 'json', 'bblx', 'mybible', 'sqlite3', 'sqlite'] },
+        { name: 'All files', extensions: ['*'] }
+      ]
+    })
+    if (result.canceled) return null
+    return bibleLibrary.import(result.filePaths)
+  })
+  ipcMain.handle('bibles:rename', (event, id, details) => {
+    if (!fromOperator(event)) throw new Error('Bibles are managed from the operator window.')
+    return bibleLibrary.rename(id, details)
+  })
+  ipcMain.handle('bibles:remove', (event, id) => {
+    if (!fromOperator(event)) throw new Error('Bibles are managed from the operator window.')
+    return bibleLibrary.remove(id)
+  })
+  ipcMain.handle('songs:import-easyworship', async event => {
+    if (!fromOperator(event)) throw new Error('Songs are managed from the operator window.')
+    const result = await dialog.showOpenDialog(operatorWindow, {
+      title: 'Choose EasyWorship’s Songs.db',
+      message: 'In EasyWorship’s Databases\\Data folder, choose Songs.db. SongWords.db must be in the same folder.',
+      properties: ['openFile'],
+      filters: [{ name: 'EasyWorship song database', extensions: ['db'] }]
+    })
+    if (result.canceled) return null
+    return readEasyWorshipSongs(result.filePaths[0])
+  })
+  // Phones and streaming software. Remote buttons arrive in the operator window as keyboard actions.
+  webServer = new PresentationServer({ onControl: action => operatorWindow?.webContents.send('presenter:control', action) })
+  app.on('before-quit', () => webServer.stop())
+  ipcMain.handle('server:start', event => {
+    if (!fromOperator(event)) throw new Error('Sharing is managed from the operator window.')
+    return webServer.start()
+  })
+  ipcMain.handle('server:stop', async event => {
+    if (!fromOperator(event)) throw new Error('Sharing is managed from the operator window.')
+    await webServer.stop()
+    return webServer.status()
+  })
+  ipcMain.handle('server:status', event => {
+    if (!fromOperator(event)) throw new Error('Sharing is managed from the operator window.')
+    return webServer.status()
+  })
+  ipcMain.on('server:update', (event, feed, summary) => {
+    if (fromOperator(event)) webServer.update(feed, summary)
+  })
+  // Pictures and videos are copied in; PowerPoint slides are exported as pictures by PowerPoint itself; PDFs are
+  // copied in and their pages drawn by the operator window, which sends them back through media:save-pages.
+  ipcMain.handle('media:import', async event => {
+    if (!fromOperator(event)) throw new Error('Media is managed from the operator window.')
+    const extensions = [...MEDIA_IMAGE_EXTENSIONS, ...MEDIA_VIDEO_EXTENSIONS, '.pdf', '.pptx', '.ppt', '.ppsx', '.pps'].map(extension => extension.slice(1))
+    // Automated tests pass files in SPOKEN_WORD_TEST_FILES (separated by |) instead of using the file picker.
+    const result = process.env.SPOKEN_WORD_TEST_FILES ? { canceled: false, filePaths: process.env.SPOKEN_WORD_TEST_FILES.split('|') } : await dialog.showOpenDialog(operatorWindow, {
+      title: 'Add pictures, videos, PowerPoint or PDF',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'Pictures, videos, presentations and PDFs', extensions }]
+    })
+    const found = { entries: [], pdfs: [], errors: [] }
+    if (result.canceled) return found
+    for (const filePath of result.filePaths) {
+      const title = path.basename(filePath, path.extname(filePath)).slice(0, 80)
+      try {
+        const kind = importKind(filePath)
+        if (kind === 'image' || kind === 'video') found.entries.push({ kind, title, files: [await mediaStore.copyIn(filePath)] })
+        else if (kind === 'pdf') found.pdfs.push({ title, file: await mediaStore.copyIn(filePath) })
+        else if (kind === 'powerpoint') {
+          const { slides, output } = await exportPowerPoint(filePath)
+          const files = []
+          for (const slide of slides) files.push(await mediaStore.copyIn(slide))
+          fs.rmSync(output, { recursive: true, force: true })
+          found.entries.push({ kind: 'slides', title, files })
+        } else found.errors.push(`${path.basename(filePath)} is not a picture, video, PowerPoint or PDF.`)
+      } catch (error) {
+        found.errors.push(`${path.basename(filePath)}: ${error.message}`)
+      }
+    }
+    return found
+  })
+  ipcMain.handle('media:save-pages', async (event, pages) => {
+    if (!fromOperator(event)) throw new Error('Media is managed from the operator window.')
+    if (!Array.isArray(pages) || pages.length > 500) throw new Error('Too many pages.')
+    const files = []
+    for (const page of pages) files.push(await mediaStore.saveBuffer(page, '.png'))
+    return files
+  })
+  ipcMain.handle('store:read', (event, name) => {
+    if (!fromOperator(event)) throw new Error('Only the operator window can read saved data.')
+    return jsonStore.read(name)
+  })
+  ipcMain.handle('store:write', (event, name, data) => {
+    if (!fromOperator(event)) throw new Error('Only the operator window can save data.')
+    return jsonStore.write(name, data)
+  })
+  // Lets the operator keep control with the keyboard even when the projector or stage window has focus.
+  ipcMain.on('presenter:control', (event, action) => {
+    const fromDisplay = event.sender === outputWindow?.webContents || event.sender === stageWindow?.webContents
+    if (!fromDisplay || !OUTPUT_CONTROL_ACTIONS.has(action)) return
+    operatorWindow?.webContents.send('presenter:control', action)
+  })
+  ipcMain.handle('displays:list', event => {
+    if (!fromOperator(event)) throw new Error('Screens are managed from the operator window.')
+    return describeDisplays(screen.getAllDisplays(), screen.getPrimaryDisplay().id)
+  })
+  ipcMain.handle('displays:identify', event => {
+    if (!fromOperator(event)) throw new Error('Screens are managed from the operator window.')
+    identifyDisplays()
+    return true
+  })
+}
+
+function loadPage(window, page) {
+  if (DEV_SERVER_URL) {
+    const base = DEV_SERVER_URL.endsWith('/') ? DEV_SERVER_URL : `${DEV_SERVER_URL}/`
+    return window.loadURL(new URL(page, base).toString())
+  }
+
+  return window.loadFile(path.join(__dirname, '..', 'dist', page))
+}
+
+function secureWindowOptions(overrides = {}) {
+  return {
+    show: false,
+    autoHideMenuBar: true,
+    backgroundColor: '#07111f',
+    webPreferences: {
+      preload: PRELOAD_PATH,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true
+    },
+    ...overrides
+  }
+}
+
+function createOperatorWindow() {
+  operatorWindow = new BrowserWindow(secureWindowOptions({
+    title: 'Spoken Word Presenter',
+    width: 1440,
+    height: 900,
+    minWidth: 1024,
+    minHeight: 700
+  }))
+
+  operatorWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  operatorWindow.once('ready-to-show', () => operatorWindow.show())
+  operatorWindow.on('closed', () => {
+    operatorWindow = null
+    app.quit()
+  })
+  loadPage(operatorWindow, 'index.html')
+}
+
+const PRESENTATION_WINDOWS = {
+  output: { title: 'Spoken Word Projector', page: 'output.html', message: 'presenter:output-message', state: 'presenter:output-state' },
+  stage: { title: 'Spoken Word Stage Display', page: 'stage.html', message: 'presenter:stage-message', state: 'presenter:stage-state' }
+}
+
+function presentationWindow(kind) {
+  const window = kind === 'stage' ? stageWindow : outputWindow
+  return window && !window.isDestroyed() ? window : null
+}
+
+function displayFor(kind, preferredId) {
+  const displays = screen.getAllDisplays()
+  const primaryId = screen.getPrimaryDisplay().id
+  const other = presentationWindow(kind === 'stage' ? 'output' : 'stage')
+  const avoidId = other ? screen.getDisplayMatching(other.getBounds()).id : null
+  return pickDisplay(displays, primaryId, { role: kind, preferredId, avoidId })
+}
+
+// Opens the projector or stage display full screen on its screen, or moves it there if it is already open.
+function openPresentationWindow(kind, preferredId) {
+  const config = PRESENTATION_WINDOWS[kind]
+  const display = displayFor(kind, preferredId)
+  const existing = presentationWindow(kind)
+  if (existing) {
+    if (display) {
+      existing.setFullScreen(false)
+      existing.setBounds(display.bounds)
+      existing.setFullScreen(true)
+    }
+    existing.show()
+    existing.focus()
+    operatorWindow?.webContents.send(config.state, { open: true, externalDisplay: Boolean(display) })
+    return { opened: true, externalDisplay: Boolean(display) }
+  }
+
+  const bounds = display?.bounds
+  const window = new BrowserWindow(secureWindowOptions({
+    title: config.title,
+    x: bounds?.x,
+    y: bounds?.y,
+    width: bounds?.width || 1280,
+    height: bounds?.height || 720,
+    minWidth: 640,
+    minHeight: 360,
+    fullscreen: Boolean(display),
+    backgroundColor: '#000000',
+    webPreferences: { ...secureWindowOptions().webPreferences, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' }
+  }))
+  if (kind === 'stage') stageWindow = window
+  else outputWindow = window
+
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  window.once('ready-to-show', () => window.show())
+  window.webContents.on('did-finish-load', () => {
+    const payload = kind === 'stage' ? stagePayload : currentPayload
+    if (payload) window.webContents.send(config.message, payload)
+    operatorWindow?.webContents.send(config.state, { open: true, externalDisplay: Boolean(display) })
+  })
+  window.on('closed', () => {
+    if (kind === 'stage') stageWindow = null
+    else outputWindow = null
+    operatorWindow?.webContents.send(config.state, { open: false })
+  })
+  loadPage(window, config.page)
+  return { opened: true, externalDisplay: Boolean(display) }
+}
+
+// Flashes each screen's number on it for a few seconds, so the operator can tell which is which.
+function identifyDisplays() {
+  screen.getAllDisplays().forEach((display, index) => {
+    const { x, y, width, height } = display.bounds
+    const size = Math.round(Math.min(width, height) * 0.35)
+    const badge = new BrowserWindow({
+      x: x + Math.round((width - size) / 2),
+      y: y + Math.round((height - size) / 2),
+      width: size,
+      height: size,
+      frame: false,
+      transparent: true,
+      alwaysOnTop: true,
+      skipTaskbar: true,
+      focusable: false,
+      resizable: false,
+      webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false }
+    })
+    const html = `<body style="margin:0;display:grid;place-items:center;height:100vh;background:rgba(10,12,16,.88);border-radius:28px;color:#f0bc55;font:700 ${Math.round(size * 0.55)}px 'Segoe UI',sans-serif">${index + 1}</body>`
+    badge.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(html)}`)
+    setTimeout(() => { if (!badge.isDestroyed()) badge.close() }, 3000)
+  })
+}
+
+app.whenReady().then(() => {
+  if (!isFirstInstance) return
+  configurePermissions()
+  registerVoskModelProtocol()
+  backgroundLibrary = new BackgroundLibrary(path.join(app.getPath('userData'), 'backgrounds'))
+  mediaStore = new MediaStore(path.join(app.getPath('userData'), 'media'))
+  bibleLibrary = new BibleLibrary(path.join(app.getPath('userData'), 'bibles'))
+  jsonStore = new JsonStore(app.getPath('userData'))
+  const runningMarker = path.join(app.getPath('userData'), 'running.flag')
+  wasRunning = fs.existsSync(runningMarker)
+  fs.writeFileSync(runningMarker, String(Date.now()))
+  app.on('will-quit', () => fs.rmSync(runningMarker, { force: true }))
+  ipcMain.handle('session:status', event => {
+    if (!fromOperator(event)) throw new Error('Only the operator window can recover the session.')
+    return { wasRunning }
+  })
+  registerMediaProtocol()
+  registerBackgroundHandlers()
+  speechService = new OfflineSpeechService({
+    isPackaged: app.isPackaged,
+    resourcesPath: process.resourcesPath,
+    appPath: app.getAppPath()
+  })
+  ipcMain.handle('speech:status', event => {
+    if (event.sender !== operatorWindow?.webContents) throw new Error('Speech status is only available to the operator window.')
+    return speechService.start()
+  })
+  ipcMain.handle('speech:transcribe', (event, audio) => {
+    if (event.sender !== operatorWindow?.webContents) throw new Error('Transcription is only available to the operator window.')
+    return speechService.transcribe(audio)
+  })
+  ipcMain.handle('presenter:open-output', (event, displayId) => {
+    if (event.sender !== operatorWindow?.webContents) throw new Error('Only the operator window can open the projector.')
+    return openPresentationWindow('output', displayId)
+  })
+  ipcMain.handle('presenter:open-stage', (event, displayId) => {
+    if (event.sender !== operatorWindow?.webContents) throw new Error('Only the operator window can open the stage display.')
+    return openPresentationWindow('stage', displayId)
+  })
+  ipcMain.handle('presenter:close-stage', event => {
+    if (event.sender !== operatorWindow?.webContents) throw new Error('Only the operator window can close the stage display.')
+    presentationWindow('stage')?.close()
+    return true
+  })
+  ipcMain.on('presenter:send-stage', (event, payload) => {
+    if (event.sender !== operatorWindow?.webContents) return
+    stagePayload = payload
+    presentationWindow('stage')?.webContents.send('presenter:stage-message', payload)
+  })
+  ipcMain.on('presenter:send-output', (event, payload) => {
+    if (event.sender !== operatorWindow?.webContents) return
+    currentPayload = payload
+    if (outputWindow && !outputWindow.isDestroyed()) {
+      outputWindow.webContents.send('presenter:output-message', payload)
+    }
+  })
+  ipcMain.handle('presenter:toggle-fullscreen', event => {
+    const window = BrowserWindow.fromWebContents(event.sender)
+    if (!window) return false
+    window.setFullScreen(!window.isFullScreen())
+    return window.isFullScreen()
+  })
+
+  createOperatorWindow()
+  speechService.start().catch(() => {})
+})
+
+app.on('before-quit', () => speechService?.stop())
+app.on('window-all-closed', () => app.quit())

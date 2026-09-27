@@ -1,0 +1,11 @@
+Spoken Word Presenter bundles whisper.cpp v1.8.3 and a converted OpenAI Whisper model.
+
+whisper.cpp
+Copyright (c) 2023-2026 The ggml authors
+License: MIT
+Source: https://github.com/ggml-org/whisper.cpp
+
+OpenAI Whisper model data
+Copyright (c) 2022 OpenAI
+License: MIT
+Converted model source: https://huggingface.co/ggerganov/whisper.cpp

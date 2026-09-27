@@ -1,0 +1,143 @@
+import { spawn, spawnSync } from 'node:child_process'
+import { readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { resolve } from 'node:path'
+
+const executable = resolve('release', 'win-unpacked', 'Spoken Word Presenter.exe')
+const debugPort = 9333
+const speechSample = resolve(tmpdir(), 'spoken-word-desktop-smoke.wav')
+const synthesis = spawnSync('powershell.exe', ['-NoProfile', '-Command', [
+  'Add-Type -AssemblyName System.Speech',
+  '$synth = New-Object System.Speech.Synthesis.SpeechSynthesizer',
+  `$synth.SetOutputToWaveFile('${speechSample.replaceAll("'", "''")}')`,
+  "$synth.Speak('John chapter three verse sixteen')",
+  '$synth.Dispose()'
+].join('; ')], { encoding: 'utf8', windowsHide: true })
+if (synthesis.status !== 0) throw new Error(`Could not create offline speech sample: ${synthesis.stderr}`)
+const speechSampleBase64 = readFileSync(speechSample).toString('base64')
+const app = spawn(executable, [
+  `--remote-debugging-port=${debugPort}`,
+  '--disable-gpu',
+  '--use-fake-device-for-media-stream',
+  '--use-fake-ui-for-media-stream',
+  `--use-file-for-fake-audio-capture=${speechSample}`
+], {
+  stdio: 'ignore',
+  windowsHide: true
+})
+
+async function waitForPages(predicate, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${debugPort}/json/list`)
+      const pages = await response.json()
+      if (predicate(pages)) return pages
+    } catch {}
+    await new Promise(resolvePromise => setTimeout(resolvePromise, 250))
+  }
+  throw new Error('Timed out waiting for the desktop application')
+}
+
+async function evaluate(page, expression) {
+  const socket = new WebSocket(page.webSocketDebuggerUrl)
+  await new Promise((resolvePromise, reject) => {
+    socket.addEventListener('open', resolvePromise, { once: true })
+    socket.addEventListener('error', reject, { once: true })
+  })
+
+  const id = 1
+  const result = await new Promise((resolvePromise, reject) => {
+    socket.addEventListener('message', event => {
+      const message = JSON.parse(event.data)
+      if (message.id !== id) return
+      if (message.error) reject(new Error(message.error.message))
+      else if (message.result.exceptionDetails) reject(new Error(message.result.exceptionDetails.text))
+      else resolvePromise(message.result.result)
+    })
+    socket.send(JSON.stringify({
+      id,
+      method: 'Runtime.evaluate',
+      params: { expression, awaitPromise: true, returnByValue: true }
+    }))
+  })
+  socket.close()
+  return result.value
+}
+
+async function waitForEvaluation(page, expression, predicate, timeoutMs = 15000) {
+  const deadline = Date.now() + timeoutMs
+  let value
+  while (Date.now() < deadline) {
+    try {
+      value = await evaluate(page, expression)
+      if (predicate(value)) return value
+    } catch {}
+    await new Promise(resolvePromise => setTimeout(resolvePromise, 250))
+  }
+  return value
+}
+
+try {
+  const pages = await waitForPages(items => items.some(page => page.url.endsWith('/index.html')))
+  const operator = pages.find(page => page.url.endsWith('/index.html'))
+  const operatorState = await waitForEvaluation(operator, `({
+    bridgeReady: window.spokenWordDesktop?.isDesktop === true,
+    appReady: Boolean(document.querySelector('#app')?.children.length),
+    audioSettingsReady: Boolean(document.querySelector('#audioInput') && document.querySelector('#testAudio') && document.querySelector('#audioMeter')),
+    title: document.title
+  })`, value => value?.bridgeReady && value?.appReady && value?.audioSettingsReady)
+  if (!operatorState.bridgeReady || !operatorState.appReady || !operatorState.audioSettingsReady) {
+    throw new Error(`Operator window did not initialize: ${JSON.stringify(operatorState)}`)
+  }
+
+  const speechStatus = await evaluate(operator, 'window.spokenWordDesktop.getSpeechEngineStatus()')
+  if (!speechStatus?.available) throw new Error(`Offline speech engine did not start: ${JSON.stringify(speechStatus)}`)
+  const transcript = await evaluate(operator, `(async () => {
+    const binary = atob('${speechSampleBase64}')
+    const bytes = Uint8Array.from(binary, character => character.charCodeAt(0))
+    return window.spokenWordDesktop.transcribeAudio(bytes)
+  })()`)
+  if (!/john.*(?:three|3).*verse.*(?:sixteen|16)/i.test(transcript?.text || '')) {
+    throw new Error(`Offline speech result was not recognised: ${JSON.stringify(transcript)}`)
+  }
+
+  await evaluate(operator, "document.querySelector('#listenButton').click()")
+  const liveRecognition = await waitForEvaluation(operator, `({
+    transcript: document.querySelector('#transcript')?.textContent,
+    reference: document.querySelector('#detectedReference')?.textContent,
+    status: document.querySelector('#audioStatus')?.textContent,
+    badge: document.querySelector('#listenBadge')?.textContent,
+    level: document.querySelector('#audioMeter')?.getAttribute('aria-valuenow')
+  })`, value => value?.reference?.startsWith('John 3:16 ·'), 45000)
+  if (!liveRecognition?.reference?.startsWith('John 3:16 ·')) {
+    throw new Error(`Live microphone recognition did not detect Scripture: ${JSON.stringify(liveRecognition)}`)
+  }
+
+  await evaluate(operator, 'window.spokenWordDesktop.openOutput()')
+  const outputPages = await waitForPages(items => items.some(page => page.url.endsWith('/output.html')))
+  const output = outputPages.find(page => page.url.endsWith('/output.html'))
+
+  await evaluate(operator, `window.spokenWordDesktop.sendToOutput({
+    mode: 'content',
+    slide: { reference: 'John 1:1', translation: 'KJV', verses: [{ number: 1, text: 'In the beginning was the Word.' }] },
+    style: { backgroundId: 'midnight', font: 'sitka', size: 100, bold: false, effect: 'shadow', align: 'center', referencePosition: 'below', verseNumbers: true, versesPerSlide: 'auto', textColor: 'auto', dim: 35 },
+    background: { id: 'midnight', kind: 'gradient', text: '#ffffff', css: '#0b2344' },
+    churchName: 'SPOKEN WORD'
+  })`)
+  const outputReady = await waitForEvaluation(
+    output,
+    "[...document.querySelectorAll('.stage-content')].some(node => node.querySelector('.stage-reference')?.textContent.startsWith('John 1:1') && node.textContent.includes('In the beginning'))",
+    Boolean
+  )
+  if (!outputReady) throw new Error('Projector window did not receive the Scripture payload')
+
+  console.log('Desktop smoke test passed: live microphone recognition, offline speech, operator, projector, and Scripture handoff are working.')
+} finally {
+  rmSync(speechSample, { force: true })
+  if (process.platform === 'win32') {
+    spawnSync('taskkill', ['/pid', String(app.pid), '/t', '/f'], { stdio: 'ignore', windowsHide: true })
+  } else {
+    app.kill('SIGTERM')
+  }
+}

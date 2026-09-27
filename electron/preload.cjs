@@ -1,0 +1,59 @@
+const { contextBridge, ipcRenderer } = require('electron')
+
+contextBridge.exposeInMainWorld('spokenWordDesktop', {
+  isDesktop: true,
+  getSpeechEngineStatus: () => ipcRenderer.invoke('speech:status'),
+  transcribeAudio: audio => ipcRenderer.invoke('speech:transcribe', audio),
+  openOutput: displayId => ipcRenderer.invoke('presenter:open-output', displayId),
+  openStage: displayId => ipcRenderer.invoke('presenter:open-stage', displayId),
+  closeStage: () => ipcRenderer.invoke('presenter:close-stage'),
+  sendToStage: payload => ipcRenderer.send('presenter:send-stage', payload),
+  onStageMessage: callback => {
+    const listener = (_event, payload) => callback(payload)
+    ipcRenderer.on('presenter:stage-message', listener)
+    return () => ipcRenderer.removeListener('presenter:stage-message', listener)
+  },
+  onStageState: callback => {
+    const listener = (_event, state) => callback(state)
+    ipcRenderer.on('presenter:stage-state', listener)
+    return () => ipcRenderer.removeListener('presenter:stage-state', listener)
+  },
+  listDisplays: () => ipcRenderer.invoke('displays:list'),
+  identifyDisplays: () => ipcRenderer.invoke('displays:identify'),
+  sendToOutput: payload => ipcRenderer.send('presenter:send-output', payload),
+  onOutputMessage: callback => {
+    const listener = (_event, payload) => callback(payload)
+    ipcRenderer.on('presenter:output-message', listener)
+    return () => ipcRenderer.removeListener('presenter:output-message', listener)
+  },
+  toggleFullscreen: () => ipcRenderer.invoke('presenter:toggle-fullscreen'),
+  listBackgrounds: () => ipcRenderer.invoke('backgrounds:list'),
+  importBackgrounds: () => ipcRenderer.invoke('backgrounds:import'),
+  removeBackground: id => ipcRenderer.invoke('backgrounds:remove', id),
+  sendControl: action => ipcRenderer.send('presenter:control', action),
+  sessionStatus: () => ipcRenderer.invoke('session:status'),
+  importEasyWorshipSongs: () => ipcRenderer.invoke('songs:import-easyworship'),
+  serverStart: () => ipcRenderer.invoke('server:start'),
+  serverStop: () => ipcRenderer.invoke('server:stop'),
+  serverStatus: () => ipcRenderer.invoke('server:status'),
+  serverUpdate: (feed, summary) => ipcRenderer.send('server:update', feed, summary),
+  importMedia: () => ipcRenderer.invoke('media:import'),
+  saveMediaPages: pages => ipcRenderer.invoke('media:save-pages', pages),
+  readStore: name => ipcRenderer.invoke('store:read', name),
+  writeStore: (name, data) => ipcRenderer.invoke('store:write', name, data),
+  listBibles: () => ipcRenderer.invoke('bibles:list'),
+  loadBible: id => ipcRenderer.invoke('bibles:load', id),
+  importBible: () => ipcRenderer.invoke('bibles:import'),
+  renameBible: (id, details) => ipcRenderer.invoke('bibles:rename', id, details),
+  removeBible: id => ipcRenderer.invoke('bibles:remove', id),
+  onOutputState: callback => {
+    const listener = (_event, state) => callback(state)
+    ipcRenderer.on('presenter:output-state', listener)
+    return () => ipcRenderer.removeListener('presenter:output-state', listener)
+  },
+  onControl: callback => {
+    const listener = (_event, action) => callback(action)
+    ipcRenderer.on('presenter:control', listener)
+    return () => ipcRenderer.removeListener('presenter:control', listener)
+  }
+})

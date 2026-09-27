@@ -1,0 +1,5 @@
+Vosk speech recognition models (https://alphacephei.com/vosk/models)
+vosk-model-small-en-us-0.15 — Copyright 2020 Alpha Cephei Inc.
+Licensed under the Apache License, Version 2.0: https://www.apache.org/licenses/LICENSE-2.0
+
+The vosk-browser library (https://github.com/ccoreilly/vosk-browser) is licensed under the Apache License, Version 2.0.

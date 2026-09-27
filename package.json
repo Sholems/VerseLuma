@@ -1,0 +1,73 @@
+{
+  "name": "spoken-word-presenter",
+  "version": "0.6.1",
+  "private": true,
+  "description": "Voice-assisted Bible scripture presentation for live church services",
+  "main": "electron/main.cjs",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "desktop": "npm run build && electron .",
+    "build": "vite build",
+    "build:desktop": "npm run build && electron-builder --win --config.npmRebuild=false",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node --test",
+    "test:desktop": "node scripts/desktop-smoke.mjs",
+    "bibles": "node scripts/build-bibles.mjs"
+  },
+  "devDependencies": {
+    "electron": "^44.4.5",
+    "electron-builder": "^26.0.12",
+    "kjv": "1.0.0",
+    "pdfjs-dist": "^6.3.289",
+    "qrcode-generator": "^2.0.4",
+    "vite": "^7.1.7",
+    "vosk-browser": "^0.0.8"
+  },
+  "build": {
+    "appId": "org.spokenword.presenter",
+    "productName": "Spoken Word Presenter",
+    "electronDist": "node_modules/electron/dist",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "vendor/whisper",
+        "to": "whisper",
+        "filter": [
+          "*.dll",
+          "whisper-cli.exe",
+          "ggml-tiny.en-q5_1.bin",
+          "LICENSES.txt"
+        ]
+      },
+      {
+        "from": "vendor/vosk",
+        "to": "vosk",
+        "filter": [
+          "vosk-model-small-en-us-0.15.tar.gz",
+          "LICENSE*"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "signAndEditExecutable": false,
+      "artifactName": "Spoken-Word-Presenter-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  }
+}

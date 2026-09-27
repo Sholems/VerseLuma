@@ -1,0 +1,139 @@
+// The Service tab: the order of service, run from top to bottom during the service.
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character])
+}
+
+const KIND_LABELS = { scripture: 'Scripture', song: 'Song', text: 'Text', points: 'Points', giving: 'Giving', media: 'Media' }
+const EDITABLE = new Set(['text', 'points', 'giving'])
+
+export function createServicePanel(container, api) {
+  container.innerHTML = `
+    <section class="group">
+      <label class="field"><span class="field-label">Service</span>
+        <div class="service-head"><input id="serviceName" maxlength="80" autocomplete="off" aria-label="Service name"><select id="serviceSwitch" aria-label="Open another service"></select></div>
+      </label>
+    </section>
+    <ol class="service-list" aria-label="Order of service"></ol>
+    <section class="group service-add">
+      <div class="panel-actions">
+        <button type="button" class="button accent" data-add-preview>+ Add what's on Preview</button>
+      </div>
+      <div class="panel-actions compact">
+        <button type="button" class="button" data-add-type="text">+ Text</button>
+        <button type="button" class="button" data-add-type="points">+ Sermon points</button>
+        <button type="button" class="button" data-add-type="giving">+ Giving</button>
+        <button type="button" class="button" data-add-media>+ Media</button>
+      </div>
+      <div class="panel-actions compact">
+        <button type="button" class="button" data-loop>▶ Pre-service loop</button>
+        <button type="button" class="button" data-summary>Scripture summary</button>
+      </div>
+      <p class="hint">Click an item to preview it, double-click to send it live. Drag to reorder.
+      <kbd>Ctrl</kbd><kbd>↓</kbd> and <kbd>Ctrl</kbd><kbd>↑</kbd> preview the next or previous item.</p>
+    </section>`
+
+  const nameInput = container.querySelector('#serviceName')
+  const switcher = container.querySelector('#serviceSwitch')
+  const list = container.querySelector('.service-list')
+  let dragIndex = null
+
+  function render() {
+    const { service, services } = api.state()
+    if (document.activeElement !== nameInput) nameInput.value = service.name
+    switcher.innerHTML = services.map(entry => `<option value="${escapeHtml(entry.id)}">${escapeHtml(entry.name)}</option>`).join('') +
+      '<option disabled>──────</option><option value="__new">+ New service</option>' +
+      (services.length > 1 ? '<option value="__delete">Delete this service…</option>' : '')
+    switcher.value = service.id
+
+    if (!service.items.length) {
+      list.innerHTML = `<li class="empty-state">This service is empty.<br>Find a passage or song, then choose “+ Add what's on Preview” or “+ Service”.</li>`
+      return
+    }
+    const previewId = api.previewEntryId()
+    const liveId = api.liveEntryId()
+    list.innerHTML = service.items.map((item, index) => {
+      const { title, detail, missing } = api.describe(item)
+      const classes = ['service-item', `kind-${item.type}`, item.id === previewId ? 'on-preview' : '', item.id === liveId ? 'on-air' : '', missing ? 'missing' : ''].filter(Boolean).join(' ')
+      return `<li class="${classes}" data-index="${index}" draggable="true">
+        <span class="grip" aria-hidden="true">⋮⋮</span>
+        <button type="button" class="service-main" data-preview>
+          <span class="service-number">${index + 1}</span>
+          <span class="service-text"><strong>${escapeHtml(title)}</strong><small><i>${KIND_LABELS[item.type]}</i>${detail ? ` · ${escapeHtml(detail)}` : ''}</small></span>
+          ${item.id === liveId ? '<em class="badge-live">Live</em>' : ''}
+        </button>
+        <span class="row-actions">
+          <button type="button" class="icon-button small" data-move="-1" aria-label="Move up" ${index === 0 ? 'disabled' : ''}>↑</button>
+          <button type="button" class="icon-button small" data-move="1" aria-label="Move down" ${index === service.items.length - 1 ? 'disabled' : ''}>↓</button>
+          ${EDITABLE.has(item.type) ? '<button type="button" class="icon-button small" data-edit aria-label="Edit">✎</button>' : ''}
+          <button type="button" class="icon-button small" data-remove aria-label="Remove">×</button>
+        </span>
+      </li>`
+    }).join('')
+  }
+
+  nameInput.addEventListener('input', () => api.rename(nameInput.value))
+  nameInput.addEventListener('blur', render)
+  switcher.addEventListener('change', () => {
+    const value = switcher.value
+    if (value === '__new') api.create()
+    else if (value === '__delete') api.remove()
+    else api.open(value)
+    render()
+  })
+
+  list.addEventListener('click', event => {
+    const row = event.target.closest('.service-item')
+    if (!row) return
+    const index = Number(row.dataset.index)
+    const move = event.target.closest('[data-move]')
+    if (move) return api.move(index, index + Number(move.dataset.move))
+    if (event.target.closest('[data-remove]')) return api.removeItem(index)
+    if (event.target.closest('[data-edit]')) return api.editEntry(index)
+    if (event.target.closest('[data-preview]')) api.preview(index)
+  })
+  list.addEventListener('dblclick', event => {
+    const row = event.target.closest('.service-item')
+    if (row && event.target.closest('[data-preview]')) api.goLive(Number(row.dataset.index))
+  })
+
+  list.addEventListener('dragstart', event => {
+    const row = event.target.closest('.service-item')
+    if (!row) return
+    dragIndex = Number(row.dataset.index)
+    row.classList.add('dragging')
+    event.dataTransfer.effectAllowed = 'move'
+  })
+  list.addEventListener('dragover', event => {
+    const row = event.target.closest('.service-item')
+    if (dragIndex === null || !row) return
+    event.preventDefault()
+    for (const item of list.querySelectorAll('.drop-before, .drop-after')) item.classList.remove('drop-before', 'drop-after')
+    const { top, height } = row.getBoundingClientRect()
+    row.classList.add(event.clientY < top + height / 2 ? 'drop-before' : 'drop-after')
+  })
+  list.addEventListener('drop', event => {
+    const row = event.target.closest('.service-item')
+    if (dragIndex === null || !row) return
+    event.preventDefault()
+    let target = Number(row.dataset.index) + (row.classList.contains('drop-after') ? 1 : 0)
+    if (target > dragIndex) target--
+    const from = dragIndex
+    dragIndex = null
+    api.move(from, target)
+  })
+  list.addEventListener('dragend', () => {
+    dragIndex = null
+    render()
+  })
+
+  container.querySelector('[data-add-preview]').addEventListener('click', () => api.addPreview())
+  container.addEventListener('click', event => {
+    const type = event.target.closest('[data-add-type]')?.dataset.addType
+    if (type) api.newEntry(type)
+    if (event.target.closest('[data-add-media]')) api.addMedia()
+    if (event.target.closest('[data-loop]')) api.openLoop()
+    if (event.target.closest('[data-summary]')) api.openSummary()
+  })
+
+  return { render }
+}

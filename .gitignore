@@ -1,0 +1,12 @@
+node_modules/
+dist/
+release/
+.codex/
+*.log
+*.tgz
+vendor/whisper/ggml-base.en.bin
+vendor/whisper/ggml-tiny.en.bin
+vendor/whisper/whisper-server.exe
+vendor/vosk/vosk-model-small-en-in-0.4/
+vendor/vosk/vosk-model-small-en-in-0.4.tar.gz
+vendor/vosk/vosk-model-small-en-us-0.15/

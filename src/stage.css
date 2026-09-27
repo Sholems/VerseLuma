@@ -1,0 +1,81 @@
+.stage-host { position: relative; overflow: hidden; background: #000; }
+.stage { position: absolute; left: 0; top: 0; transform-origin: 0 0; overflow: hidden; background: #000; }
+.stage-background, .stage-contents { position: absolute; inset: 0; }
+
+.stage-background-layer { position: absolute; inset: 0; opacity: 0; background-size: cover; background-position: center; transition: opacity 600ms ease; }
+.stage-background-layer.visible { opacity: 1; }
+.stage-background-layer video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.stage-background-layer.animated { background-size: 400% 400% !important; animation: stage-aurora 28s ease-in-out infinite; }
+@keyframes stage-aurora { 0%, 100% { background-position: 0% 40%; } 50% { background-position: 100% 60%; } }
+
+.stage-dim { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity 300ms ease; pointer-events: none; }
+.stage-blackout { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity 450ms ease; pointer-events: none; }
+.stage-blackout.on { opacity: 1; }
+
+.stage-content { position: absolute; inset: 0; padding: 96px 150px; display: flex; flex-direction: column; opacity: 0; transition: opacity 450ms ease; }
+.stage-content.visible { opacity: 1; }
+.stage-body { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
+.stage-verses { margin: 0; line-height: 1.32; text-wrap: pretty; }
+.stage-verse sup { margin-right: .22em; font-size: .42em; font-weight: 700; opacity: .7; vertical-align: .95em; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+.stage-reference { margin: 0; font-size: var(--reference-size, 40px); font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-weight: 600; letter-spacing: .04em; opacity: .9; }
+.stage-body .stage-reference { margin-top: .9em; }
+.stage-reference.corner { flex: none; }
+.stage-reference.corner.top { margin-bottom: 28px; }
+.stage-reference.corner.bottom { margin-top: 28px; }
+
+.effect-shadow { text-shadow: 0 3px 4px rgba(0, 0, 0, .45), 0 8px 30px rgba(0, 0, 0, .55); }
+.effect-outline .stage-verses, .effect-outline .stage-reference, .effect-outline .stage-logo-name { -webkit-text-stroke: 4px rgba(0, 0, 0, .85); paint-order: stroke fill; }
+
+.stage-content.logo { text-align: center !important; }
+.stage-logo-name { margin: 0; font-size: 120px; line-height: 1.1; letter-spacing: .06em; font-weight: 700; }
+.stage-logo-welcome { margin: 36px 0 0; font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-size: 44px; letter-spacing: .5em; text-transform: uppercase; opacity: .75; }
+
+.stage-lines { line-height: 1.38; }
+.stage-content.lyrics .stage-body, .stage-content.text-slide .stage-body { align-items: stretch; }
+.stage-credits { flex: none; margin-top: 24px; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; font-size: 26px; opacity: .7; text-align: center; }
+.stage-title { margin: 0 0 .5em; font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-size: calc(var(--reference-size, 40px) * 1.5); font-weight: 700; letter-spacing: .02em; }
+
+/* Two versions side by side */
+.stage-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 90px; align-items: start; }
+.stage-column-label { margin-bottom: 18px; font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-size: 30px; font-weight: 700; letter-spacing: .12em; opacity: .65; }
+.stage-content.scripture:has(.stage-columns) { padding-left: 110px; padding-right: 110px; }
+
+/* Countdown screen */
+.stage-content.countdown { text-align: center !important; }
+.stage-countdown-label { margin: 0 0 20px; font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-size: 58px; letter-spacing: .08em; opacity: .85; }
+.stage-countdown-time { margin: 0; font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-size: 260px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+.stage-countdown-time.done { animation: stage-countdown-done 1.6s ease-in-out infinite; }
+@keyframes stage-countdown-done { 50% { opacity: .45; } }
+
+/* Scrolling alert */
+.stage-alert { position: absolute; left: 0; right: 0; bottom: 0; height: 120px; overflow: hidden; display: flex; align-items: center; background: rgba(8, 10, 14, .82); border-top: 4px solid #e3aa3e; opacity: 0; transition: opacity 400ms ease; pointer-events: none; }
+.stage-alert.on { opacity: 1; }
+.stage-alert-text { position: absolute; left: 0; white-space: nowrap; color: #fff; font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-size: 56px; font-weight: 700; transform: translateX(1920px); }
+@keyframes stage-alert-scroll { from { transform: translateX(1920px); } to { transform: translateX(var(--alert-to, -2000px)); } }
+
+/* Sermon points */
+.stage-points { margin: 0; padding-left: 1.3em; line-height: 1.35; text-align: left; }
+.stage-points li { margin-bottom: .45em; transition: opacity 300ms ease; }
+.stage-points li.done { opacity: .55; }
+.stage-points li::marker { font-weight: 700; color: currentColor; }
+.stage-blank { display: inline-block; min-width: 4.5em; border-bottom: .08em solid currentColor; color: transparent; line-height: 1.1; }
+.stage-blank.filled { min-width: 0; border-bottom-color: transparent; color: #f2cf78; font-weight: 700; }
+.stage-content.points .stage-title { text-align: left; }
+
+/* Giving slide */
+.stage-giving { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 110px; }
+.stage-giving-details { text-align: left; }
+.stage-qr { padding: 22px; border-radius: 18px; background: #fff; line-height: 0; box-shadow: 0 16px 50px rgba(0, 0, 0, .35); }
+.stage-qr svg { display: block; width: 420px; height: 420px; }
+
+/* Corner countdown */
+.stage-corner { position: absolute; right: 60px; top: 48px; display: grid; justify-items: end; gap: 4px; opacity: 0; transition: opacity 400ms ease; font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; text-shadow: 0 3px 16px rgba(0, 0, 0, .6); pointer-events: none; }
+.stage-corner.on { opacity: 1; }
+.stage-corner-label { font-size: 28px; letter-spacing: .12em; text-transform: uppercase; opacity: .8; }
+.stage-corner-time { font-size: 84px; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
+/* The blank's words are hidden but still take up room; the line keeps the text colour. */
+.stage-blank:not(.filled) { color: inherit; -webkit-text-fill-color: transparent; text-shadow: none; -webkit-text-stroke: 0; border-bottom-color: currentColor; }
+
+/* Pictures, presentation slides and videos */
+.stage-content.media { padding: 0; background: #000; align-items: center; justify-content: center; }
+.stage-content.media img, .stage-content.media video { width: 100%; height: 100%; object-fit: contain; display: block; }
