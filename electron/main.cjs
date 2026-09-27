@@ -419,7 +419,7 @@ function identifyDisplays() {
 
 app.whenReady().then(() => {
   if (!isFirstInstance) return
-  logger = new AppLogger(path.join(app.getPath('userData'), 'logs'))
+  try { logger = new AppLogger(path.join(app.getPath('userData'), 'logs')) } catch {}
   logger.info('app.start', { version: app.getVersion(), packaged: app.isPackaged })
   configurePermissions()
   registerVoskModelProtocol()

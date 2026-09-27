@@ -25,7 +25,7 @@ class AppLogger {
   }
 
   write(level, event, details) {
-    const entry = { time: new Date().toISOString(), level, event, ...detailsFor(details) }
+    const entry = { ...detailsFor(details), time: new Date().toISOString(), level, event }
     try { fs.appendFileSync(this.file, `${JSON.stringify(entry)}\n`, 'utf8') } catch {}
   }
 

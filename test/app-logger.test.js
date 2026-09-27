@@ -14,7 +14,7 @@ test('writes structured desktop diagnostics and rotates a full log', () => {
     const fullLog = join(directory, 'app.log')
     writeFileSync(fullLog, 'old diagnostic data')
     const logger = new AppLogger(directory, { maxBytes: 10 })
-    logger.info('app.start', { version: 'test' })
+    logger.info('app.start', { version: 'test', event: 'cannot-overwrite-event' })
     logger.error('speech.failure', new Error('model unavailable'))
 
     assert.equal(readFileSync(join(directory, 'app.previous.log'), 'utf8'), 'old diagnostic data')
