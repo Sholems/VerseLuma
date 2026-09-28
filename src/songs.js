@@ -108,6 +108,11 @@ export function normalizeSong(input = {}) {
     ccli: String(input.ccli || '').replace(/\D/g, '').slice(0, 12),
     key: String(input.key || '').trim().slice(0, 6),
     lyrics: String(input.lyrics || '').replace(/\r\n?/g, '\n').trim(),
+    collection: String(input.collection || '').trim().slice(0, 100),
+    source: String(input.source || '').trim().slice(0, 200),
+    year: String(input.year || '').replace(/[^0-9]/g, '').slice(0, 4),
+    publicDomain: input.publicDomain === true,
+    builtIn: input.builtIn === true,
     updatedAt: input.updatedAt || new Date().toISOString()
   }
 }
@@ -125,7 +130,7 @@ export function searchSongs(songs, query) {
   const scored = []
   for (const song of sorted) {
     const title = ` ${words(song.title)} `
-    const everything = `${title}${words(song.author)} ${words(song.lyrics.split('\n').map(stripChords).join(' '))} `
+    const everything = `${title}${words(song.author)} ${words(song.collection)} ${words(song.lyrics.split('\n').map(stripChords).join(' '))} `
     if (!terms.every(term => everything.includes(` ${term}`))) continue
     const score = title.startsWith(` ${phrase}`) ? 3 : terms.every(term => title.includes(` ${term}`)) ? 2 : 1
     scored.push({ song, score })

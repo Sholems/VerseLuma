@@ -73,6 +73,13 @@ export function serviceFromTemplate(template, details = {}) {
   return service
 }
 
+export function saveServiceTemplate(templates, service, { id = '', name = service.name } = {}) {
+  const template = cloneService(service, String(name).trim() || service.name)
+  if (!id) return [template, ...templates]
+  template.id = id
+  return templates.map(entry => entry.id === id ? template : entry)
+}
+
 function normalizeService(service, fallbackName = 'Service') {
   return {
     ...service,

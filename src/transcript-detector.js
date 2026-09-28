@@ -1,4 +1,4 @@
-import { canExtendReference, findReferencesInTokens, findRelativeVersesInTokens, tokenize } from './reference-parser.js'
+import { canExtendReference, findReferencesInTokens, findRelativeVersesInTokens, tokenizeSpeech } from './reference-parser.js'
 
 // Words that can sit between a chapter and its verse ("John 3 from verse 16").
 const VERSE_LEAD_WORDS = new Set(['verse', 'verses', 'v', 'vs', ':', 'from'])
@@ -21,7 +21,7 @@ function withoutPosition({ start, end, ...reference }) {
 // Finds a chapter-and-verse reference in speech that is still being recognised. It must be followed by a word
 // that cannot extend it, so "verse twenty" or "verses four to" is not taken before the speaker finishes.
 export function findCompleteReference(text) {
-  const tokens = tokenize(text)
+  const tokens = tokenizeSpeech(text)
   const isComplete = found => {
     if (found.endVerse === null || found.end >= tokens.length || canExtendReference(tokens[found.end], tokens[found.end - 1])) return false
     // Do not flash only the first verse while a speaker is still saying a range such as
@@ -36,7 +36,7 @@ export function findCompleteReference(text) {
 // Once interim speech has stopped changing briefly, a reference may safely end with its verse number.
 // Reuse the completion rules by adding a word that cannot extend the number.
 export function findSettledReference(text) {
-  const lastWord = tokenize(text).at(-1)
+  const lastWord = tokenizeSpeech(text).at(-1)
   if (lastWord === 'and' || lastWord === 'hundred' || /^(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)$/.test(lastWord || '')) return null
   return findCompleteReference(`${text} settled`)
 }
@@ -50,7 +50,7 @@ export class TranscriptDetector {
   }
 
   push(text, current = null) {
-    const { tokens, newStart } = mergeTranscripts(this.previous, tokenize(text))
+    const { tokens, newStart } = mergeTranscripts(this.previous, tokenizeSpeech(text))
     this.previous = tokens.slice(-this.contextWords)
 
     // Only accept matches that reach into the new speech, so an old reference is not detected twice.

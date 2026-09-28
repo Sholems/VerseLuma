@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cloneService, moveItem, newService, normalizeServices, sectionEntry, serviceFromTemplate, scriptureEntry, songEntry, textEntry } from '../src/service.js'
+import { cloneService, moveItem, newService, normalizeServices, saveServiceTemplate, sectionEntry, serviceFromTemplate, scriptureEntry, songEntry, textEntry } from '../src/service.js'
 import { parseReference } from '../src/reference-parser.js'
 
 test('builds an order of service and reorders it', () => {
@@ -57,4 +57,21 @@ test('normalizes service templates and new planning fields', () => {
   assert.equal(saved.services[0].notes, 'Communion')
   assert.equal(saved.services[0].items[0].type, 'section')
   assert.equal(saved.templates.length, 1)
+})
+
+test('creates and updates reusable service templates without changing their identity', () => {
+  const service = newService('Sunday')
+  service.items.push(sectionEntry('Worship'), textEntry({ title: 'Welcome', body: 'Good morning' }))
+
+  const created = saveServiceTemplate([], service, { name: 'Sunday pattern' })
+  assert.equal(created.length, 1)
+  assert.equal(created[0].name, 'Sunday pattern')
+  assert.notEqual(created[0].items[0].id, service.items[0].id)
+
+  service.items.push(textEntry({ title: 'Offering', body: 'Thank you' }))
+  const updated = saveServiceTemplate(created, service, { id: created[0].id, name: 'Sunday pattern updated' })
+  assert.equal(updated.length, 1)
+  assert.equal(updated[0].id, created[0].id)
+  assert.equal(updated[0].name, 'Sunday pattern updated')
+  assert.equal(updated[0].items.length, 3)
 })

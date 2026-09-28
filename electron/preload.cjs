@@ -32,7 +32,9 @@ contextBridge.exposeInMainWorld('spokenWordDesktop', {
   removeBackground: id => ipcRenderer.invoke('backgrounds:remove', id),
   sendControl: action => ipcRenderer.send('presenter:control', action),
   sessionStatus: () => ipcRenderer.invoke('session:status'),
-  importEasyWorshipSongs: () => ipcRenderer.invoke('songs:import-easyworship'),
+  scanEasyWorship: root => ipcRenderer.invoke('easyworship:scan', root),
+  chooseEasyWorshipFolder: () => ipcRenderer.invoke('easyworship:choose-folder'),
+  importEasyWorshipProfile: (songsDb, options) => ipcRenderer.invoke('easyworship:import-profile', songsDb, options),
   serverStart: () => ipcRenderer.invoke('server:start'),
   serverStop: () => ipcRenderer.invoke('server:stop'),
   serverStatus: () => ipcRenderer.invoke('server:status'),
@@ -40,6 +42,15 @@ contextBridge.exposeInMainWorld('spokenWordDesktop', {
   importMedia: () => ipcRenderer.invoke('media:import'),
   saveMediaPages: pages => ipcRenderer.invoke('media:save-pages', pages),
   chooseLogo: () => ipcRenderer.invoke('branding:choose-logo'),
+  planBackup: options => ipcRenderer.invoke('backup:plan', options),
+  createBackup: options => ipcRenderer.invoke('backup:create', options),
+  chooseBackupToRestore: () => ipcRenderer.invoke('backup:choose-restore'),
+  restoreBackup: () => ipcRenderer.invoke('backup:restore'),
+  onBackupProgress: callback => {
+    const listener = (_event, percent) => callback(percent)
+    ipcRenderer.on('backup:progress', listener)
+    return () => ipcRenderer.removeListener('backup:progress', listener)
+  },
   convertMedia: (file, title) => ipcRenderer.invoke('media:convert', file, title),
   onMediaProgress: callback => {
     const listener = (_event, progress) => callback(progress)

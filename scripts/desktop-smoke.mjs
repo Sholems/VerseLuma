@@ -115,6 +115,11 @@ try {
   if (!liveRecognition?.reference?.startsWith('John 3:16 ·')) {
     throw new Error(`Live microphone recognition did not detect Scripture: ${JSON.stringify(liveRecognition)}`)
   }
+  // The fake microphone repeats "John 3:16" forever; stop listening so it does not keep replacing the preview
+  // while the keyboard, projector and stage steps below run.
+  await evaluate(operator, "document.querySelector('#listenButton').click()")
+  const stopped = await waitForEvaluation(operator, "document.querySelector('#listenButton strong')?.textContent", value => value === 'Start listening')
+  if (stopped !== 'Start listening') throw new Error(`Listening did not stop: ${stopped}`)
 
   await evaluate(operator, `(() => {
     const input = document.querySelector('#referenceInput')

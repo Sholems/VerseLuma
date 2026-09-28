@@ -83,6 +83,34 @@ export function tokenize(input) {
     .filter(Boolean)
 }
 
+const SPEECH_NUMBER_ALIASES = new Map([
+  ['won', 'one'], ['too', 'two'], ['tree', 'three'], ['free', 'three'], ['for', 'four'], ['fore', 'four'],
+  ['fife', 'five'], ['sex', 'six'], ['seeks', 'six'], ['sever', 'seven'], ['ate', 'eight'], ['mine', 'nine']
+])
+
+// Speech engines often produce real words for spoken numbers. Correct those only where a number is expected,
+// so ordinary sermon text such as "for the church" cannot become a reference by accident.
+export function tokenizeSpeech(input) {
+  const source = tokenize(input).map(token => token === 'versus' ? 'verses' : token)
+  const afterBook = new Set()
+  for (let index = 0; index < source.length; index++) {
+    const alias = matchBookAt(source, index)
+    if (alias) afterBook.add(index + alias.words.length)
+  }
+  const output = []
+  for (let index = 0; index < source.length; index++) {
+    const token = source[index]
+    const previous = output.at(-1)
+    if (token === 'number' && (CHAPTER_WORDS.has(previous) || VERSE_WORDS.has(previous))) continue
+    const next = source[index + 1]
+    const spokenChapterAfterBook = afterBook.has(index) && (VERSE_WORDS.has(next) || UNITS.has(next) || TEENS.has(next) || TENS.has(next) || /^\d+$/.test(next || ''))
+    const expectsNumber = CHAPTER_WORDS.has(previous) || VERSE_WORDS.has(previous) || TENS.has(previous) ||
+      previous === 'hundred' || previous === 'and' || RANGE_WORDS.has(previous) || spokenChapterAfterBook
+    output.push(expectsNumber && SPEECH_NUMBER_ALIASES.has(token) ? SPEECH_NUMBER_ALIASES.get(token) : token)
+  }
+  return output
+}
+
 function readBelowHundred(tokens, index) {
   const token = tokens[index]
   if (TENS.has(token)) {

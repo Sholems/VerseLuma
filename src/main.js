@@ -8,7 +8,7 @@ import { FollowRecognizer } from './vosk-recognition.js'
 import { Follower, slideWords, textWords } from './follow.js'
 import { ShowController, givingItem, loopItem, pointsItem, scriptureItem, songItem, textItem } from './show-controller.js'
 import { firstLine, normalizeSong, songFromText, songSlides } from './songs.js'
-import { cloneService, givingEntry, moveItem, newService, normalizeServices, pointsEntry, sectionEntry, serviceFromTemplate, scriptureEntry, songEntry, textEntry } from './service.js'
+import { cloneService, givingEntry, moveItem, newService, normalizeServices, pointsEntry, saveServiceTemplate, sectionEntry, serviceFromTemplate, scriptureEntry, songEntry, textEntry } from './service.js'
 import { dayKey, formatDay, logPassage, summaryText } from './sermon-log.js'
 import { RUNNING_KEY, SESSION_KEY, describeRecovery, shouldRecover } from './session.js'
 import { createSongsPanel } from './songs-panel.js'
@@ -25,7 +25,9 @@ import { mediaBackground, normalizeStyle, resolveBackground } from './look.js'
 import { createGoLiveCountdown } from './countdown-controller.js'
 import { createVoiceController } from './voice-controller.js'
 import { brandingForScreen, logoUrl, normalizeBranding, readBranding, saveBranding } from './branding.js'
+import { createBackupSection } from './backup-panel.js'
 import { announcementEntry, normalizeAnnouncements, saveAnnouncement } from './announcements.js'
+import { mergeStarterHymns } from './starter-hymns.js'
 import topbarLogo from './assets/logo-topbar.png'
 
 const desktop = window.spokenWordDesktop
@@ -344,6 +346,41 @@ document.querySelector('#app').innerHTML = `
     </div>
   </dialog>
 
+  <dialog id="migrationDialog" class="dialog wide">
+    <header><h2>Move from EasyWorship</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></header>
+    <div class="editor-fields padded">
+      <p class="hint first">VerseLuma reads the selected profile without changing it. Close EasyWorship before importing so its databases are not locked.</p>
+      <div class="stage-open-row"><span id="migrationStatus">Looking for EasyWorship profiles…</span><button type="button" class="button" data-browse-easyworship>Choose folder…</button></div>
+      <label class="field"><span class="field-label">Profile</span><select id="migrationProfile" disabled></select></label>
+      <div class="switches migration-options">
+        <label class="switch"><input type="checkbox" id="migrationSongs" checked><span></span>Songs and lyrics</label>
+        <label class="switch"><input type="checkbox" id="migrationBackgrounds" checked><span></span>Pictures and videos as backgrounds</label>
+        <label class="switch"><input type="checkbox" id="migrationMedia"><span></span>Add media files to this service</label>
+      </div>
+      <pre class="migration-report" id="migrationReport" hidden></pre>
+    </div>
+    <footer class="dialog-foot">
+      <span class="spacer"></span>
+      <button type="button" class="button" data-close>Cancel</button>
+      <button type="button" class="button accent" data-run-migration disabled>Import selected content</button>
+    </footer>
+  </dialog>
+
+  <dialog id="inputDialog" class="dialog compact-dialog">
+    <form id="inputDialogForm" class="editor-form">
+      <header><h2 id="inputDialogTitle">Enter a value</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></header>
+      <div class="editor-fields padded">
+        <label class="field"><span class="field-label" id="inputDialogLabel">Value</span><input id="inputDialogValue" autocomplete="off" required></label>
+        <p class="hint" id="inputDialogHint" hidden></p>
+      </div>
+      <footer class="dialog-foot">
+        <span class="spacer"></span>
+        <button type="button" class="button" data-close>Cancel</button>
+        <button type="submit" class="button accent" id="inputDialogSubmit">Save</button>
+      </footer>
+    </form>
+  </dialog>
+
   <div class="toast" id="toast" role="status" hidden></div>
 
   <dialog id="alertDialog" class="dialog">
@@ -460,9 +497,43 @@ const ui = {
   audioMeter: $('#audioMeter'), testAudio: $('#testAudio'), refreshAudio: $('#refreshAudio'),
   slideStrip: $('#slideStrip'), outputStatus: $('#outputStatus'), projectorDot: $('#projectorDot'),
   engine: $('#engine'), shortcutsDialog: $('#shortcutsDialog'), versionsDialog: $('#versionsDialog'), alertDialog: $('#alertDialog'), countdownDialog: $('#countdownDialog'), loopDialog: $('#loopDialog'), summaryDialog: $('#summaryDialog'), phoneDialog: $('#phoneDialog'),
-  stageDialog: $('#stageDialog'), screensDialog: $('#screensDialog'), songDialog: $('#songDialog'), textDialog: $('#textDialog'), addToService: $('#addToService')
+  stageDialog: $('#stageDialog'), screensDialog: $('#screensDialog'), songDialog: $('#songDialog'), textDialog: $('#textDialog'), migrationDialog: $('#migrationDialog'), inputDialog: $('#inputDialog'), addToService: $('#addToService')
 }
 ui.autoMode.value = state.autoMode
+
+let inputDialogResolve = null
+
+function askText({ title, label, value = '', hint = '', confirm = 'Save', type = 'text', min, max, required = true }) {
+  const input = $('#inputDialogValue')
+  $('#inputDialogTitle').textContent = title
+  $('#inputDialogLabel').textContent = label
+  $('#inputDialogSubmit').textContent = confirm
+  $('#inputDialogHint').textContent = hint
+  $('#inputDialogHint').hidden = !hint
+  input.type = type
+  input.required = required
+  input.value = String(value)
+  for (const attribute of ['min', 'max']) input.removeAttribute(attribute)
+  if (min !== undefined) input.min = String(min)
+  if (max !== undefined) input.max = String(max)
+  ui.inputDialog.showModal()
+  requestAnimationFrame(() => { input.focus(); input.select() })
+  return new Promise(resolve => { inputDialogResolve = resolve })
+}
+
+$('#inputDialogForm').addEventListener('submit', event => {
+  event.preventDefault()
+  const resolve = inputDialogResolve
+  inputDialogResolve = null
+  const value = $('#inputDialogValue').value
+  ui.inputDialog.close()
+  resolve?.(value)
+})
+ui.inputDialog.addEventListener('close', () => {
+  const resolve = inputDialogResolve
+  inputDialogResolve = null
+  resolve?.(null)
+})
 
 const previewStage = createStage($('#previewScreen'), { aspect: 16 / 9, playVideo: false })
 const liveStage = createStage($('#liveScreen'), { aspect: 16 / 9, playVideo: false })
@@ -631,22 +702,7 @@ songsPanel = createSongsPanel($('[data-panel="songs"]'), {
   addToService: song => addToService(songEntry(song)),
   edit: song => openSongEditor(song),
   canImportEasyWorship: Boolean(desktop?.isDesktop),
-  importEasyWorship: async () => {
-    try {
-      const found = await desktop.importEasyWorshipSongs()
-      if (!found) return
-      // Songs already in the library (same title and first line) are not added twice.
-      const signature = song => `${song.title.toLowerCase()}|${firstLine(song).toLowerCase()}`
-      const existing = new Set(state.songs.map(signature))
-      const added = found.map(normalizeSong).filter(song => !existing.has(signature(song)) && existing.add(signature(song)))
-      state.songs = [...state.songs, ...added]
-      saveSongs()
-      songsPanel.render()
-      showToast(`Imported ${added.length} song${added.length === 1 ? '' : 's'} from EasyWorship${found.length > added.length ? ` (${found.length - added.length} already in the library)` : ''}.`)
-    } catch (error) {
-      window.alert(error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
-    }
-  },
+  openMigration: () => openMigrationDialog(),
   importFiles: files => {
     const imported = files.map(({ name, text }) => songFromText(text, name)).filter(song => song.lyrics)
     state.songs = [...state.songs, ...imported]
@@ -654,6 +710,80 @@ songsPanel = createSongsPanel($('[data-panel="songs"]'), {
     songsPanel.render()
     const skipped = files.length - imported.length
     window.alert(`Imported ${imported.length} song${imported.length === 1 ? '' : 's'}.${skipped ? ` ${skipped} file${skipped === 1 ? ' had' : 's had'} no lyrics.` : ''}`)
+  }
+})
+
+let migrationProfiles = []
+
+function addImportedSongs(found) {
+  const signature = song => `${song.title.toLowerCase()}|${firstLine(song).toLowerCase()}`
+  const existing = new Set(state.songs.map(signature))
+  const added = found.map(normalizeSong).filter(song => !existing.has(signature(song)) && existing.add(signature(song)))
+  state.songs = [...state.songs, ...added]
+  if (added.length) saveSongs()
+  songsPanel.render()
+  return { added: added.length, duplicates: found.length - added.length }
+}
+
+function renderMigrationProfiles(profiles) {
+  migrationProfiles = profiles
+  const select = $('#migrationProfile')
+  const run = ui.migrationDialog.querySelector('[data-run-migration]')
+  select.disabled = !profiles.length
+  run.disabled = !profiles.length
+  select.innerHTML = profiles.length
+    ? profiles.map(profile => `<option value="${escapeHtml(profile.songsDb)}">${escapeHtml(profile.name)} — ${profile.songCount} songs, ${profile.resourceCount} media files</option>`).join('')
+    : '<option>No profiles found</option>'
+  $('#migrationStatus').textContent = profiles.length
+    ? `${profiles.length} EasyWorship profile${profiles.length === 1 ? '' : 's'} found. Choose what VerseLuma should copy.`
+    : 'No EasyWorship profile was found automatically. Choose its profile folder.'
+}
+
+async function openMigrationDialog() {
+  ui.migrationDialog.showModal()
+  $('#migrationReport').hidden = true
+  $('#migrationStatus').textContent = 'Looking for EasyWorship profiles…'
+  try { renderMigrationProfiles(await desktop.scanEasyWorship()) } catch (error) { $('#migrationStatus').textContent = cleanError(error) }
+}
+
+ui.migrationDialog.addEventListener('click', async event => {
+  if (event.target.closest('[data-browse-easyworship]')) {
+    const chosen = await desktop.chooseEasyWorshipFolder()
+    if (chosen) renderMigrationProfiles(chosen.profiles)
+  }
+  if (!event.target.closest('[data-run-migration]')) return
+  const button = event.target.closest('[data-run-migration]')
+  const selected = migrationProfiles.find(profile => profile.songsDb === $('#migrationProfile').value)
+  if (!selected) return
+  button.disabled = true
+  $('#migrationStatus').textContent = `Importing “${selected.name}”…`
+  try {
+    const result = await desktop.importEasyWorshipProfile(selected.songsDb, {
+      songs: $('#migrationSongs').checked,
+      backgrounds: $('#migrationBackgrounds').checked,
+      media: $('#migrationMedia').checked
+    })
+    const songResult = addImportedSongs(result.songs || [])
+    if (result.backgrounds) setMediaBackgrounds(result.backgrounds)
+    if (result.mediaEntries?.length) {
+      const entries = result.mediaEntries.map(entry => ({ ...entry, type: 'media', id: `item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}` }))
+      updateService(service => service.items.push(sectionEntry('EasyWorship media'), ...entries))
+      flashTab('service')
+    }
+    const report = [
+      `${songResult.added} songs imported`,
+      `${songResult.duplicates} duplicate songs skipped`,
+      `${result.backgrounds?.length || 0} backgrounds now available`,
+      `${result.mediaEntries?.length || 0} media files added to this service`,
+      ...(result.errors || []).map(error => `Warning: ${error}`)
+    ]
+    $('#migrationReport').textContent = report.join('\n')
+    $('#migrationReport').hidden = false
+    $('#migrationStatus').textContent = 'Migration complete. Your EasyWorship files were not changed.'
+  } catch (error) {
+    $('#migrationStatus').textContent = `Migration stopped: ${cleanError(error)}`
+  } finally {
+    button.disabled = false
   }
 })
 
@@ -666,9 +796,9 @@ function updateSlideCount() {
 }
 
 function openSongEditor(song) {
-  editingSongId = song?.id || null
-  ui.songDialog.querySelector('[data-song-heading]').textContent = song ? 'Edit song' : 'New song'
-  ui.songDialog.querySelector('[data-delete-song]').hidden = !song
+  editingSongId = song?.builtIn ? null : (song?.id || null)
+  ui.songDialog.querySelector('[data-song-heading]').textContent = song?.builtIn ? 'Copy hymn' : song ? 'Edit song' : 'New song'
+  ui.songDialog.querySelector('[data-delete-song]').hidden = !editingSongId
   for (const field of ['title', 'author', 'copyright', 'ccli', 'key', 'lyrics']) songForm.elements[field].value = song?.[field] || ''
   updateSlideCount()
   ui.songDialog.showModal()
@@ -844,15 +974,22 @@ servicePanel = createServicePanel($('[data-panel="service"]'), {
   goLive: async index => { if (await previewServiceItem(index)) goLive(0) },
   move: (from, to) => updateService(service => { service.items = moveItem(service.items, from, to) }),
   removeItem: index => updateService(service => { service.items.splice(index, 1) }),
-  editEntry: index => openEntryEditor(currentService().items[index].type, index),
-  renameSection: index => {
+  setDuration: async index => {
     const entry = currentService().items[index]
-    const title = window.prompt('Section name', entry.title)
+    const value = await askText({ title: 'Planned duration', label: 'Minutes', value: entry.plannedMinutes || '', hint: 'Leave this blank to clear the planned duration.', confirm: 'Set duration', type: 'number', min: 0, max: 600, required: false })
+    if (value === null) return
+    const minutes = value.trim() ? Math.max(0, Math.min(600, Number(value) || 0)) : undefined
+    updateService(service => { service.items[index].plannedMinutes = minutes })
+  },
+  editEntry: index => openEntryEditor(currentService().items[index].type, index),
+  renameSection: async index => {
+    const entry = currentService().items[index]
+    const title = await askText({ title: 'Rename section', label: 'Section name', value: entry.title, confirm: 'Rename' })
     if (title?.trim()) updateService(service => { service.items[index].title = title.trim() })
   },
   newEntry: type => openEntryEditor(type),
-  addSection: () => {
-    const title = window.prompt('Section name', 'Worship')
+  addSection: async () => {
+    const title = await askText({ title: 'Add section', label: 'Section name', value: 'Worship', confirm: 'Add section' })
     if (title?.trim()) addToService(sectionEntry(title))
   },
   addMedia: () => openMediaImport(),
@@ -873,27 +1010,54 @@ servicePanel = createServicePanel($('[data-panel="service"]'), {
     state.services.services.unshift(copy)
     state.services.currentId = copy.id
     saveServices()
+    servicePanel.render()
   },
-  saveTemplate: () => {
+  saveTemplate: async () => {
     const service = currentService()
-    const name = window.prompt('Template name', service.name)
+    const name = await askText({ title: 'Save service template', label: 'Template name', value: service.name, confirm: 'Save template' })
     if (!name?.trim()) return
-    const template = cloneService(service, name.trim())
-    state.services.templates.unshift(template)
+    state.services.templates = saveServiceTemplate(state.services.templates, service, { name })
     saveServices()
     servicePanel.render()
     showToast('Service template saved.')
   },
-  useTemplate: id => {
+  useTemplate: async id => {
     const template = state.services.templates.find(entry => entry.id === id)
     if (!template) return
-    const name = window.prompt('New service name', template.name)
+    const name = await askText({ title: 'Create service from template', label: 'New service name', value: template.name, confirm: 'Create service' })
     if (!name?.trim()) return
     const service = serviceFromTemplate(template, { name: name.trim(), date: new Date().toISOString().slice(0, 10) })
     state.services.services.unshift(service)
     state.services.currentId = service.id
     saveServices()
     servicePanel.render()
+  },
+  renameTemplate: async id => {
+    const template = state.services.templates.find(entry => entry.id === id)
+    if (!template) return
+    const name = await askText({ title: 'Rename service template', label: 'Template name', value: template.name, confirm: 'Rename' })
+    if (!name?.trim()) return
+    template.name = name.trim()
+    template.updatedAt = new Date().toISOString()
+    saveServices()
+    servicePanel.render()
+    showToast('Template renamed.')
+  },
+  updateTemplate: id => {
+    const template = state.services.templates.find(entry => entry.id === id)
+    if (!template || !window.confirm(`Replace “${template.name}” with the current service layout?`)) return
+    state.services.templates = saveServiceTemplate(state.services.templates, currentService(), { id, name: template.name })
+    saveServices()
+    servicePanel.render()
+    showToast('Template updated from the current service.')
+  },
+  removeTemplate: id => {
+    const template = state.services.templates.find(entry => entry.id === id)
+    if (!template || !window.confirm(`Delete the “${template.name}” template? Existing services will not change.`)) return
+    state.services.templates = state.services.templates.filter(entry => entry.id !== id)
+    saveServices()
+    servicePanel.render()
+    showToast('Template deleted.')
   },
   create: () => {
     const service = newService()
@@ -1033,9 +1197,9 @@ ui.versionsDialog.addEventListener('click', async event => {
       window.alert(`${entry.name} was added as ${entry.abbreviation} (${entry.verseCount.toLocaleString()} verses in ${entry.bookCount} books).`)
     } else if (row && event.target.closest('[data-rename]')) {
       const info = translationInfo(row.dataset.id)
-      const abbreviation = window.prompt('Short name shown on screen (for example NKJV):', info.abbreviation)
+      const abbreviation = await askText({ title: 'Rename Bible version', label: 'Short name shown on screen', value: info.abbreviation, hint: 'For example: NKJV', confirm: 'Next' })
       if (abbreviation === null) return
-      const name = window.prompt('Full name:', info.name)
+      const name = await askText({ title: 'Rename Bible version', label: 'Full name', value: info.name, confirm: 'Rename' })
       if (name === null) return
       await desktop.renameBible(info.id, { abbreviation, name })
       await refreshImportedBibles()
@@ -1143,6 +1307,7 @@ function setMediaBackgrounds(entries) {
 
 design.update({ style: state.style, backgrounds: state.mediaBackgrounds })
 design.setBranding(state.branding, logoUrl(state.branding))
+if (desktop?.isDesktop) createBackupSection($('[data-panel="design"]'), { desktop, showToast })
 
 const voice = createVoiceController({
   desktop,
@@ -1150,7 +1315,10 @@ const voice = createVoiceController({
   getCurrentPassage: () => show.preview?.parsed || show.live?.parsed,
   getPreviewReference: previewReference,
   normalizeReference: parsed => findPassage(parsed, state.translation).parsed.reference,
-  onDetected: showDetected,
+  onDetected: async parsed => {
+    await loadTranslation(state.translation).catch(() => {})
+    return showDetected(parsed)
+  },
   onListeningChange: () => updateFollow(),
   onSamples: (samples, sampleRate) => followRecognizer.append(samples, sampleRate)
 })
@@ -1490,7 +1658,7 @@ ui.screensDialog.addEventListener('click', async event => {
   if (event.target.closest('[data-open-stage-here]')) await openStage()
 })
 
-for (const dialog of [ui.alertDialog, ui.countdownDialog, ui.stageDialog, ui.screensDialog, ui.loopDialog, ui.summaryDialog, ui.phoneDialog]) {
+for (const dialog of [ui.alertDialog, ui.countdownDialog, ui.stageDialog, ui.screensDialog, ui.loopDialog, ui.summaryDialog, ui.phoneDialog, ui.migrationDialog, ui.inputDialog]) {
   for (const button of dialog.querySelectorAll('[data-close]')) button.addEventListener('click', () => dialog.close())
 }
 
@@ -1987,7 +2155,7 @@ const storesReady = Promise.all([readStore('songs', []), readStore('services', n
     refreshShow('live')
     refreshShow('preview')
   }
-  state.songs = Array.isArray(songs) ? songs.map(normalizeSong) : []
+  state.songs = mergeStarterHymns(songs)
   state.services = normalizeServices(services)
   state.announcements = normalizeAnnouncements(announcements)
   state.history = history && typeof history === 'object' ? history : {}

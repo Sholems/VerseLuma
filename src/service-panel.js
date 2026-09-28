@@ -22,9 +22,14 @@ export function createServicePanel(container, api) {
         <button type="button" class="button" data-save-template>Save as template</button>
       </div>
       <div class="service-template-row" data-template-row hidden>
-        <select id="serviceTemplate" aria-label="Service template"></select>
-        <button type="button" class="button" data-use-template>Use template</button>
+        <div class="row"><select id="serviceTemplate" aria-label="Service template"></select><button type="button" class="button" data-use-template>Use template</button></div>
+        <div class="panel-actions compact template-actions">
+          <button type="button" class="link-button" data-rename-template>Rename</button>
+          <button type="button" class="link-button" data-update-template>Update from service</button>
+          <button type="button" class="link-button danger" data-remove-template>Delete</button>
+        </div>
       </div>
+      <p class="hint service-summary" data-service-summary></p>
     </section>
     <ol class="service-list" aria-label="Order of service"></ol>
     <section class="group service-add">
@@ -68,6 +73,8 @@ export function createServicePanel(container, api) {
     switcher.value = service.id
     templateRow.hidden = !templates.length
     templateSelect.innerHTML = templates.map(entry => `<option value="${escapeHtml(entry.id)}">${escapeHtml(entry.name)}</option>`).join('')
+    const planned = service.items.reduce((total, item) => total + (Number(item.plannedMinutes) || 0), 0)
+    container.querySelector('[data-service-summary]').textContent = `${service.items.filter(item => item.type !== 'section').length} items${planned ? ` · ${planned} minutes planned` : ''}`
 
     if (!service.items.length) {
       list.innerHTML = `<li class="empty-state">This service is empty.<br>Find a passage or song, then choose “+ Add what's on Preview” or “+ Service”.</li>`
@@ -93,6 +100,7 @@ export function createServicePanel(container, api) {
           <button type="button" class="icon-button small" data-move="-1" aria-label="Move up" ${index === 0 ? 'disabled' : ''}>↑</button>
           <button type="button" class="icon-button small" data-move="1" aria-label="Move down" ${index === service.items.length - 1 ? 'disabled' : ''}>↓</button>
           ${EDITABLE.has(item.type) ? '<button type="button" class="icon-button small" data-edit aria-label="Edit">✎</button>' : ''}
+          <button type="button" class="icon-button small" data-duration aria-label="Set planned duration" title="Planned duration">◷</button>
           <button type="button" class="icon-button small" data-remove aria-label="Remove">×</button>
         </span>
       </li>`
@@ -119,11 +127,12 @@ export function createServicePanel(container, api) {
     if (event.target.closest('[data-remove]')) return api.removeItem(index)
     if (event.target.closest('[data-edit-section]')) return api.renameSection(index)
     if (event.target.closest('[data-edit]')) return api.editEntry(index)
+    if (event.target.closest('[data-duration]')) return api.setDuration(index)
     if (event.target.closest('[data-preview]')) api.preview(index)
   })
   list.addEventListener('dblclick', event => {
     const row = event.target.closest('.service-item')
-    if (row && row.dataset.index && event.target.closest('[data-preview]')) api.goLive(Number(row.dataset.index))
+    if (row && event.target.closest('[data-preview]')) api.goLive(Number(row.dataset.index))
   })
 
   list.addEventListener('dragstart', event => {
@@ -167,6 +176,9 @@ export function createServicePanel(container, api) {
     if (event.target.closest('[data-duplicate-service]')) api.duplicateService()
     if (event.target.closest('[data-save-template]')) api.saveTemplate()
     if (event.target.closest('[data-use-template]')) api.useTemplate(templateSelect.value)
+    if (event.target.closest('[data-rename-template]')) api.renameTemplate(templateSelect.value)
+    if (event.target.closest('[data-update-template]')) api.updateTemplate(templateSelect.value)
+    if (event.target.closest('[data-remove-template]')) api.removeTemplate(templateSelect.value)
   })
 
   return { render }

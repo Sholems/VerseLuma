@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { buildSlides, findSlideForVerse } from '../src/slides.js'
 import { ShowController } from '../src/show-controller.js'
 import { shortcutAction } from '../src/shortcuts.js'
-import { BUILT_IN_BACKGROUNDS, DEFAULT_STYLE, normalizeStyle, resolveBackground, resolveTextColor } from '../src/look.js'
+import { BUILT_IN_BACKGROUNDS, DEFAULT_STYLE, normalizeStyle, resolveBackground, resolveStyleColor, resolveTextColor } from '../src/look.js'
 import { getPassage } from '../src/bible.js'
 import { parseReference } from '../src/reference-parser.js'
 
@@ -125,6 +125,10 @@ test('normalizes saved style settings and migrates the old theme choice', () => 
   assert.equal(style.versesPerSlide, '2')
   assert.equal(style.verseNumbers, false)
   assert.equal(style.dim, 0)
+  assert.equal(style.referenceColor, 'auto')
+  assert.equal(normalizeStyle({ referenceColor: '#12abEF', titleColor: 'not-a-colour' }).referenceColor, '#12abef')
+  assert.equal(normalizeStyle({ referenceColor: '#12abEF', titleColor: 'not-a-colour' }).titleColor, 'auto')
+  assert.equal(normalizeStyle({ headingFont: 'garamond' }).headingFont, 'garamond')
 })
 
 test('resolves backgrounds and text colour', () => {
@@ -134,6 +138,8 @@ test('resolves backgrounds and text colour', () => {
   const parchment = resolveBackground('parchment')
   assert.equal(resolveTextColor(DEFAULT_STYLE, parchment), '#2d2214')
   assert.equal(resolveTextColor({ ...DEFAULT_STYLE, textColor: 'gold' }, parchment), '#f2cf78')
+  assert.equal(resolveStyleColor('#23aabb', parchment), '#23aabb')
+  assert.equal(resolveStyleColor('auto', parchment), '#2d2214')
 })
 
 test('songs and text slides preview and go live like scripture', async () => {

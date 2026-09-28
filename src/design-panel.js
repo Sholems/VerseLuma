@@ -4,7 +4,7 @@ import { BUILT_IN_BACKGROUNDS, FONT_OPTIONS, TEXT_COLORS } from './look.js'
 import { CORNER_POSITIONS, LOGO_LAYOUTS } from './branding.js'
 
 const SEGMENTS = {
-  effect: [['none', 'None'], ['shadow', 'Shadow'], ['outline', 'Outline']],
+  effect: [['none', 'None'], ['shadow', 'Shadow'], ['strong-shadow', 'Deep'], ['outline', 'Outline'], ['glow', 'Glow'], ['panel', 'Panel']],
   align: [['left', 'Left'], ['center', 'Centre'], ['right', 'Right']],
   versesPerSlide: [['auto', 'Auto'], ['1', '1'], ['2', '2'], ['3', '3']],
   referencePosition: [['below', 'Below'], ['top', 'Top'], ['bottom', 'Bottom'], ['hidden', 'Hidden']]
@@ -13,6 +13,10 @@ const SEGMENTS = {
 function segmented(setting, label) {
   const buttons = SEGMENTS[setting].map(([value, text]) => `<button type="button" data-value="${value}">${text}</button>`).join('')
   return `<div class="field"><span class="field-label">${label}</span><div class="segmented" role="group" aria-label="${label}" data-setting="${setting}">${buttons}</div></div>`
+}
+
+function colorControl(setting, label) {
+  return `<div class="field color-field"><span class="field-label">${label}</span><div class="color-control"><div class="swatches" data-setting="${setting}">${TEXT_COLORS.map(color => `<button type="button" data-value="${color.id}" title="${color.label}" aria-label="${color.label}" style="${color.value ? `--swatch:${color.value}` : ''}" class="${color.value ? '' : 'auto'}"></button>`).join('')}</div><label class="custom-color" title="Choose a custom colour"><input type="color" data-setting="${setting}" aria-label="Custom ${label.toLowerCase()}"><span>Custom</span></label></div></div>`
 }
 
 function swatch(background) {
@@ -33,8 +37,12 @@ export function createDesignPanel(container, { canImport, canUploadLogo, onStyle
     <section class="group">
       <h3>Text</h3>
       <label class="field"><span class="field-label">Font</span><select data-setting="font">${FONT_OPTIONS.map(font => `<option value="${font.id}">${font.label}</option>`).join('')}</select></label>
+      <label class="field"><span class="field-label">Titles and references font</span><select data-setting="headingFont">${FONT_OPTIONS.map(font => `<option value="${font.id}">${font.label}</option>`).join('')}</select></label>
       <label class="field range-field"><span class="field-label">Largest text size</span><input type="range" min="60" max="140" step="5" data-setting="size"><output data-for="size"></output></label>
-      <div class="field"><span class="field-label">Colour</span><div class="swatches" data-setting="textColor">${TEXT_COLORS.map(color => `<button type="button" data-value="${color.id}" title="${color.label}" aria-label="${color.label}" style="${color.value ? `--swatch:${color.value}` : ''}" class="${color.value ? '' : 'auto'}"></button>`).join('')}</div></div>
+      ${colorControl('textColor', 'Main text colour')}
+      ${colorControl('titleColor', 'Titles colour')}
+      ${colorControl('referenceColor', 'Scripture reference colour')}
+      ${colorControl('verseNumberColor', 'Verse number colour')}
       ${segmented('effect', 'Effect')}
       ${segmented('align', 'Alignment')}
       <div class="switches">
@@ -154,6 +162,7 @@ export function createDesignPanel(container, { canImport, canUploadLogo, onStyle
       for (const control of container.querySelectorAll('input[data-setting], select[data-setting]')) {
         const value = style[control.dataset.setting]
         if (control.type === 'checkbox') control.checked = Boolean(value)
+        else if (control.type === 'color') control.value = /^#[0-9a-f]{6}$/i.test(String(value)) ? value : '#ffffff'
         else if (document.activeElement !== control || control.type !== 'range') control.value = String(value)
       }
       for (const group of container.querySelectorAll('.segmented[data-setting], .swatches[data-setting]')) {
