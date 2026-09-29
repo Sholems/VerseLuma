@@ -405,24 +405,32 @@ export function createStage(host, { aspect = null, playVideo = true, onReadabili
     }
   }
 
+  // Pictures are decoded once, as soon as they are chosen as the background.
   function loadImage(url) {
     if (sampledImage.url === url) return sampledImage.image
     const image = new Image()
     image.crossOrigin = 'anonymous'
     image.src = url
-    sampledImage = { url, image: image.decode().then(() => image).catch(() => null) }
-    return sampledImage.image
+    const entry = { url, ready: false, image: null }
+    entry.image = image.decode().then(() => image).catch(() => null).finally(() => { entry.ready = true })
+    sampledImage = entry
+    return entry.image
   }
+
+  // Until a new picture is decoded, assume it is bright and busy, so the text is readable from the first moment.
+  const CAUTIOUS = { luminance: 0.6, detail: 0.26 }
 
   async function measureBehind(background, box) {
     if (background.kind === 'image') {
-      const image = await loadImage(background.url)
-      return (image && samplePixels(image, image.naturalWidth, image.naturalHeight, box)) || { luminance: 0.3, detail: 0.2 }
+      const pending = loadImage(background.url)
+      if (!sampledImage.ready) return { ...CAUTIOUS, pending }
+      const image = await pending
+      return (image && samplePixels(image, image.naturalWidth, image.naturalHeight, box)) || CAUTIOUS
     }
     if (background.kind === 'video') {
       const video = backgroundLayers.lastElementChild?.querySelector('video')
-      if (video && video.readyState >= 2) return samplePixels(video, video.videoWidth, video.videoHeight, box) || { luminance: 0.3, detail: 0.2 }
-      return { luminance: 0.3, detail: 0.2 }
+      if (video && video.readyState >= 2) return samplePixels(video, video.videoWidth, video.videoHeight, box) || CAUTIOUS
+      return CAUTIOUS
     }
     return measureColors(cssColors(background.css))
   }
@@ -466,6 +474,8 @@ export function createStage(host, { aspect = null, playVideo = true, onReadabili
       const { style, background } = payload
       const measure = await measureBehind(background, box)
       if (token !== readabilityToken) return
+      // A cautious guess now; the real measurement follows as soon as the picture is decoded.
+      if (measure.pending) measure.pending.then(() => { if (token === readabilityToken) run() })
       const chosen = style.textColor === 'auto' && style.adaptive !== false ? null : resolveTextColor(style, background)
       const plan = readabilityPlan({ measure, style, textColor: chosen, isMedia: background.kind === 'image' || background.kind === 'video' })
       applyPlan(content, plan, box)
@@ -473,7 +483,8 @@ export function createStage(host, { aspect = null, playVideo = true, onReadabili
       if (overflow) warnings.push('The text is too long for one slide at the smallest size allowed. Lower "Max lines per slide" or the verses per slide.')
       onReadability?.({ level: overflow && plan.level === 'good' ? 'fair' : plan.level, contrast: plan.finalContrast, rawContrast: plan.contrast, adjusted: plan.adjusted, overflow, warnings })
     }
-    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    // A short timer rather than an animation frame, which is paused while a window is hidden.
+    await new Promise(resolve => setTimeout(resolve, 30))
     await run()
     // Video changes all the time, so it is checked again every couple of seconds.
     if (payload.background.kind === 'video' && token === readabilityToken) videoTimer = setInterval(() => { if (token === readabilityToken) run() }, 2000)
@@ -529,6 +540,7 @@ export function createStage(host, { aspect = null, playVideo = true, onReadabili
       if (nextBackgroundKey !== backgroundKey) {
         backgroundKey = nextBackgroundKey
         fade(backgroundLayers, buildBackgroundLayer(background, playVideo))
+        if (background.kind === 'image') loadImage(background.url)
       }
       const isMedia = background.kind === 'image' || background.kind === 'video'
       dim.style.opacity = isMedia ? String(style.dim / 100) : '0'
