@@ -29,6 +29,7 @@ import * as recovery from './controllers/recovery.js'
 import * as sharing from './controllers/sharing.js'
 import * as follow from './controllers/follow.js'
 import * as media from './controllers/media.js'
+import * as voice from './controllers/voice.js'
 
 // ——— The shared app: how the controllers in src/controllers/ reach each other and this file ———
 // Every property is a live getter, so values created later in start-up are always current.
@@ -51,6 +52,7 @@ Object.defineProperties(app, {
   servicePanel: { get: () => servicePanel, set: value => { servicePanel = value }, enumerable: true },
   show: { get: () => show, enumerable: true },
   showDetected: { get: () => showDetected, enumerable: true },
+  showVoiceDetection: { get: () => showVoiceDetection, enumerable: true },
   songsPanel: { get: () => songsPanel, set: value => { songsPanel = value }, enumerable: true },
   state: { get: () => state, enumerable: true },
   ui: { get: () => ui, enumerable: true }
@@ -59,6 +61,7 @@ songs.register(app)
 service.register(app)
 scripture.register(app)
 design.register(app)
+voice.register(app)
 outputs.register(app)
 liveTools.register(app)
 toast.register(app)
@@ -165,7 +168,7 @@ const ui = {
   slideStrip: $('#slideStrip'), outputStatus: $('#outputStatus'), projectorDot: $('#projectorDot'),
   engine: $('#engine'), shortcutsDialog: $('#shortcutsDialog'), versionsDialog: $('#versionsDialog'), alertDialog: $('#alertDialog'), countdownDialog: $('#countdownDialog'), loopDialog: $('#loopDialog'), summaryDialog: $('#summaryDialog'), phoneDialog: $('#phoneDialog'),
   choiceDialog: $('#choiceDialog'), arrangementDialog: $('#arrangementDialog'), printDialog: $('#printDialog'), usageDialog: $('#usageDialog'),
-  stageDialog: $('#stageDialog'), screensDialog: $('#screensDialog'), songDialog: $('#songDialog'), textDialog: $('#textDialog'), migrationDialog: $('#migrationDialog'), inputDialog: $('#inputDialog'), addToService: $('#addToService')
+  stageDialog: $('#stageDialog'), screensDialog: $('#screensDialog'), songDialog: $('#songDialog'), textDialog: $('#textDialog'), migrationDialog: $('#migrationDialog'), inputDialog: $('#inputDialog'), voiceLogDialog: $('#voiceLogDialog'), addToService: $('#addToService')
 }
 ui.autoMode.value = state.autoMode
 
@@ -357,6 +360,7 @@ function refreshShow(change) {
     const slide = show.previewSlide
     previewStage.render({ ...payloadFor(slide ? 'content' : 'clear', slide, show.preview?.translation, show.preview), alert: null })
     app.renderSectionJumps()
+    renderVoiceConfidence()
     ui.detectedReference.textContent = show.preview ? itemHeading(show.preview) : 'Nothing on preview'
     ui.previewMeta.textContent = slideCountLabel(show.preview)
     ui.displayButton.disabled = !show.preview
@@ -398,10 +402,48 @@ function showDetected(found, translation = state.translation) {
   if (!passage.length) return false
   app.cancelCountdown()
   state.previewEntryId = null
+  state.previewVoice = null
   show.setScripture(parsed, passage, translation)
   if (state.autoMode === 'automatic') goLive()
   if (state.autoMode === 'countdown') app.startCountdown()
   return true
+}
+
+// A reference heard by voice, already judged (see controllers/voice.js). Only a confident detection follows the
+// "send live" setting; anything less goes to preview for the operator to check. A correction spoken soon after
+// a detection went live replaces it on the projector too.
+function showVoiceDetection(found, { confidence, correction = false, sinceAutoLive = Infinity }) {
+  const { parsed, passage } = findPassage(found, state.translation)
+  if (!passage.length) return { live: false, held: false, why: 'That verse is not in this version.' }
+  app.cancelCountdown()
+  state.previewEntryId = null
+  show.setScripture(parsed, passage, state.translation)
+  state.previewVoice = { key: show.preview.key, confidence, correction }
+  refreshShow('preview')
+  if (correction && sinceAutoLive < 30_000 && state.autoMode !== 'confirm') {
+    goLive()
+    return { live: true, held: false, why: 'The speaker corrected themselves, so the projector was corrected too.' }
+  }
+  if (state.autoMode === 'confirm') return { live: false, held: false, why: 'Waiting for you to send it live.' }
+  if (confidence.level !== 'high') return { live: false, held: true, why: `${confidence.level === 'medium' ? 'Fairly sure' : 'Unsure'} (${confidence.score}%), so it waits on preview for you to check.` }
+  if (state.autoMode === 'automatic') {
+    goLive()
+    return { live: true, held: false, why: `Sure (${confidence.score}%), so it went straight to the projector.` }
+  }
+  app.startCountdown()
+  return { live: false, held: false, why: 'Going live after the countdown.' }
+}
+
+// The confidence of a voice detection on the preview monitor.
+function renderVoiceConfidence() {
+  const badge = $('#voiceConfidence')
+  const voiceItem = state.previewVoice && state.previewVoice.key === show.preview?.key ? state.previewVoice : null
+  badge.hidden = !voiceItem
+  if (!voiceItem) return
+  const { confidence, correction } = voiceItem
+  badge.className = `confidence-badge ${confidence.level}`
+  badge.textContent = `${correction ? 'Corrected · ' : 'Heard · '}${confidence.score}%`
+  badge.title = [`How sure VerseLuma is that this is what was said: ${confidence.score}% (${confidence.level}).`, ...confidence.reasons].join('\n')
 }
 
 function goLive(index) {
@@ -443,6 +485,7 @@ scripture.setupScripture()
 // ——— Design ——— (src/controllers/design.js)
 
 design.setupDesign()
+voice.setupVoice()
 
 // ——— Console controls ———
 

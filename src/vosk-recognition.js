@@ -17,9 +17,12 @@ const EVERYDAY_WORDS = `
   what when where which who why will with word world would ye yes you your
 `.trim().split(/\s+/)
 
+// Words a speaker uses to correct themselves ("sorry, I mean Romans eight"), so corrections can be recognised.
+const CORRECTION_WORDS = ['sorry', 'mean', 'meant', 'correction', 'rather', 'actually', 'instead', 'pardon', 'wrong', 'excuse']
+
 // Vosk only chooses between these words; everything else is reported as [unk].
 export function buildVoskGrammar() {
-  const words = new Set([...getSpokenVocabulary(), ...EVERYDAY_WORDS])
+  const words = new Set([...getSpokenVocabulary(), ...EVERYDAY_WORDS, ...CORRECTION_WORDS])
   return JSON.stringify([...words, '[unk]'])
 }
 
@@ -122,10 +125,13 @@ export class VoskRecognitionController {
   async start(sampleRate) {
     const model = await this.loadModel(this.modelUrl)
     this.recognizer = new model.KaldiRecognizer(sampleRate, buildVoskGrammar())
+    // Word-by-word confidence, so VerseLuma can tell a clear reference from a guess.
+    this.recognizer.setWords?.(true)
     this.recognizer.on('result', message => {
       const text = cleanVoskText(message.result?.text)
       this.onPartial('')
-      if (this.running && text) this.onTranscript(text)
+      const words = Array.isArray(message.result?.result) ? message.result.result.map(entry => ({ word: entry.word, conf: entry.conf })) : null
+      if (this.running && text) this.onTranscript(text, words)
     })
     this.recognizer.on('partialresult', message => {
       if (this.running) this.onPartial(cleanVoskText(message.result?.partial))

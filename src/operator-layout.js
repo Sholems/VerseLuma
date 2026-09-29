@@ -53,6 +53,7 @@ export function operatorLayout({ desktop, topbarLogo }) {
           <div class="group-head"><h3>Live recognition</h3><span id="listenBadge" class="pill">Stopped</span></div>
           <button id="listenButton" class="listen-button" type="button"><span class="mic" aria-hidden="true"></span><span><strong>Start listening</strong><small>Offline voice recognition</small></span></button>
           <div class="transcript" aria-live="polite"><span class="field-label">Heard</span><p id="transcript">Speech will appear here when listening begins.</p></div>
+          <div class="voice-log" id="voiceLog" hidden></div>
         </section>
 
         <details class="group collapsible" id="audioSettings">
@@ -84,6 +85,7 @@ export function operatorLayout({ desktop, topbarLogo }) {
             <span class="tally preview">Preview</span>
             <h2 id="detectedReference">No passage selected</h2>
             <span class="monitor-meta" id="previewMeta"></span>
+            <span class="confidence-badge" id="voiceConfidence" hidden></span>
             <span class="readability-badge" id="previewReadability" hidden></span>
             <button type="button" class="icon-button small sim-toggle" id="projectorSim" aria-pressed="false" title="See the monitors as a washed-out projector in a bright room would show them">☀</button>
           </header>
@@ -368,6 +370,15 @@ export function operatorLayout({ desktop, topbarLogo }) {
       <button type="button" class="button" data-usage-print>Print…</button>
       ${desktop?.isDesktop ? '<button type="button" class="button accent" data-usage-pdf>Save as PDF…</button>' : ''}
     </footer>
+  </dialog>
+
+  <dialog id="voiceLogDialog" class="dialog wide">
+    <header><h2>Detection log</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></header>
+    <div class="editor-fields padded">
+      <p class="hint first">Every reference VerseLuma heard while listening: how sure it was, what it did, and why. Unsure references go to preview only; very unsure ones are ignored (click Show beside one to use it anyway).</p>
+      <pre class="summary-text voice-log-text" data-voice-log-text></pre>
+    </div>
+    <footer class="dialog-foot"><span class="spacer"></span><button type="button" class="button" data-voice-log-copy>Copy</button><button type="button" class="button accent" data-close>Close</button></footer>
   </dialog>
 
   <div class="toast" id="toast" role="status" hidden></div>

@@ -1,12 +1,11 @@
-// The Design tab: look, looks, branding and backgrounds (and the voice controller it feeds).
+// The Design tab: look, looks, branding and backgrounds.
 // Split out of src/main.js; names from other parts of the operator window are reached through `app`.
 import { applyTextPreset } from '../text-presets.js'
 import { createBackupSection } from '../backup-panel.js'
 import { createDesignPanel } from '../design-panel.js'
 import { createLooksSection } from '../looks-panel.js'
-import { createVoiceController } from '../voice-controller.js'
 import { findLook, newLook } from '../looks.js'
-import { findPassage, loadTranslation } from '../bible.js'
+import { loadTranslation } from '../bible.js'
 import { logoUrl, normalizeBranding, saveBranding } from '../branding.js'
 import { mediaBackground, normalizeStyle } from '../look.js'
 import { writeStore } from '../storage.js'
@@ -14,7 +13,6 @@ import { writeStore } from '../storage.js'
 let app = null
 let looksSection
 let design
-let voice
 
 // Called once, before anything runs, so every module can reach this one through app.
 export function register(context) {
@@ -25,8 +23,7 @@ export function register(context) {
     applySlideSettings: { get: () => applySlideSettings, enumerable: true },
     design: { get: () => design, set: value => { design = value }, enumerable: true },
     churchName: { get: () => churchName, enumerable: true },
-    setMediaBackgrounds: { get: () => setMediaBackgrounds, enumerable: true },
-    voice: { get: () => voice, set: value => { voice = value }, enumerable: true }
+    setMediaBackgrounds: { get: () => setMediaBackgrounds, enumerable: true }
   })
 }
 
@@ -133,20 +130,6 @@ export function setupDesign() {
   })
 
   if (app.desktop?.isDesktop) createBackupSection(app.$('[data-panel="design"]'), { desktop: app.desktop, showToast: app.showToast })
-
-  voice = createVoiceController({
-    desktop: app.desktop,
-    ui: app.ui,
-    getCurrentPassage: () => app.show.preview?.parsed || app.show.live?.parsed,
-    getPreviewReference: app.previewReference,
-    normalizeReference: parsed => findPassage(parsed, app.state.translation).parsed.reference,
-    onDetected: async parsed => {
-      await loadTranslation(app.state.translation).catch(() => {})
-      return app.showDetected(parsed)
-    },
-    onListeningChange: () => app.updateFollow(),
-    onSamples: (samples, sampleRate) => app.followRecognizer.append(samples, sampleRate)
-  })
 }
 
 // The look and the church's branding are kept in the browser's storage for a quick start, and in the app's data
