@@ -1,6 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { DatabaseSync } = require('node:sqlite')
+const { LibraryIndex, LIBRARY_STORES } = require('./library-index.cjs')
 
 const STORE_NAMES = new Set(['songs', 'services', 'announcements', 'history', 'settings', 'session', 'usage'])
 const DATABASE_NAME = 'verseluma.sqlite3'
@@ -24,6 +25,28 @@ class SqliteStore {
       this.openDatabase()
     }
     this.importLegacySnapshots()
+    this.index = new LibraryIndex(this.database)
+    this.rebuildIndex()
+  }
+
+  // The library tables and search index are rebuilt from the stores at start-up and after a restore.
+  rebuildIndex() {
+    const read = this.database.prepare('SELECT value_json FROM app_store WHERE name = ?')
+    this.database.exec('BEGIN IMMEDIATE')
+    try {
+      this.index.rebuild(name => {
+        const row = read.get(name)
+        try { return row ? JSON.parse(row.value_json) : null } catch { return null }
+      })
+      this.database.exec('COMMIT')
+    } catch (error) {
+      this.database.exec('ROLLBACK')
+      throw error
+    }
+  }
+
+  search(query, options) {
+    return this.index.search(query, options)
   }
 
   openDatabase() {
@@ -113,6 +136,7 @@ class SqliteStore {
     this.database.exec('BEGIN IMMEDIATE')
     try {
       this.upsert(name, value, updatedAt)
+      if (LIBRARY_STORES.has(name)) this.index.sync(name, data)
       this.database.exec('COMMIT')
     } catch (error) {
       this.database.exec('ROLLBACK')
@@ -148,6 +172,7 @@ class SqliteStore {
       this.database.exec('ROLLBACK')
       throw error
     }
+    this.rebuildIndex()
   }
 
   info() {
@@ -156,7 +181,8 @@ class SqliteStore {
     return {
       schemaVersion: Number(version.version || 0),
       stores: rows.length,
-      revisions: Object.fromEntries(rows.map(row => [row.name, Number(row.revision)]))
+      revisions: Object.fromEntries(rows.map(row => [row.name, Number(row.revision)])),
+      library: this.index.counts()
     }
   }
 

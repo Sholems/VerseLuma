@@ -12,20 +12,20 @@
 .stage-blackout { position: absolute; inset: 0; background: #000; opacity: 0; transition: opacity 450ms ease; pointer-events: none; }
 .stage-blackout.on { opacity: 1; }
 
-.stage-content { position: absolute; inset: 0; padding: 96px 150px; display: flex; flex-direction: column; opacity: 0; transition: opacity 450ms ease; }
+.stage-content { position: absolute; inset: 0; padding: var(--pad-y, 96px) var(--pad-x, 150px); display: flex; flex-direction: column; opacity: 0; transition: opacity 450ms ease; }
 .stage-content.visible { opacity: 1; }
 .stage-body { flex: 1 1 auto; min-height: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: center; }
-.stage-verses { margin: 0; line-height: 1.32; text-wrap: pretty; }
-.stage-verse sup { margin-right: .22em; color: var(--verse-number-color, currentColor); font-size: .42em; font-weight: 700; opacity: .85; vertical-align: .95em; font-family: var(--heading-font, "Segoe UI Variable Text", "Segoe UI", sans-serif); }
-.stage-reference { margin: 0; color: var(--reference-color, currentColor); font-size: var(--reference-size, 40px); font-family: var(--heading-font, "Segoe UI Variable Display", "Segoe UI", sans-serif); font-weight: 600; letter-spacing: .04em; opacity: .95; }
+.stage-verses { margin: 0; line-height: var(--line-spacing, 1.32); letter-spacing: var(--letter-spacing, 0); text-wrap: pretty; }
+.stage-verse sup { margin-right: .22em; color: var(--verse-number-color, currentColor); font-size: var(--verse-number-size, .42em); font-weight: 700; opacity: var(--verse-number-opacity, .85); vertical-align: .95em; font-family: var(--verse-number-font, var(--heading-font, "Segoe UI Variable Text", "Segoe UI", sans-serif)); letter-spacing: 0; }
+.stage-reference { margin: 0; color: var(--reference-color, currentColor); font-size: var(--reference-size, 40px); font-family: var(--reference-font, var(--heading-font, "Segoe UI Variable Display", "Segoe UI", sans-serif)); font-weight: 600; letter-spacing: .04em; opacity: .95; }
 .stage-body .stage-reference { margin-top: .9em; }
 .stage-reference.corner { flex: none; }
 .stage-reference.corner.top { margin-bottom: 28px; }
 .stage-reference.corner.bottom { margin-top: 28px; }
 
-.effect-shadow { text-shadow: 0 3px 4px rgba(0, 0, 0, .45), 0 8px 30px rgba(0, 0, 0, .55); }
-.effect-strong-shadow { text-shadow: 0 4px 2px rgba(0, 0, 0, .85), 0 12px 38px rgba(0, 0, 0, .9); }
-.effect-outline .stage-verses, .effect-outline .stage-reference, .effect-outline .stage-logo-name { -webkit-text-stroke: 4px rgba(0, 0, 0, .85); paint-order: stroke fill; }
+.effect-shadow { text-shadow: var(--shadow-x, 0) var(--shadow-y, 8px) var(--shadow-blur, 20px) var(--shadow-color, rgba(0, 0, 0, .7)); }
+.effect-strong-shadow { text-shadow: var(--shadow-x, 0) var(--shadow-y, 8px) max(2px, calc(var(--shadow-blur, 20px) * .35)) var(--shadow-color, rgba(0, 0, 0, .85)), var(--shadow-x, 0) var(--shadow-y, 8px) var(--shadow-blur, 20px) var(--shadow-color, rgba(0, 0, 0, .85)); }
+.effect-outline .stage-verses, .effect-outline .stage-reference, .effect-outline .stage-logo-name { -webkit-text-stroke: var(--outline-size, 4px) var(--outline-color, rgba(0, 0, 0, .85)); paint-order: stroke fill; }
 .effect-glow { text-shadow: 0 0 12px currentColor, 0 4px 20px rgba(0, 0, 0, .8); }
 .effect-panel .stage-body { padding: 52px 64px; border-radius: 18px; background: rgba(0, 0, 0, .58); }
 
@@ -44,10 +44,11 @@
 .stage-brand-corner.bottom-right { right: 56px; bottom: 44px; object-position: right bottom; }
 .stage-logo-welcome { margin: 36px 0 0; font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-size: 44px; letter-spacing: .5em; text-transform: uppercase; opacity: .75; }
 
-.stage-lines { line-height: 1.38; }
+.stage-lines { line-height: calc(var(--line-spacing, 1.32) + .06); }
+.stage-content.lyrics .stage-verses { font-family: var(--lyrics-font, inherit); }
 .stage-content.lyrics .stage-body, .stage-content.text-slide .stage-body { align-items: stretch; }
 .stage-credits { flex: none; margin-top: 24px; font-family: "Segoe UI Variable Text", "Segoe UI", sans-serif; font-size: 26px; opacity: .7; text-align: center; }
-.stage-title { margin: 0 0 .5em; color: var(--title-color, currentColor); font-family: var(--heading-font, "Segoe UI Variable Display", "Segoe UI", sans-serif); font-size: calc(var(--reference-size, 40px) * 1.5); font-weight: 700; letter-spacing: .02em; }
+.stage-title { margin: 0 0 max(.5em, var(--paragraph-spacing, 0px)); color: var(--title-color, currentColor); font-family: var(--heading-font, "Segoe UI Variable Display", "Segoe UI", sans-serif); font-size: var(--title-size, 60px); font-weight: 700; letter-spacing: .02em; }
 
 /* Two versions side by side */
 .stage-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 90px; align-items: start; }
@@ -93,3 +94,26 @@
 /* Pictures, presentation slides and videos */
 .stage-content.media { padding: 0; background: #000; align-items: center; justify-content: center; }
 .stage-content.media img, .stage-content.media video { width: 100%; height: 100%; object-fit: contain; display: block; }
+
+/* ——— Text engine ——— */
+.stage-content.valign-top .stage-body { justify-content: flex-start; }
+.stage-content.valign-bottom .stage-body { justify-content: flex-end; }
+.stage-content.paragraphs .stage-verse { display: block; margin-bottom: var(--paragraph-spacing, 0px); }
+.stage-content.paragraphs .stage-points li { margin-bottom: var(--paragraph-spacing, 0px); }
+.stage-content.text-panel .stage-body { flex: 0 1 auto; max-height: 100%; padding: 44px 60px; border-radius: 18px; background: var(--panel-color, rgba(0, 0, 0, .58)); }
+.stage-content.text-panel.valign-middle { justify-content: center; }
+.stage-content.text-panel.valign-bottom { justify-content: flex-end; }
+.stage-column.second .stage-verses { color: var(--parallel-color, currentColor); font-family: var(--parallel-font, inherit); }
+.stage-background.blurred .stage-background-layer { filter: blur(var(--background-blur, 0px)); transform: scale(1.05); }
+
+/* Adaptive Readability: an extra outline on busy backgrounds, and dimming just behind the text. */
+.stage-content.adaptive-outline:not(.effect-outline) .stage-verses, .stage-content.adaptive-outline:not(.effect-outline) .stage-reference, .stage-content.adaptive-outline:not(.effect-outline) .stage-title { -webkit-text-stroke: var(--adaptive-outline, 0px) var(--adaptive-outline-color, #000); paint-order: stroke fill; }
+.stage-content.adaptive-outline.effect-outline .stage-verses, .stage-content.adaptive-outline.effect-outline .stage-reference { -webkit-text-stroke-width: calc(var(--outline-size, 4px) + var(--adaptive-outline, 0px)); }
+.stage-scrim { position: absolute; border-radius: 60px; opacity: 0; filter: blur(46px); transition: opacity 400ms ease; pointer-events: none; }
+.stage-scrim:not(.on) { opacity: 0 !important; }
+
+/* Operator monitors: projector-safe margin and a simulated washed-out projector */
+.stage-safe-guide { position: absolute; border: 3px dashed rgba(240, 188, 85, .75); border-radius: 6px; pointer-events: none; display: none; }
+.stage-host.show-safe .stage-safe-guide { display: block; }
+.stage-host.projector-sim .stage { filter: contrast(.62) brightness(1.18) saturate(.75); }
+.stage-host.projector-sim::after { content: ""; position: absolute; inset: 0; background: rgba(255, 250, 235, .1); pointer-events: none; }

@@ -21,8 +21,14 @@ function withParallel(slides, parsed, translation, parallel) {
   })
 }
 
-export function scriptureItem(parsed, verses, translation, versesPerSlide = 'auto', parallel = null) {
-  const characterLimit = parallel?.(parsed, translation, []) ? PARALLEL_CHARACTER_LIMIT : undefined
+// About how many characters fit on one projected line at the usual size, for "max lines per slide".
+const CHARACTERS_PER_LINE = 42
+
+export function scriptureItem(parsed, verses, translation, versesPerSlide = 'auto', parallel = null, { maxLines = 0 } = {}) {
+  const sideBySide = Boolean(parallel?.(parsed, translation, []))
+  const characterLimit = maxLines
+    ? maxLines * CHARACTERS_PER_LINE / (sideBySide ? 2 : 1)
+    : sideBySide ? PARALLEL_CHARACTER_LIMIT : undefined
   const slides = buildSlides(parsed, verses, { versesPerSlide, characterLimit }).map(slide => ({ ...slide, kind: 'scripture' }))
   return {
     kind: 'scripture', key: scriptureKey(parsed, translation), title: parsed.reference, parsed, verses, translation,
@@ -30,8 +36,8 @@ export function scriptureItem(parsed, verses, translation, versesPerSlide = 'aut
   }
 }
 
-export function songItem(song) {
-  return { kind: 'song', key: `song|${song.id}|${song.updatedAt}`, title: song.title, songId: song.id, slides: songSlides(song) }
+export function songItem(song, { maxLines = 0 } = {}) {
+  return { kind: 'song', key: `song|${song.id}|${song.updatedAt}|${maxLines}`, title: song.title, songId: song.id, slides: songSlides(song, maxLines ? { maxLines } : {}) }
 }
 
 // A text slide from the service: blank lines split the body into several slides.
@@ -71,8 +77,9 @@ function reindex(slides) {
 export class ShowController {
   // readOn(item, direction) returns the verses just after (1) or before (-1) a passage, so stepping past
   // the end of a passage keeps reading through the chapter.
-  constructor({ versesPerSlide = 'auto', onChange = () => {}, readOn = null, parallel = null } = {}) {
+  constructor({ versesPerSlide = 'auto', maxLines = 0, onChange = () => {}, readOn = null, parallel = null } = {}) {
     this.versesPerSlide = versesPerSlide
+    this.maxLines = maxLines
     this.parallel = parallel
     this.onChange = onChange
     this.readOn = readOn
@@ -88,7 +95,7 @@ export class ShowController {
   }
 
   setScripture(parsed, verses, translation = null, { verse } = {}) {
-    const item = scriptureItem(parsed, verses, translation, this.versesPerSlide, this.parallel)
+    const item = scriptureItem(parsed, verses, translation, this.versesPerSlide, this.parallel, { maxLines: this.maxLines })
     return this.setPreview(item, { index: verse ? findSlideForVerse(item.slides, verse) : 0 })
   }
 
@@ -168,6 +175,14 @@ export class ShowController {
     this.rebuildScripture()
   }
 
+  // Returns true when it changed, so the caller can rebuild songs too.
+  setMaxLines(maxLines) {
+    if (maxLines === this.maxLines) return false
+    this.maxLines = maxLines
+    this.rebuildScripture()
+    return true
+  }
+
   // Changing the second version rebuilds the scripture on preview and live, keeping the same verse on screen.
   setParallel(parallel) {
     this.parallel = parallel
@@ -178,7 +193,7 @@ export class ShowController {
     for (const key of ['preview', 'live']) {
       const item = this[key]
       if (item?.kind !== 'scripture') continue
-      const rebuilt = scriptureItem(item.parsed, item.verses, item.translation, this.versesPerSlide, this.parallel)
+      const rebuilt = { ...scriptureItem(item.parsed, item.verses, item.translation, this.versesPerSlide, this.parallel, { maxLines: this.maxLines }), ...(item.entry ? { entry: item.entry } : {}), ...(item.lookId ? { lookId: item.lookId } : {}) }
       const verse = item.slides[item.index]?.verses[0]?.number
       this[key] = { ...rebuilt, index: verse ? findSlideForVerse(rebuilt.slides, verse) : 0 }
     }

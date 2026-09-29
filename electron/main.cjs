@@ -448,6 +448,11 @@ function registerBackgroundHandlers() {
     if (!fromOperator(event)) throw new Error('Only the operator window can save data.')
     return dataStore.write(name, data)
   })
+  // Full-text search across songs, services, templates, service items, announcements and scripture history.
+  ipcMain.handle('library:search', (event, query, options = {}) => {
+    if (!fromOperator(event)) throw new Error('Only the operator window can search the library.')
+    return dataStore.search(String(query || '').slice(0, 200), { limit: options.limit, kinds: Array.isArray(options.kinds) ? options.kinds : undefined })
+  })
   ipcMain.handle('store:info', event => {
     if (!fromOperator(event)) throw new Error('Only the operator window can inspect saved data.')
     return dataStore.info()

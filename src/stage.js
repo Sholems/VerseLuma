@@ -4,10 +4,14 @@ import './stage.css'
 import { fontStack, resolveStyleColor, resolveTextColor } from './look.js'
 import { ALERT_SPEED, formatDuration, remaining } from './timers.js'
 import { qrSvg } from './qr.js'
+import { coverRegion, cssColors, hexToRgb, measureColors, measurePixels, readabilityPlan } from './readability.js'
 
 export const STAGE_WIDTH = 1920
 const BASE_FONT_SIZE = 86
 const MIN_FONT_SIZE = 30
+// Pixels sampled from the background behind the text box when checking readability (kept small to stay fast).
+const SAMPLE_WIDTH = 96
+const SAMPLE_HEIGHT = 54
 const FADE_MS = 450
 
 function element(tag, className, text) {
@@ -27,6 +31,7 @@ function buildBackgroundLayer(background, playVideo) {
     layer.style.backgroundImage = `url("${background.url}")`
   } else if (background.kind === 'video') {
     const video = element('video')
+    video.crossOrigin = 'anonymous'
     Object.assign(video, { src: background.url, muted: true, loop: true, playsInline: true, autoplay: playVideo, preload: playVideo ? 'auto' : 'metadata' })
     video.setAttribute('aria-hidden', 'true')
     layer.append(video)
@@ -54,11 +59,13 @@ function buildScripture(slide, style) {
   if (slide.parallel) {
     // Two versions side by side, each headed by its abbreviation.
     const columns = element('div', 'stage-columns')
-    for (const [abbreviation, verses] of [[slide.translation, slide.verses], [slide.parallel.abbreviation, slide.parallel.verses]]) {
-      const column = element('div', 'stage-column')
-      column.append(element('div', 'stage-column-label', abbreviation || ''), buildVerses(verses, style))
+    ;[[slide.translation, slide.verses], [slide.parallel.abbreviation, slide.parallel.verses]].forEach(([abbreviation, verses], index) => {
+      const column = element('div', `stage-column${index ? ' second' : ''}`)
+      const paragraph = buildVerses(verses, style)
+      if (index) paragraph.dataset.scale = String(style.parallelSize / 100)
+      column.append(element('div', 'stage-column-label', abbreviation || ''), paragraph)
       columns.append(column)
-    }
+    })
     body.append(columns)
   } else {
     body.append(buildVerses(slide.verses, style))
@@ -208,36 +215,55 @@ function cornerLogoVisible(payload) {
 
 // Largest font size (in whole pixels) at which the verses fit their box.
 // Side-by-side versions share one size, so both columns use the same font size.
-function fitText(content, maxSize) {
+// Returns true when the text still overflows at the smallest size allowed.
+function fitText(content, maxSize, minSize = MIN_FONT_SIZE) {
   const body = content.querySelector('.stage-body')
   const paragraphs = [...content.querySelectorAll('.stage-verses')]
-  if (!body || !paragraphs.length) return
-  const setSize = size => { for (const paragraph of paragraphs) paragraph.style.fontSize = `${size}px` }
-  let low = MIN_FONT_SIZE
-  let high = Math.max(MIN_FONT_SIZE, maxSize)
+  if (!body || !paragraphs.length) return false
+  const setSize = size => { for (const paragraph of paragraphs) paragraph.style.fontSize = `${Math.round(size * Number(paragraph.dataset.scale || 1))}px` }
+  const fits = () => body.scrollHeight <= body.clientHeight + 1 && body.scrollWidth <= body.clientWidth + 1
+  let low = Math.min(minSize, maxSize)
+  let high = Math.max(low, maxSize)
   setSize(high)
-  if (body.scrollHeight <= body.clientHeight) return
+  if (fits()) return false
   while (high - low > 1) {
     const middle = Math.floor((low + high) / 2)
     setSize(middle)
-    if (body.scrollHeight <= body.clientHeight) low = middle
+    if (fits()) low = middle
     else high = middle
   }
   setSize(low)
+  return !fits()
 }
 
-export function createStage(host, { aspect = null, playVideo = true } = {}) {
+// Size of the largest text for a slide: lyrics can be scaled on their own.
+function largestSize(style, slide) {
+  const base = BASE_FONT_SIZE * style.size / 100
+  return Math.round(slide?.kind === 'lyrics' ? base * style.lyricsSize / 100 : base)
+}
+
+function rgba(hex, opacity) {
+  const [r, g, b] = hexToRgb(hex) || [0, 0, 0]
+  return `rgba(${r}, ${g}, ${b}, ${opacity / 100})`
+}
+
+// onReadability(report) is told how readable the current slide is (for the operator's monitors).
+export function createStage(host, { aspect = null, playVideo = true, onReadability = null } = {}) {
   host.classList.add('stage-host')
   const stage = element('div', 'stage')
   const backgroundLayers = element('div', 'stage-background')
   const dim = element('div', 'stage-dim')
+  // Dims (or lightens) just the area behind the text when Adaptive Readability needs more contrast.
+  const scrim = element('div', 'stage-scrim')
+  // The projector-safe margin, drawn on the operator's monitors when asked.
+  const safeGuide = element('div', 'stage-safe-guide')
   const contentLayers = element('div', 'stage-contents')
   const blackout = element('div', 'stage-blackout')
   const alertBand = element('div', 'stage-alert')
   const corner = element('div', 'stage-corner')
   const brandCorner = element('img', 'stage-brand-corner')
   brandCorner.alt = ''
-  stage.append(backgroundLayers, dim, contentLayers, brandCorner, corner, blackout, alertBand)
+  stage.append(backgroundLayers, dim, scrim, contentLayers, brandCorner, corner, blackout, alertBand, safeGuide)
   host.append(stage)
 
   let backgroundKey = null
@@ -298,15 +324,159 @@ export function createStage(host, { aspect = null, playVideo = true } = {}) {
   function styleContent(content, payload) {
     const { style, background } = payload
     content.style.fontFamily = fontStack(style.font)
-    content.style.color = resolveTextColor(style, background)
+    content.style.color = rgba(resolveTextColor(style, background), style.textOpacity)
+    content.dataset.textColor = resolveTextColor(style, background)
     content.style.setProperty('--heading-font', fontStack(style.headingFont))
     content.style.setProperty('--reference-color', resolveStyleColor(style.referenceColor, background))
     content.style.setProperty('--verse-number-color', resolveStyleColor(style.verseNumberColor, background))
     content.style.setProperty('--title-color', resolveStyleColor(style.titleColor, background))
+    const radians = style.shadowAngle * Math.PI / 180
+    content.style.setProperty('--outline-size', `${style.outlineSize}px`)
+    content.style.setProperty('--outline-color', rgba(style.outlineColor, style.outlineOpacity))
+    content.style.setProperty('--shadow-blur', `${style.shadowBlur}px`)
+    content.style.setProperty('--shadow-x', `${Math.round(Math.cos(radians) * style.shadowDistance)}px`)
+    content.style.setProperty('--shadow-y', `${Math.round(Math.sin(radians) * style.shadowDistance)}px`)
+    content.style.setProperty('--shadow-color', rgba(style.shadowColor, style.shadowOpacity))
     content.style.textAlign = style.align
     content.style.fontWeight = style.bold ? '700' : '400'
-    content.style.setProperty('--reference-size', `${Math.round(BASE_FONT_SIZE * 0.46 * style.size / 100)}px`)
-    content.classList.add(`effect-${style.effect}`)
+    const referenceSize = Math.round(BASE_FONT_SIZE * 0.46 * style.size / 100)
+    content.style.setProperty('--reference-size', `${Math.round(referenceSize * style.referenceSize / 100)}px`)
+    content.style.setProperty('--title-size', `${Math.round(referenceSize * 1.5 * style.titleSize / 100)}px`)
+    // Spacing
+    content.style.setProperty('--line-spacing', String(style.lineSpacing / 100))
+    content.style.setProperty('--letter-spacing', `${style.letterSpacing}px`)
+    content.style.setProperty('--paragraph-spacing', `${style.paragraphSpacing}px`)
+    content.classList.toggle('paragraphs', style.paragraphSpacing > 0)
+    // Layout: the projector-safe margin, the text box width, and where the text sits.
+    const height = stage.clientHeight || 1080
+    const safeX = STAGE_WIDTH * style.safeMargin / 100
+    const padX = safeX + (STAGE_WIDTH - 2 * safeX) * (1 - style.boxWidth / 100) / 2
+    content.style.setProperty('--pad-x', `${Math.round(padX)}px`)
+    content.style.setProperty('--pad-y', `${Math.round(height * style.safeMargin / 100)}px`)
+    content.classList.add(`valign-${style.verticalPosition}`)
+    // Panel behind the text
+    content.classList.toggle('text-panel', style.textPanel)
+    content.style.setProperty('--panel-color', rgba(style.panelColor, style.panelOpacity))
+    // Each kind of text
+    if (style.referenceFont) content.style.setProperty('--reference-font', fontStack(style.referenceFont))
+    if (style.verseNumberFont) content.style.setProperty('--verse-number-font', fontStack(style.verseNumberFont))
+    content.style.setProperty('--verse-number-size', `${style.verseNumberSize / 100}em`)
+    content.style.setProperty('--verse-number-opacity', String(style.verseNumberOpacity / 100))
+    if (style.lyricsFont) content.style.setProperty('--lyrics-font', fontStack(style.lyricsFont))
+    if (style.parallelFont) content.style.setProperty('--parallel-font', fontStack(style.parallelFont))
+    content.style.setProperty('--parallel-color', rgba(resolveStyleColor(style.parallelColor, background), style.parallelOpacity))
+    content.classList.add(`effect-${style.effect === 'panel' ? 'shadow' : style.effect}`)
+  }
+
+  // ——— Adaptive Readability ———
+
+  let readabilityToken = 0
+  let sampledImage = { url: null, image: null }
+  let videoTimer = null
+  const sampler = document.createElement('canvas')
+  sampler.width = SAMPLE_WIDTH
+  sampler.height = SAMPLE_HEIGHT
+
+  // Where the words are on the stage, in stage pixels.
+  function textBox(content) {
+    const body = content.querySelector('.stage-body')
+    if (!body) return null
+    const stageRect = stage.getBoundingClientRect()
+    const scale = stageRect.width / STAGE_WIDTH || 1
+    const targets = [...content.querySelectorAll('.stage-verses, .stage-title, .stage-reference')]
+    const rects = (targets.length ? targets : [body]).map(node => node.getBoundingClientRect()).filter(rect => rect.width && rect.height)
+    if (!rects.length) return null
+    const left = Math.min(...rects.map(rect => rect.left))
+    const top = Math.min(...rects.map(rect => rect.top))
+    const right = Math.max(...rects.map(rect => rect.right))
+    const bottom = Math.max(...rects.map(rect => rect.bottom))
+    return { x: (left - stageRect.left) / scale, y: (top - stageRect.top) / scale, width: (right - left) / scale, height: (bottom - top) / scale }
+  }
+
+  function samplePixels(source, mediaWidth, mediaHeight, box) {
+    if (!mediaWidth || !mediaHeight) return null
+    const region = coverRegion({ mediaWidth, mediaHeight, stageWidth: STAGE_WIDTH, stageHeight: stage.clientHeight || 1080, box })
+    try {
+      const context = sampler.getContext('2d', { willReadFrequently: true })
+      context.drawImage(source, region.x, region.y, region.width, region.height, 0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT)
+      return measurePixels(context.getImageData(0, 0, SAMPLE_WIDTH, SAMPLE_HEIGHT).data)
+    } catch {
+      return null
+    }
+  }
+
+  function loadImage(url) {
+    if (sampledImage.url === url) return sampledImage.image
+    const image = new Image()
+    image.crossOrigin = 'anonymous'
+    image.src = url
+    sampledImage = { url, image: image.decode().then(() => image).catch(() => null) }
+    return sampledImage.image
+  }
+
+  async function measureBehind(background, box) {
+    if (background.kind === 'image') {
+      const image = await loadImage(background.url)
+      return (image && samplePixels(image, image.naturalWidth, image.naturalHeight, box)) || { luminance: 0.3, detail: 0.2 }
+    }
+    if (background.kind === 'video') {
+      const video = backgroundLayers.lastElementChild?.querySelector('video')
+      if (video && video.readyState >= 2) return samplePixels(video, video.videoWidth, video.videoHeight, box) || { luminance: 0.3, detail: 0.2 }
+      return { luminance: 0.3, detail: 0.2 }
+    }
+    return measureColors(cssColors(background.css))
+  }
+
+  function applyPlan(content, plan, box) {
+    if (plan.color && content.dataset.adaptiveColor !== plan.color) {
+      content.dataset.adaptiveColor = plan.color
+      content.style.color = rgba(plan.color, current.style.textOpacity)
+      // Parts set to follow the background follow the adapted colour too.
+      const { style } = current
+      if (style.referenceColor === 'auto') content.style.setProperty('--reference-color', plan.color)
+      if (style.verseNumberColor === 'auto') content.style.setProperty('--verse-number-color', plan.color)
+      if (style.titleColor === 'auto') content.style.setProperty('--title-color', plan.color)
+      if (style.parallelColor === 'auto') content.style.setProperty('--parallel-color', rgba(plan.color, style.parallelOpacity))
+    }
+    content.style.setProperty('--adaptive-outline', `${plan.extraOutline}px`)
+    content.style.setProperty('--adaptive-outline-color', plan.outlineColor)
+    content.classList.toggle('adaptive-outline', plan.extraOutline > 0)
+    if (plan.scrim > 0 && box) {
+      const spread = 70
+      Object.assign(scrim.style, {
+        left: `${box.x - spread}px`, top: `${box.y - spread}px`, width: `${box.width + spread * 2}px`, height: `${box.height + spread * 2}px`,
+        background: plan.scrimColor, opacity: String(plan.scrim)
+      })
+      scrim.classList.add('on')
+    } else scrim.classList.remove('on')
+  }
+
+  async function checkReadability(content, payload, overflow) {
+    const token = ++readabilityToken
+    clearInterval(videoTimer)
+    const textSlide = payload.mode === 'content' && payload.slide && !['image', 'video'].includes(payload.slide.kind)
+    if (!textSlide) {
+      scrim.classList.remove('on')
+      onReadability?.(null)
+      return
+    }
+    const run = async () => {
+      const box = textBox(content)
+      if (!box) return
+      const { style, background } = payload
+      const measure = await measureBehind(background, box)
+      if (token !== readabilityToken) return
+      const chosen = style.textColor === 'auto' && style.adaptive !== false ? null : resolveTextColor(style, background)
+      const plan = readabilityPlan({ measure, style, textColor: chosen, isMedia: background.kind === 'image' || background.kind === 'video' })
+      applyPlan(content, plan, box)
+      const warnings = [...plan.warnings]
+      if (overflow) warnings.push('The text is too long for one slide at the smallest size allowed. Lower "Max lines per slide" or the verses per slide.')
+      onReadability?.({ level: overflow && plan.level === 'good' ? 'fair' : plan.level, contrast: plan.finalContrast, rawContrast: plan.contrast, adjusted: plan.adjusted, overflow, warnings })
+    }
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+    await run()
+    // Video changes all the time, so it is checked again every couple of seconds.
+    if (payload.background.kind === 'video' && token === readabilityToken) videoTimer = setInterval(() => { if (token === readabilityToken) run() }, 2000)
   }
 
   function renderContent(payload) {
@@ -324,7 +494,8 @@ export function createStage(host, { aspect = null, playVideo = true } = {}) {
     if (mode === 'countdown') content = buildCountdown(payload.countdown)
     styleContent(content, payload)
     fade(contentLayers, content)
-    fitText(content, Math.round(BASE_FONT_SIZE * style.size / 100))
+    const overflow = fitText(content, largestSize(style, slide), style.minTextSize)
+    checkReadability(content, payload, overflow)
   }
 
   function layout() {
@@ -339,7 +510,10 @@ export function createStage(host, { aspect = null, playVideo = true } = {}) {
     if (nextHeight !== stageHeight) {
       stageHeight = nextHeight
       const visible = contentLayers.lastElementChild
-      if (visible && current) fitText(visible, Math.round(BASE_FONT_SIZE * current.style.size / 100))
+      if (visible && current) {
+        const overflow = fitText(visible, largestSize(current.style, current.slide), current.style.minTextSize)
+        checkReadability(visible, current, overflow)
+      }
     }
   }
 
@@ -358,6 +532,11 @@ export function createStage(host, { aspect = null, playVideo = true } = {}) {
       }
       const isMedia = background.kind === 'image' || background.kind === 'video'
       dim.style.opacity = isMedia ? String(style.dim / 100) : '0'
+      backgroundLayers.style.setProperty('--background-blur', `${style.backgroundBlur}px`)
+      backgroundLayers.classList.toggle('blurred', style.backgroundBlur > 0)
+      const safeX = STAGE_WIDTH * style.safeMargin / 100
+      const safeY = (stage.clientHeight || 1080) * style.safeMargin / 100
+      Object.assign(safeGuide.style, { left: `${safeX}px`, right: `${safeX}px`, top: `${safeY}px`, bottom: `${safeY}px` })
       blackout.classList.toggle('on', mode === 'black')
       renderContent(payload)
       renderAlert(payload.alert)

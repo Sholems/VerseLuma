@@ -7,7 +7,7 @@ import { openOutput, sendToOutput, onOutputControl } from './presenter.js'
 import { FollowRecognizer } from './vosk-recognition.js'
 import { Follower, slideWords, textWords } from './follow.js'
 import { ShowController, givingItem, loopItem, pointsItem, scriptureItem, songItem, textItem } from './show-controller.js'
-import { arrangementCodes, firstLine, normalizeSong, parseArrangement, songFromText, songSectionLabels, songSlides } from './songs.js'
+import { arrangementCodes, firstLine, normalizeSong, parseArrangement, searchSongs, songFromText, songSectionLabels, songSlides } from './songs.js'
 import { cloneService, givingEntry, moveItem, newService, normalizeServices, pointsEntry, saveServiceTemplate, sectionEntry, serviceFromTemplate, scriptureEntry, songEntry, textEntry } from './service.js'
 import { dayKey, formatDay, logPassage, summaryText } from './sermon-log.js'
 import { RUNNING_KEY, SESSION_KEY, describeRecovery, shouldRecover } from './session.js'
@@ -30,6 +30,10 @@ import { announcementEntry, normalizeAnnouncements, saveAnnouncement } from './a
 import { mergeStarterHymns } from './starter-hymns.js'
 import { findLook, lookIdFor, newLook, normalizeLooks, styleForLook } from './looks.js'
 import { createLooksSection } from './looks-panel.js'
+import { applyTextPreset } from './text-presets.js'
+import { createCommandPalette } from './command-palette.js'
+import { suggest } from './scripture-search.js'
+import { parseReference } from './reference-parser.js'
 import { normalizeStreamSettings } from './stream-settings.js'
 import { logSongUse, normalizeUsage, usageCsv, usageReport } from './song-usage.js'
 import { runSheetHtml, songSheetsHtml, usageReportHtml } from './print-sheets.js'
@@ -138,6 +142,7 @@ document.querySelector('#app').innerHTML = `
         <button id="screensButton" class="tool-button" type="button" title="Choose which screen shows what">${ICONS.screens}<span>Screens</span></button>
         <button id="phoneButton" class="tool-button" type="button" title="Phones, remote control and livestream caption">${ICONS.phone}<span>Phones</span></button>` : ''}
       </div>
+      <button id="paletteButton" class="icon-button" type="button" aria-label="Search everything" title="Search everything (Ctrl+K)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
       <button id="shortcutsButton" class="icon-button" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
       <button id="openOutput" class="button accent" type="button">Open projector</button>
     </div>
@@ -192,6 +197,8 @@ document.querySelector('#app').innerHTML = `
             <span class="tally preview">Preview</span>
             <h2 id="detectedReference">No passage selected</h2>
             <span class="monitor-meta" id="previewMeta"></span>
+            <span class="readability-badge" id="previewReadability" hidden></span>
+            <button type="button" class="icon-button small sim-toggle" id="projectorSim" aria-pressed="false" title="See the monitors as a washed-out projector in a bright room would show them">☀</button>
           </header>
           <div class="screen" id="previewScreen"></div>
           <footer class="monitor-foot">
@@ -207,6 +214,7 @@ document.querySelector('#app').innerHTML = `
             <span class="tally live" id="liveTally">Live</span>
             <h2 id="liveReference">Nothing live</h2>
             <span class="monitor-meta" id="liveMeta"></span>
+            <span class="readability-badge" id="liveReadability" hidden></span>
           </header>
           <div class="screen" id="liveScreen"></div>
           <footer class="monitor-foot">
@@ -680,13 +688,40 @@ for (const dialog of [ui.choiceDialog, ui.arrangementDialog, ui.printDialog, ui.
   for (const button of dialog.querySelectorAll('[data-close]')) button.addEventListener('click', () => dialog.close())
 }
 
-const previewStage = createStage($('#previewScreen'), { aspect: 16 / 9, playVideo: false })
-const liveStage = createStage($('#liveScreen'), { aspect: 16 / 9, playVideo: false })
+// Adaptive Readability reports how readable each monitor's slide is.
+const READABILITY_LABELS = { good: 'Easy to read', fair: 'Readable', poor: 'Hard to read' }
+
+function showReadability(badge, report) {
+  badge.hidden = !report
+  if (!report) return
+  badge.className = `readability-badge ${report.level}`
+  badge.textContent = `${READABILITY_LABELS[report.level]}${report.overflow ? ' · too long' : ''}`
+  badge.title = [`Contrast ${report.contrast.toFixed(1)}:1 (projectors need about 7:1)${report.adjusted ? ' — Adaptive Readability adjusted the colour, outline or dimming.' : ''}`, ...report.warnings].join('\n')
+}
+
+const previewStage = createStage($('#previewScreen'), {
+  aspect: 16 / 9,
+  playVideo: false,
+  onReadability: report => {
+    showReadability($('#previewReadability'), report)
+    // The Design panel is created further down; the first report can arrive before it exists.
+    try { design.setReadability(report) } catch {}
+  }
+})
+const liveStage = createStage($('#liveScreen'), { aspect: 16 / 9, playVideo: false, onReadability: report => showReadability($('#liveReadability'), report) })
+
+$('#projectorSim').addEventListener('click', event => {
+  const on = !$('#previewScreen').classList.contains('projector-sim')
+  for (const screen of [$('#previewScreen'), $('#liveScreen')]) screen.classList.toggle('projector-sim', on)
+  event.currentTarget.setAttribute('aria-pressed', String(on))
+  event.currentTarget.classList.toggle('active', on)
+})
 
 // ——— Preview and live ———
 
 const show = new ShowController({
   versesPerSlide: state.style.versesPerSlide,
+  maxLines: state.style.maxLines,
   onChange: change => refreshShow(change),
   readOn: (item, direction) => neighbouringVerses(item.parsed, direction, 1, item.translation),
   parallel: (parsed, translation, numbers) => parallelVerses(parsed, translation, numbers)
@@ -839,7 +874,7 @@ function previewItem(item, entryId = null) {
 // A song as it is sung here: its usual order, or this service's order, look and key.
 function songItemFor(song, entry = null) {
   const arrangement = entry?.arrangement?.length ? entry.arrangement : song.arrangement
-  const item = songItem({ ...song, arrangement })
+  const item = songItem({ ...song, arrangement }, { maxLines: show.maxLines })
   return {
     ...item,
     key: `${item.key}|${arrangementCodes(arrangement)}|${entry?.id || ''}`,
@@ -1564,6 +1599,16 @@ function lookOptions() {
 
 let looksSection = null
 
+// Settings that change how slides are split: verses per slide for scripture, and the most lines on any slide.
+function applySlideSettings() {
+  show.setVersesPerSlide(state.style.versesPerSlide)
+  if (!show.setMaxLines(state.style.maxLines)) return
+  show.refreshItem(item => item.kind === 'song', item => {
+    const song = state.songs.find(entry => entry.id === item.songId)
+    return song ? songItemFor(song, item.entry) : null
+  })
+}
+
 function saveStyle() {
   try { localStorage.setItem(STYLE_STORAGE_KEY, JSON.stringify(state.style)) } catch {}
   saveSettings()
@@ -1572,10 +1617,21 @@ function saveStyle() {
 const design = createDesignPanel($('[data-panel="design"]'), {
   canImport: Boolean(desktop?.isDesktop),
   canUploadLogo: Boolean(desktop?.isDesktop),
+  onPreset: id => {
+    state.style = applyTextPreset(state.style, id)
+    saveStyle()
+    applySlideSettings()
+    refreshShow('live')
+    refreshShow('preview')
+    design.update({ style: state.style })
+  },
+  onView: (view, on) => {
+    if (view === 'safe') for (const screen of [$('#previewScreen'), $('#liveScreen')]) screen.classList.toggle('show-safe', on)
+  },
   onStyle: async changes => {
     state.style = normalizeStyle({ ...state.style, ...changes })
     saveStyle()
-    show.setVersesPerSlide(state.style.versesPerSlide)
+    applySlideSettings()
     if ('secondVersion' in changes) {
       if (state.style.secondVersion) await loadTranslation(state.style.secondVersion).catch(() => {})
       show.rebuildScripture()
@@ -2119,6 +2175,77 @@ document.addEventListener('keydown', event => {
 })
 onOutputControl(runAction)
 
+// ——— Command palette (Ctrl+K) ———
+
+async function searchEverything(query) {
+  const passages = suggest(query, { translation: state.translation, limit: 4 })
+    .filter(item => item.parsed)
+    // A typed reference comes first; verses that merely contain the words come after songs and services.
+    .map(item => ({ kind: item.kind === 'text' ? 'words' : 'passage', id: item.label, title: item.label, detail: item.detail, parsed: item.parsed }))
+  let library = []
+  if (desktop?.searchLibrary) {
+    try { library = await desktop.searchLibrary(query, { limit: 24 }) } catch {}
+  }
+  // Built-in hymns and songs not saved yet are only in memory, so songs are also searched here.
+  const found = new Set(library.filter(result => result.kind === 'song').map(result => result.id))
+  const localSongs = searchSongs(state.songs, query)
+    .filter(song => !found.has(song.id))
+    .slice(0, Math.max(0, 8 - found.size))
+    .map(song => ({ kind: 'song', id: song.id, title: song.title, detail: [song.author, firstLine(song)].filter(Boolean).join(' · ') }))
+  const songs = library.filter(result => result.kind === 'song' && state.songs.some(song => song.id === result.id))
+  return [...passages, ...songs, ...localSongs, ...library.filter(result => result.kind !== 'song')]
+}
+
+function openServiceById(id) {
+  if (!state.services.services.some(service => service.id === id)) return false
+  state.services.currentId = id
+  writeStore('services', state.services)
+  servicePanel.render()
+  document.querySelector('.tab[data-tab="service"]').click()
+  return true
+}
+
+const palette = createCommandPalette({
+  search: searchEverything,
+  choose: async (result, { live }) => {
+    if (result.kind === 'passage' || result.kind === 'words') {
+      if (showDetected(result.parsed) && live) goLive()
+    } else if (result.kind === 'song') {
+      const song = state.songs.find(entry => entry.id === result.id)
+      if (!song) return
+      previewItem(songItemFor(song))
+      if (live) goLive(0)
+    } else if (result.kind === 'service') {
+      openServiceById(result.id)
+    } else if (result.kind === 'template') {
+      document.querySelector('.tab[data-tab="service"]').click()
+      const select = $('#serviceTemplate')
+      if (!select) return
+      select.value = result.id
+      document.querySelector('[data-use-template]')?.click()
+    } else if (result.kind === 'item') {
+      if (!openServiceById(result.parent)) return
+      const index = currentService().items.findIndex(entry => entry.id === result.id)
+      if (index !== -1 && (await previewServiceItem(index)) && live) goLive(0)
+    } else if (result.kind === 'announcement') {
+      $('#alertButton').click()
+      loadAnnouncement(result.id)
+    } else if (result.kind === 'scripture') {
+      const found = parseReference(result.title)
+      if (found && showDetected(found) && live) goLive()
+    }
+  }
+})
+
+$('#paletteButton').addEventListener('click', () => palette.open())
+// Ctrl+K works from anywhere, even while typing in a box.
+document.addEventListener('keydown', event => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== 'k') return
+  event.preventDefault()
+  event.stopPropagation()
+  if (!palette.isOpen() && !document.querySelector('dialog[open]')) palette.open()
+}, true)
+
 $('#shortcutsButton').addEventListener('click', () => ui.shortcutsDialog.showModal())
 ui.shortcutsDialog.querySelector('[data-close]').addEventListener('click', () => ui.shortcutsDialog.close())
 
@@ -2658,7 +2785,7 @@ const storesReady = Promise.all([readStore('songs', []), readStore('services', n
     changed = true
     state.style = normalizeStyle(settings.style)
     try { localStorage.setItem(STYLE_STORAGE_KEY, JSON.stringify(state.style)) } catch {}
-    show.setVersesPerSlide(state.style.versesPerSlide)
+    applySlideSettings()
     design.update({ style: state.style })
   }
   if (Array.isArray(settings?.looks) && JSON.stringify(normalizeLooks(settings.looks)) !== JSON.stringify(state.looks)) {
