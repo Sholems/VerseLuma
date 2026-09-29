@@ -1,7 +1,7 @@
 // Draws what the congregation sees. The projector window and the operator's preview and live monitors all
 // use this, on a 1920-pixel-wide stage scaled to fit, so the monitors match the projector exactly.
 import './stage.css'
-import { fontStack, resolveTextColor } from './look.js'
+import { fontStack, resolveStyleColor, resolveTextColor } from './look.js'
 import { ALERT_SPEED, formatDuration, remaining } from './timers.js'
 import { qrSvg } from './qr.js'
 
@@ -299,6 +299,10 @@ export function createStage(host, { aspect = null, playVideo = true } = {}) {
     const { style, background } = payload
     content.style.fontFamily = fontStack(style.font)
     content.style.color = resolveTextColor(style, background)
+    content.style.setProperty('--heading-font', fontStack(style.headingFont))
+    content.style.setProperty('--reference-color', resolveStyleColor(style.referenceColor, background))
+    content.style.setProperty('--verse-number-color', resolveStyleColor(style.verseNumberColor, background))
+    content.style.setProperty('--title-color', resolveStyleColor(style.titleColor, background))
     content.style.textAlign = style.align
     content.style.fontWeight = style.bold ? '700' : '400'
     content.style.setProperty('--reference-size', `${Math.round(BASE_FONT_SIZE * 0.46 * style.size / 100)}px`)

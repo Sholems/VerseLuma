@@ -2,7 +2,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 
 // Songs and services live in the app's data folder, so they survive reinstalls and can be backed up.
-const STORE_NAMES = new Set(['songs', 'services', 'history', 'settings', 'session'])
+const STORE_NAMES = new Set(['songs', 'services', 'announcements', 'history', 'settings', 'session', 'usage'])
 
 class JsonStore {
   constructor(directory) {

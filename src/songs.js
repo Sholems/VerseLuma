@@ -74,9 +74,64 @@ function splitLines(lines, maxLines) {
   return Array.from({ length: parts }, (_, index) => lines.slice(index * size, (index + 1) * size))
 }
 
-export function songSlides(song, { maxLines = DEFAULT_MAX_LINES } = {}) {
+// ——— Arrangements: the order the sections are sung in, e.g. "V1 C V2 C B C C" ———
+
+const ARRANGEMENT_CODES = [
+  ['pre-chorus', 'Pre-Chorus', 'P'], ['prechorus', 'Pre-Chorus', 'P'], ['pc', 'Pre-Chorus', 'P'], ['verse', 'Verse', 'V'], ['chorus', 'Chorus', 'C'],
+  ['refrain', 'Refrain', 'R'], ['bridge', 'Bridge', 'B'], ['tag', 'Tag', 'T'], ['intro', 'Intro', 'I'], ['outro', 'Outro', 'O'],
+  ['ending', 'Ending', 'E'], ['interlude', 'Interlude', 'IL'], ['vamp', 'Vamp', 'VA'], ['coda', 'Coda', 'CO'], ['hook', 'Hook', 'H'],
+  ['il', 'Interlude', 'IL'], ['va', 'Vamp', 'VA'], ['co', 'Coda', 'CO'],
+  ['v', 'Verse', 'V'], ['c', 'Chorus', 'C'], ['r', 'Refrain', 'R'], ['b', 'Bridge', 'B'], ['p', 'Pre-Chorus', 'P'], ['t', 'Tag', 'T'],
+  ['i', 'Intro', 'I'], ['o', 'Outro', 'O'], ['e', 'Ending', 'E'], ['h', 'Hook', 'H']
+]
+const ARRANGEMENT_TOKEN = new RegExp(`(${ARRANGEMENT_CODES.map(([word]) => word).join('|')})\\s*(\\d{0,2})(?![a-z])`, 'gi')
+
+// Reads an arrangement typed as codes ("V1 C V2 C B") or names ("Verse 1, Chorus, Bridge"), or a saved list of
+// section names, and returns the section names in order.
+export function parseArrangement(value) {
+  if (Array.isArray(value)) return value.map(label => String(label).trim()).filter(Boolean).slice(0, 60)
+  const labels = []
+  for (const match of String(value || '').matchAll(ARRANGEMENT_TOKEN)) {
+    const [, word, number] = match
+    const [, name] = ARRANGEMENT_CODES.find(([code]) => code === word.toLowerCase())
+    labels.push(name === 'Verse' ? `Verse ${number || 1}` : number ? `${name} ${number}` : name)
+    if (labels.length >= 60) break
+  }
+  return labels
+}
+
+// "Verse 1, Chorus, Bridge" → "V1 C B", for showing and editing an arrangement compactly.
+export function arrangementCodes(labels) {
+  return parseArrangement(labels).map(label => {
+    const [, name, number] = /^(.*?)(?:\s+(\d+))?$/.exec(label)
+    const code = ARRANGEMENT_CODES.find(([, full]) => full.toLowerCase() === name.toLowerCase())?.[2]
+    if (!code) return label.replace(/\s+/g, '')
+    return code === 'V' ? `V${number || 1}` : `${code}${number || ''}`
+  }).join(' ')
+}
+
+// The distinct sections a song has, in the order they are written.
+export function songSectionLabels(song) {
+  const labels = []
+  for (const section of parseLyrics(song.lyrics)) if (!labels.includes(section.label)) labels.push(section.label)
+  return labels
+}
+
+// The sections in singing order: as written, or in the order an arrangement gives. Names the song does not have
+// are skipped; if none match, the song is sung as written.
+function arrangedSections(song, arrangement) {
+  const written = parseLyrics(song.lyrics)
+  const order = parseArrangement(arrangement)
+  if (!order.length) return written
+  const byLabel = new Map()
+  for (const section of written) if (!byLabel.has(section.label.toLowerCase())) byLabel.set(section.label.toLowerCase(), section)
+  const arranged = order.map(label => byLabel.get(label.toLowerCase())).filter(Boolean)
+  return arranged.length ? arranged : written
+}
+
+export function songSlides(song, { maxLines = DEFAULT_MAX_LINES, arrangement = song.arrangement } = {}) {
   const slides = []
-  for (const section of parseLyrics(song.lyrics)) {
+  for (const section of arrangedSections(song, arrangement)) {
     // Blocks with only chords (an instrumental) have nothing to show on the projector.
     const blocks = section.blocks.filter(lines => lines.some(line => stripChords(line))).flatMap(lines => splitLines(lines, maxLines))
     blocks.forEach((lines, part) => slides.push({
@@ -108,6 +163,13 @@ export function normalizeSong(input = {}) {
     ccli: String(input.ccli || '').replace(/\D/g, '').slice(0, 12),
     key: String(input.key || '').trim().slice(0, 6),
     lyrics: String(input.lyrics || '').replace(/\r\n?/g, '\n').trim(),
+    collection: String(input.collection || '').trim().slice(0, 100),
+    source: String(input.source || '').trim().slice(0, 200),
+    year: String(input.year || '').replace(/[^0-9]/g, '').slice(0, 4),
+    publicDomain: input.publicDomain === true,
+    builtIn: input.builtIn === true,
+    arrangement: parseArrangement(input.arrangement),
+    lookId: String(input.lookId || '').slice(0, 60),
     updatedAt: input.updatedAt || new Date().toISOString()
   }
 }
@@ -125,7 +187,7 @@ export function searchSongs(songs, query) {
   const scored = []
   for (const song of sorted) {
     const title = ` ${words(song.title)} `
-    const everything = `${title}${words(song.author)} ${words(song.lyrics.split('\n').map(stripChords).join(' '))} `
+    const everything = `${title}${words(song.author)} ${words(song.collection)} ${words(song.lyrics.split('\n').map(stripChords).join(' '))} `
     if (!terms.every(term => everything.includes(` ${term}`))) continue
     const score = title.startsWith(` ${phrase}`) ? 3 : terms.every(term => title.includes(` ${term}`)) ? 2 : 1
     scored.push({ song, score })

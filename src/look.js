@@ -8,7 +8,13 @@ export const FONT_OPTIONS = [
   { id: 'constantia', label: 'Constantia — elegant serif', stack: 'Constantia, Georgia, serif' },
   { id: 'segoe', label: 'Segoe — clean sans', stack: '"Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif' },
   { id: 'candara', label: 'Candara — soft sans', stack: 'Candara, "Segoe UI", sans-serif' },
-  { id: 'bahnschrift', label: 'Bahnschrift — condensed', stack: 'Bahnschrift, "Segoe UI", sans-serif' }
+  { id: 'bahnschrift', label: 'Bahnschrift — condensed', stack: 'Bahnschrift, "Segoe UI", sans-serif' },
+  { id: 'aptos', label: 'Aptos — modern sans', stack: 'Aptos, Calibri, "Segoe UI", sans-serif' },
+  { id: 'arial', label: 'Arial — familiar sans', stack: 'Arial, Helvetica, sans-serif' },
+  { id: 'verdana', label: 'Verdana — wide and clear', stack: 'Verdana, "Segoe UI", sans-serif' },
+  { id: 'trebuchet', label: 'Trebuchet — friendly sans', stack: '"Trebuchet MS", "Segoe UI", sans-serif' },
+  { id: 'garamond', label: 'Garamond — traditional serif', stack: 'Garamond, Georgia, serif' },
+  { id: 'palatino', label: 'Palatino — warm serif', stack: '"Palatino Linotype", Palatino, Georgia, serif' }
 ]
 
 export const TEXT_COLORS = [
@@ -34,6 +40,7 @@ export const BUILT_IN_BACKGROUNDS = [
 export const DEFAULT_STYLE = {
   backgroundId: 'midnight',
   font: 'sitka',
+  headingFont: 'segoe',
   size: 100,
   bold: false,
   effect: 'shadow',
@@ -42,17 +49,25 @@ export const DEFAULT_STYLE = {
   verseNumbers: true,
   versesPerSlide: 'auto',
   textColor: 'auto',
+  referenceColor: 'auto',
+  verseNumberColor: 'auto',
+  titleColor: 'auto',
   dim: 35,
   secondVersion: ''
 }
 
-const EFFECTS = ['none', 'shadow', 'outline']
+const EFFECTS = ['none', 'shadow', 'strong-shadow', 'outline', 'glow', 'panel']
 const ALIGNMENTS = ['left', 'center', 'right']
 const REFERENCE_POSITIONS = ['below', 'top', 'bottom', 'hidden']
 const LEGACY_THEMES = { midnight: 'midnight', warm: 'parchment', royal: 'royal' }
 
 const pick = (value, options, fallback) => (options.includes(value) ? value : fallback)
 const clamp = (value, min, max, fallback) => (Number.isFinite(Number(value)) ? Math.min(max, Math.max(min, Number(value))) : fallback)
+const color = (value, fallback = 'auto') => {
+  const normalized = String(value || '').toLowerCase()
+  if (TEXT_COLORS.some(item => item.id === normalized) || /^#[0-9a-f]{6}$/.test(normalized)) return normalized
+  return fallback
+}
 
 export function normalizeStyle(value = {}, { legacyTheme } = {}) {
   const input = value && typeof value === 'object' ? value : {}
@@ -60,6 +75,7 @@ export function normalizeStyle(value = {}, { legacyTheme } = {}) {
   return {
     backgroundId: typeof input.backgroundId === 'string' && input.backgroundId ? input.backgroundId : (legacyBackground || DEFAULT_STYLE.backgroundId),
     font: pick(input.font, FONT_OPTIONS.map(font => font.id), DEFAULT_STYLE.font),
+    headingFont: pick(input.headingFont, FONT_OPTIONS.map(font => font.id), DEFAULT_STYLE.headingFont),
     size: clamp(input.size, 60, 140, DEFAULT_STYLE.size),
     bold: input.bold === true,
     effect: pick(input.effect, EFFECTS, DEFAULT_STYLE.effect),
@@ -67,7 +83,10 @@ export function normalizeStyle(value = {}, { legacyTheme } = {}) {
     referencePosition: pick(input.referencePosition, REFERENCE_POSITIONS, DEFAULT_STYLE.referencePosition),
     verseNumbers: input.verseNumbers !== false,
     versesPerSlide: pick(String(input.versesPerSlide ?? ''), VERSES_PER_SLIDE_OPTIONS, DEFAULT_STYLE.versesPerSlide),
-    textColor: pick(input.textColor, TEXT_COLORS.map(color => color.id), DEFAULT_STYLE.textColor),
+    textColor: color(input.textColor, DEFAULT_STYLE.textColor),
+    referenceColor: color(input.referenceColor, DEFAULT_STYLE.referenceColor),
+    verseNumberColor: color(input.verseNumberColor, DEFAULT_STYLE.verseNumberColor),
+    titleColor: color(input.titleColor, DEFAULT_STYLE.titleColor),
     dim: clamp(input.dim, 0, 80, DEFAULT_STYLE.dim),
     secondVersion: typeof input.secondVersion === 'string' ? input.secondVersion.slice(0, 60) : ''
   }
@@ -89,5 +108,10 @@ export function fontStack(fontId) {
 }
 
 export function resolveTextColor(style, background) {
-  return TEXT_COLORS.find(color => color.id === style.textColor)?.value || background.text
+  return resolveStyleColor(style.textColor, background)
+}
+
+export function resolveStyleColor(value, background) {
+  if (/^#[0-9a-f]{6}$/i.test(String(value))) return String(value).toLowerCase()
+  return TEXT_COLORS.find(color => color.id === value)?.value || background.text
 }

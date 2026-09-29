@@ -9,10 +9,13 @@ const { BibleLibrary } = require('./bible-library.cjs')
 const { JsonStore } = require('./json-store.cjs')
 const { describeDisplays, pickDisplay } = require('./screens.cjs')
 const { readEasyWorshipSongs } = require('./easyworship-songs.cjs')
+const { collectResourceFiles, findEasyWorshipProfiles } = require('./easyworship-migration.cjs')
 const { PresentationServer } = require('./web-server.cjs')
 const { MediaStore, exportPowerPoint, importKind, IMAGE_EXTENSIONS: MEDIA_IMAGE_EXTENSIONS, VIDEO_EXTENSIONS: MEDIA_VIDEO_EXTENSIONS } = require('./media-store.cjs')
 const { OfflineSpeechService } = require('./offline-speech.cjs')
 const { AppLogger } = require('./app-logger.cjs')
+const { readSongSources } = require('./song-import.cjs')
+const { createBackup, planBackup, readBackupManifest, restoreBackup } = require('./backup.cjs')
 
 const VOSK_MODEL_SCHEME = 'vosk-model'
 const MEDIA_SCHEME = 'sw-media'
@@ -71,6 +74,7 @@ const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL
 let operatorWindow = null
 let outputWindow = null
 let stageWindow = null
+let streamWindow = null
 let currentPayload = null
 let stagePayload = null
 let speechService = null
@@ -157,6 +161,13 @@ function fromOperator(event) {
 }
 
 function registerBackgroundHandlers() {
+  const easyWorshipProfiles = new Map()
+  const rememberEasyWorshipProfiles = profiles => {
+    easyWorshipProfiles.clear()
+    for (const profile of profiles) easyWorshipProfiles.set(path.resolve(profile.songsDb), profile)
+    return profiles
+  }
+
   ipcMain.handle('backgrounds:list', event => {
     if (!fromOperator(event)) throw new Error('Backgrounds are managed from the operator window.')
     return backgroundLibrary.list()
@@ -206,16 +217,45 @@ function registerBackgroundHandlers() {
     if (!fromOperator(event)) throw new Error('Bibles are managed from the operator window.')
     return bibleLibrary.remove(id)
   })
-  ipcMain.handle('songs:import-easyworship', async event => {
-    if (!fromOperator(event)) throw new Error('Songs are managed from the operator window.')
-    const result = await dialog.showOpenDialog(operatorWindow, {
-      title: 'Choose EasyWorship’s Songs.db',
-      message: 'In EasyWorship’s Databases\\Data folder, choose Songs.db. SongWords.db must be in the same folder.',
-      properties: ['openFile'],
-      filters: [{ name: 'EasyWorship song database', extensions: ['db'] }]
-    })
+  ipcMain.handle('easyworship:scan', (event, requestedRoot) => {
+    if (!fromOperator(event)) throw new Error('EasyWorship migration is managed from the operator window.')
+    const root = requestedRoot || path.join(process.env.PUBLIC || path.parse(app.getPath('userData')).root, 'Documents', 'Softouch', 'Easyworship')
+    return rememberEasyWorshipProfiles(findEasyWorshipProfiles(root))
+  })
+  ipcMain.handle('easyworship:choose-folder', async event => {
+    if (!fromOperator(event)) throw new Error('EasyWorship migration is managed from the operator window.')
+    const result = await dialog.showOpenDialog(operatorWindow, { title: 'Choose the EasyWorship profile folder', properties: ['openDirectory'] })
     if (result.canceled) return null
-    return readEasyWorshipSongs(result.filePaths[0])
+    return { root: result.filePaths[0], profiles: rememberEasyWorshipProfiles(findEasyWorshipProfiles(result.filePaths[0])) }
+  })
+  ipcMain.handle('easyworship:import-profile', async (event, songsDb, options = {}) => {
+    if (!fromOperator(event)) throw new Error('EasyWorship migration is managed from the operator window.')
+    const source = path.resolve(String(songsDb || ''))
+    const profile = easyWorshipProfiles.get(source)
+    if (!profile || path.basename(source).toLowerCase() !== 'songs.db' || !fs.existsSync(path.join(path.dirname(source), 'SongWords.db'))) throw new Error('Scan and choose a valid EasyWorship profile first.')
+    const profileRoot = profile.profileRoot
+    const result = { songs: [], mediaEntries: [], backgrounds: null, errors: [], resourceCount: 0 }
+    if (options.songs !== false) result.songs = readEasyWorshipSongs(source)
+    const resources = collectResourceFiles(profileRoot).slice(0, 2000)
+    result.resourceCount = resources.length
+    if (options.backgrounds) {
+      const imported = await backgroundLibrary.import(resources.map(file => file.path), { onProgress: progress => event.sender.send('media:progress', progress) })
+      result.backgrounds = imported.backgrounds
+      result.errors.push(...imported.errors)
+    }
+    if (options.media) {
+      for (const resource of resources) {
+        const title = path.basename(resource.path, path.extname(resource.path)).slice(0, 80)
+        try {
+          const kind = importKind(resource.path)
+          if (kind === 'image' || kind === 'video') result.mediaEntries.push({ kind, title, files: [await mediaStore.copyIn(resource.path)] })
+          else if (kind === 'convert') result.mediaEntries.push({ kind: 'video', title, files: [await mediaStore.convertIn(resource.path, percent => event.sender.send('media:progress', { title, percent }))] })
+        } catch (error) {
+          result.errors.push(`${path.basename(resource.path)}: ${error.message}`)
+        }
+      }
+    }
+    return result
   })
   // Phones and streaming software. Remote buttons arrive in the operator window as keyboard actions.
   webServer = new PresentationServer({
@@ -299,6 +339,95 @@ function registerBackgroundHandlers() {
     fs.rmSync(source, { force: true })
     return converted
   })
+  // Backup and restore. The file to restore is remembered here once the operator has chosen it, so the
+  // operator window can only restore a file picked in the dialog.
+  let pendingRestore = null
+  ipcMain.handle('backup:plan', (event, options = {}) => {
+    if (!fromOperator(event)) throw new Error('Backups are managed from the operator window.')
+    return planBackup(app.getPath('userData'), { includeMedia: options.includeMedia !== false }).then(({ bytes, mediaBytes }) => ({ bytes, mediaBytes }))
+  })
+  ipcMain.handle('backup:create', async (event, options = {}) => {
+    if (!fromOperator(event)) throw new Error('Backups are managed from the operator window.')
+    const day = new Date().toISOString().slice(0, 10)
+    const result = process.env.SPOKEN_WORD_TEST_SAVE ? { canceled: false, filePath: process.env.SPOKEN_WORD_TEST_SAVE } : await dialog.showSaveDialog(operatorWindow, {
+      title: 'Save a VerseLuma backup',
+      defaultPath: path.join(app.getPath('documents'), `VerseLuma backup ${day}.verseluma`),
+      filters: [{ name: 'VerseLuma backup', extensions: ['verseluma'] }]
+    })
+    if (result.canceled || !result.filePath) return null
+    const localSettings = options.localSettings && typeof options.localSettings === 'object' ? options.localSettings : {}
+    const manifest = await createBackup(app.getPath('userData'), result.filePath, {
+      includeMedia: options.includeMedia !== false,
+      localSettings,
+      appVersion: app.getVersion(),
+      onProgress: percent => event.sender.send('backup:progress', percent)
+    })
+    logger.info('backup.created', { bytes: manifest.bytes, includesMedia: manifest.includesMedia })
+    return { file: result.filePath, manifest }
+  })
+  ipcMain.handle('backup:choose-restore', async event => {
+    if (!fromOperator(event)) throw new Error('Backups are managed from the operator window.')
+    const result = process.env.SPOKEN_WORD_TEST_FILES ? { canceled: false, filePaths: process.env.SPOKEN_WORD_TEST_FILES.split('|') } : await dialog.showOpenDialog(operatorWindow, {
+      title: 'Choose a VerseLuma backup to restore',
+      properties: ['openFile'],
+      filters: [{ name: 'VerseLuma backup', extensions: ['verseluma'] }, { name: 'All files', extensions: ['*'] }]
+    })
+    if (result.canceled) return null
+    const file = result.filePaths[0]
+    const manifest = await readBackupManifest(file)
+    pendingRestore = file
+    return { name: path.basename(file), manifest }
+  })
+  ipcMain.handle('backup:restore', async event => {
+    if (!fromOperator(event)) throw new Error('Backups are managed from the operator window.')
+    if (!pendingRestore) throw new Error('Choose a backup first.')
+    const file = pendingRestore
+    pendingRestore = null
+    const result = await restoreBackup(app.getPath('userData'), file, { onProgress: percent => event.sender.send('backup:progress', percent) })
+    logger.info('backup.restored', { from: path.basename(file) })
+    return { localSettings: result.localSettings, safetyFolder: result.safetyFolder, manifest: result.manifest }
+  })
+  // Run sheets, lyric sheets, chord charts and reports: the operator window sends a finished HTML page, which is
+  // drawn in a hidden window (with scripts off) and saved as a PDF where the operator chooses.
+  // Songbooks: OpenLyrics files, OpenLP song databases and text files, chosen one by one or as a whole folder.
+  ipcMain.handle('songs:import-songbook', async (event, options = {}) => {
+    if (!fromOperator(event)) throw new Error('Songs are managed from the operator window.')
+    const result = process.env.SPOKEN_WORD_TEST_FILES ? { canceled: false, filePaths: process.env.SPOKEN_WORD_TEST_FILES.split('|') } : await dialog.showOpenDialog(operatorWindow, options.folder
+      ? { title: 'Choose a folder of songs', properties: ['openDirectory'] }
+      : {
+        title: 'Import songs',
+        properties: ['openFile', 'multiSelections'],
+        filters: [
+          { name: 'Songs (OpenLyrics, OpenLP, text)', extensions: ['xml', 'sqlite', 'db', 'txt'] },
+          { name: 'All files', extensions: ['*'] }
+        ]
+      })
+    if (result.canceled || !result.filePaths.length) return null
+    return readSongSources(result.filePaths)
+  })
+  ipcMain.handle('print:save-pdf', async (event, html, suggestedName) => {
+    if (!fromOperator(event)) throw new Error('Printing is managed from the operator window.')
+    if (typeof html !== 'string' || html.length > 20_000_000) throw new Error('This page is too large to save.')
+    const name = String(suggestedName || 'VerseLuma').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 100) || 'VerseLuma'
+    const target = process.env.SPOKEN_WORD_TEST_SAVE || (await dialog.showSaveDialog(operatorWindow, {
+      title: 'Save as PDF',
+      defaultPath: path.join(app.getPath('documents'), `${name}.pdf`),
+      filters: [{ name: 'PDF document', extensions: ['pdf'] }]
+    })).filePath
+    if (!target) return null
+    const page = path.join(app.getPath('temp'), `verseluma-print-${process.pid}-${Date.now()}.html`)
+    const window = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } })
+    try {
+      await fs.promises.writeFile(page, html, 'utf8')
+      await window.loadFile(page)
+      const pdf = await window.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true })
+      await fs.promises.writeFile(target, pdf)
+      return target
+    } finally {
+      window.destroy()
+      fs.rmSync(page, { force: true })
+    }
+  })
   ipcMain.handle('media:save-pages', async (event, pages) => {
     if (!fromOperator(event)) throw new Error('Media is managed from the operator window.')
     if (!Array.isArray(pages) || pages.length > 500) throw new Error('Too many pages.')
@@ -316,7 +445,7 @@ function registerBackgroundHandlers() {
   })
   // Lets the operator keep control with the keyboard even when the projector or stage window has focus.
   ipcMain.on('presenter:control', (event, action) => {
-    const fromDisplay = event.sender === outputWindow?.webContents || event.sender === stageWindow?.webContents
+    const fromDisplay = event.sender === outputWindow?.webContents || event.sender === stageWindow?.webContents || event.sender === streamWindow?.webContents
     if (!fromDisplay || !OUTPUT_CONTROL_ACTIONS.has(action)) return
     operatorWindow?.webContents.send('presenter:control', action)
   })
@@ -450,6 +579,40 @@ function openPresentationWindow(kind, preferredId) {
   return { opened: true, externalDisplay: Boolean(display) }
 }
 
+// The livestream window: the live slide as a caption over a key colour, sized 1920 × 1080 inside, for OBS or vMix
+// to capture as a window. It is an ordinary window (not full screen) so it can sit anywhere, even behind others.
+function openStreamWindow() {
+  if (streamWindow && !streamWindow.isDestroyed()) {
+    streamWindow.show()
+    streamWindow.focus()
+    return { opened: true }
+  }
+  const window = new BrowserWindow(secureWindowOptions({
+    title: 'VerseLuma Livestream',
+    width: 960,
+    height: 540,
+    useContentSize: true,
+    minWidth: 480,
+    minHeight: 270,
+    backgroundColor: '#00b140',
+    webPreferences: { ...secureWindowOptions().webPreferences, backgroundThrottling: false }
+  }))
+  streamWindow = window
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  monitorWindow(window, 'stream')
+  window.once('ready-to-show', () => window.show())
+  window.webContents.on('did-finish-load', () => {
+    if (currentPayload) window.webContents.send('presenter:stream-message', currentPayload)
+    operatorWindow?.webContents.send('presenter:stream-state', { open: true })
+  })
+  window.on('closed', () => {
+    streamWindow = null
+    operatorWindow?.webContents.send('presenter:stream-state', { open: false })
+  })
+  loadPage(window, 'stream.html')
+  return { opened: true }
+}
+
 // Flashes each screen's number on it for a few seconds, so the operator can tell which is which.
 function identifyDisplays() {
   screen.getAllDisplays().forEach((display, index) => {
@@ -520,6 +683,15 @@ app.whenReady().then(() => {
     presentationWindow('stage')?.close()
     return true
   })
+  ipcMain.handle('presenter:open-stream', event => {
+    if (event.sender !== operatorWindow?.webContents) throw new Error('Only the operator window can open the livestream window.')
+    return openStreamWindow()
+  })
+  ipcMain.handle('presenter:close-stream', event => {
+    if (event.sender !== operatorWindow?.webContents) throw new Error('Only the operator window can close the livestream window.')
+    if (streamWindow && !streamWindow.isDestroyed()) streamWindow.close()
+    return true
+  })
   ipcMain.on('presenter:send-stage', (event, payload) => {
     if (event.sender !== operatorWindow?.webContents) return
     stagePayload = payload
@@ -531,6 +703,7 @@ app.whenReady().then(() => {
     if (outputWindow && !outputWindow.isDestroyed()) {
       outputWindow.webContents.send('presenter:output-message', payload)
     }
+    if (streamWindow && !streamWindow.isDestroyed()) streamWindow.webContents.send('presenter:stream-message', payload)
   })
   ipcMain.handle('presenter:toggle-fullscreen', event => {
     const window = BrowserWindow.fromWebContents(event.sender)

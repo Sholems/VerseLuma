@@ -14,8 +14,9 @@ export function createSongsPanel(container, api) {
       </div>
       <div class="panel-actions">
         <button type="button" class="button accent" data-new-song>+ New song</button>
-        <button type="button" class="button" data-import-songs>Import text files…</button>
-        ${api.canImportEasyWorship ? '<button type="button" class="button" data-import-easyworship>Import from EasyWorship…</button>' : ''}
+        ${api.canImportSongbook ? '<button type="button" class="button" data-import-songbook title="OpenLyrics (.xml), OpenLP songs.sqlite or text files">Import songs…</button><button type="button" class="button" data-import-songbook-folder title="Every song file in a folder, such as a downloaded hymnal">Import a folder…</button>' : '<button type="button" class="button" data-import-songs>Import text files…</button>'}
+        <button type="button" class="button" data-usage-report title="Songs shown, for your CCLI copy report">Usage report…</button>
+        ${api.canImportEasyWorship ? '<button type="button" class="button" data-migrate-easyworship>EasyWorship migration…</button>' : ''}
         <input type="file" data-song-files accept=".txt,text/plain" multiple hidden>
       </div>
     </section>
@@ -43,7 +44,7 @@ export function createSongsPanel(container, api) {
       <div class="song-row${song.id === previewId ? ' on-preview' : ''}${song.id === liveId ? ' on-air' : ''}" role="listitem" data-id="${escapeHtml(song.id)}">
         <button type="button" class="song-main" data-preview title="Click to preview · double-click to go live">
           <strong>${escapeHtml(song.title)}</strong>
-          <small>${escapeHtml([song.author, firstLine(song)].filter(Boolean).join(' · ') || 'No lyrics yet')}</small>
+          <small>${escapeHtml([song.author, song.publicDomain ? 'Public domain' : '', song.collection, firstLine(song)].filter(Boolean).join(' · ') || 'No lyrics yet')}</small>
         </button>
         <div class="row-actions">
           <button type="button" class="link-button" data-add title="Add to the service">+ Service</button>
@@ -73,8 +74,11 @@ export function createSongsPanel(container, api) {
     if (song) api.goLive(song)
   })
   container.querySelector('[data-new-song]').addEventListener('click', () => api.edit(null))
-  container.querySelector('[data-import-songs]').addEventListener('click', () => fileInput.click())
-  container.querySelector('[data-import-easyworship]')?.addEventListener('click', () => api.importEasyWorship())
+  container.querySelector('[data-import-songs]')?.addEventListener('click', () => fileInput.click())
+  container.querySelector('[data-import-songbook]')?.addEventListener('click', () => api.importSongbook({ folder: false }))
+  container.querySelector('[data-import-songbook-folder]')?.addEventListener('click', () => api.importSongbook({ folder: true }))
+  container.querySelector('[data-usage-report]').addEventListener('click', () => api.openUsage())
+  container.querySelector('[data-migrate-easyworship]')?.addEventListener('click', () => api.openMigration())
   fileInput.addEventListener('change', async () => {
     const files = [...fileInput.files]
     fileInput.value = ''

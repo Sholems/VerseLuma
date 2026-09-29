@@ -4,13 +4,14 @@ VerseLuma (formerly Spoken Word Presenter) is a Windows desktop application for 
 
 ## Current features
 
-- **Stage display** for the pastor and singers: the live slide in large print, what comes next, the time, a sermon timer (counting down or up, red when over) and messages from the operator such as “5 minutes left”
-- **Alerts** that scroll along the bottom of the projector without interrupting it, even over a black screen, with quick templates for the nursery, vehicles and ushers
+- **Stage display** for the pastor and singers: the live slide in large print, what comes next, the time, a sermon timer (counting down or up, red when over) and messages from the operator such as “5 minutes left”. A message or timer can take over the full stage screen when it needs the minister's attention
+- **Reusable alerts** that scroll along the bottom of the projector without interrupting it, even over a black screen. Built-in quick templates cover the nursery, vehicles and ushers, and churches can save their own recurring announcements or add them to a service
 - **Countdown screen** before the service: count down for a number of minutes or to a clock time
 - **Two Bible versions side by side**, such as KJV with WEB or an imported version (Design → Second version beside it)
 - **Screens**: choose which screen shows the projector and which the stage display, and flash each screen’s number to tell them apart
-- **Order of service**: build the service from songs, scripture and text slides; drag to reorder; saved automatically, with as many services as you need. Ctrl+↓ and Ctrl+↑ move through it
-- **Song library**: type or paste lyrics with Verse, Chorus and Bridge labels (a label on its own repeats that section), search by title or words, and import SongSelect or plain text files. Credits and CCLI numbers show on the first slide
+- **Order of service**: schedule a dated service with a start time and notes; arrange songs, scripture and text slides under named sections; set planned durations; drag to reorder; duplicate it or save it as a reusable template. Ctrl+↓ and Ctrl+↑ move through presentable items while section headings are skipped
+- **Song library**: starts with a small public-domain and CC0 hymnal. Type or paste lyrics with Verse, Chorus and Bridge labels (a label on its own repeats that section), search by title or words, and import SongSelect or plain text files. Credits and CCLI numbers show on the first slide
+- **EasyWorship migration assistant**: scan an EasyWorship profile, preview its songs and media, then copy selected content into VerseLuma without modifying the source profile
 - **Friendly scripture search**: suggestions as you type ("jo" offers Joshua, Job, Joel, Jonah, John and 1–3 John), chapters and verses with a preview of the text, and search by words ("lord is my shepherd"). Or browse book → chapter → verse with colour-coded book tiles. Recent passages are one click away
 - **Bible versions**: KJV, World English Bible (WEB) and American Standard Version (ASV) are built in. Import other versions your church is licensed to use (such as NKJV, NIV or NLT) from EasyWorship (.ewb), e-Sword, MySword, MyBible, Zefania or OSIS XML, USFM, or text/CSV/JSON files
 - **Read on**: press → at the end of a passage to carry on to the next verse
@@ -18,7 +19,7 @@ VerseLuma (formerly Spoken Word Presenter) is a Windows desktop application for 
 - **Slides**: long passages are split into readable slides (automatically, or 1, 2 or 3 verses each), stepped with the arrow keys
 - **Keyboard control**: Enter to go live, arrows to step, B for black, C to clear the text, L for the logo screen, Ctrl+F to search, ? for the full list. Shortcuts also work while the projector window is selected
 - **Backgrounds**: nine built-in designs, including a slowly moving Aurora, plus your own pictures and looping videos, with a darkening control for readability
-- **Text styling**: seven fonts, size, colour, shadow or outline, alignment, bold, verse numbers, and reference placement. Text shrinks automatically so it always fits
+- **Text styling**: separate body and heading fonts, independent colours for body text, titles, references and verse numbers, six text effects, alignment, bold, verse numbers and reference placement. Text shrinks automatically so it always fits
 - Smooth crossfades between slides, backgrounds and screen modes
 - Offline spoken Bible-reference recognition, with manual search always available
 - Selectable microphone, USB interface or mixer input with a live level meter
@@ -29,7 +30,7 @@ VerseLuma (formerly Spoken Word Presenter) is a Windows desktop application for 
 
 ## Install on a Windows computer
 
-1. Run `VerseLuma-Setup-0.8.0.exe` from the `release` folder.
+1. Run the latest `VerseLuma-Setup-*.exe` from the `release` folder.
 2. Choose an installation folder and finish setup.
 3. Open **VerseLuma** from the desktop or Start menu.
 4. Click **Open projector**. If a second display is connected, the projector window opens there in full screen automatically.
@@ -45,6 +46,12 @@ Only one copy of the app runs at a time; opening it again brings the running cop
 3. Click a slide to preview it, then press **Enter** (or double-click the slide) to send it **Live**.
 4. Step through with the arrow keys. Press **B**, **C** or **L** for black, clear or logo, and press the same key again to return.
 5. Change the look in the **Design** tab at any time. Background pictures and videos are copied into the app, so the original files can be moved or deleted.
+
+## Moving from EasyWorship
+
+Open **Songs** and choose **EasyWorship migration…**. VerseLuma looks in the standard public EasyWorship documents folder, or you can choose a profile folder yourself. Review the detected song and media totals, select what to copy, and start the migration. EasyWorship's databases and media are read only; VerseLuma writes imported content to its own library.
+
+Close EasyWorship before migrating so its song databases are not locked. VerseLuma currently imports the song library and supported image or video resources. Existing EasyWorship schedules and presentation themes remain in EasyWorship.
 
 ## Bible versions
 

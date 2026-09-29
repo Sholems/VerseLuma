@@ -81,3 +81,11 @@ test('ignores a bare "verse four" in speech but follows "go back to verse four"'
   assert.equal(detector.push('now go back to verse four', current)?.reference, 'Romans 8:4')
   assert.equal(detector.push('let us read verse six', current)?.reference, 'Romans 8:6')
 })
+
+test('normalizes common speech-engine number substitutions before triggering scripture', () => {
+  assert.equal(new TranscriptDetector().push('John chapter tree verse sixteen')?.reference, 'John 3:16')
+  assert.equal(new TranscriptDetector().push('John tree sixteen')?.reference, 'John 3:16')
+  assert.equal(new TranscriptDetector().push('Romans chapter ate verse twenty ate')?.reference, 'Romans 8:28')
+  assert.equal(new TranscriptDetector().push('First Corinthians chapter thirteen versus four to seven')?.reference, '1 Corinthians 13:4–7')
+  assert.equal(new TranscriptDetector().push('Matthew chapter eighteen verse number nineteen')?.reference, 'Matthew 18:19')
+})

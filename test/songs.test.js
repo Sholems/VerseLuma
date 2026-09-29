@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { firstLine, normalizeSong, parseLyrics, searchSongs, songFromText, songSlides } from '../src/songs.js'
+import { STARTER_HYMNS, mergeStarterHymns } from '../src/starter-hymns.js'
 
 const AMAZING_GRACE = `Verse 1
 Amazing grace how sweet the sound
@@ -84,4 +85,20 @@ test('uses the file name as the title when the text starts with lyrics', () => {
   const song = songFromText('Verse 1\nHoly holy holy\nLord God Almighty', 'Holy Holy Holy.txt')
   assert.equal(song.title, 'Holy Holy Holy')
   assert.equal(song.author, '')
+})
+
+test('includes a searchable public-domain starter hymnal without replacing church copies', () => {
+  // A useful built-in set; whole hymnals come in through "Import a folder…" (OpenLyrics, OpenLP or text files).
+  assert.ok(STARTER_HYMNS.length >= 22)
+  assert.ok(STARTER_HYMNS.every(song => song.builtIn && song.publicDomain && song.collection && song.source))
+  assert.ok(STARTER_HYMNS.some(song => song.title === 'Amazing Grace'))
+  assert.ok(STARTER_HYMNS.some(song => song.title === 'Holy, Holy, Holy'))
+  assert.ok(STARTER_HYMNS.some(song => song.title === 'Blessed Assurance'))
+  assert.ok(STARTER_HYMNS.some(song => song.title === 'It Is Well with My Soul'))
+  assert.ok(STARTER_HYMNS.some(song => song.title === 'What a Friend We Have in Jesus'))
+  const customized = { ...STARTER_HYMNS[0], title: 'Our arrangement' }
+  const merged = mergeStarterHymns([customized, normalizeSong({ title: 'Church original', lyrics: 'Verse 1\nOur own song' })])
+  assert.equal(merged.find(song => song.id === customized.id).title, 'Our arrangement')
+  assert.equal(merged.filter(song => song.builtIn).length, STARTER_HYMNS.length)
+  assert.ok(searchSongs(merged, 'starter hymnal').length >= 10)
 })

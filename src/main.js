@@ -7,8 +7,8 @@ import { openOutput, sendToOutput, onOutputControl } from './presenter.js'
 import { FollowRecognizer } from './vosk-recognition.js'
 import { Follower, slideWords, textWords } from './follow.js'
 import { ShowController, givingItem, loopItem, pointsItem, scriptureItem, songItem, textItem } from './show-controller.js'
-import { firstLine, normalizeSong, songFromText, songSlides } from './songs.js'
-import { givingEntry, moveItem, newService, normalizeServices, pointsEntry, scriptureEntry, songEntry, textEntry } from './service.js'
+import { arrangementCodes, firstLine, normalizeSong, parseArrangement, songFromText, songSectionLabels, songSlides } from './songs.js'
+import { cloneService, givingEntry, moveItem, newService, normalizeServices, pointsEntry, saveServiceTemplate, sectionEntry, serviceFromTemplate, scriptureEntry, songEntry, textEntry } from './service.js'
 import { dayKey, formatDay, logPassage, summaryText } from './sermon-log.js'
 import { RUNNING_KEY, SESSION_KEY, describeRecovery, shouldRecover } from './session.js'
 import { createSongsPanel } from './songs-panel.js'
@@ -20,17 +20,34 @@ import { qrSvg } from './qr.js'
 import { describeMedia, mediaItem, mediaUrl, renderPdfPages, videoPlays } from './media.js'
 import { createStage } from './stage.js'
 import { createDesignPanel } from './design-panel.js'
-import { SHORTCUTS, shortcutAction } from './shortcuts.js'
+import { SHORTCUTS, sectionShortcut, shortcutAction } from './shortcuts.js'
 import { mediaBackground, normalizeStyle, resolveBackground } from './look.js'
 import { createGoLiveCountdown } from './countdown-controller.js'
 import { createVoiceController } from './voice-controller.js'
 import { brandingForScreen, logoUrl, normalizeBranding, readBranding, saveBranding } from './branding.js'
+import { createBackupSection } from './backup-panel.js'
+import { announcementEntry, normalizeAnnouncements, saveAnnouncement } from './announcements.js'
+import { mergeStarterHymns } from './starter-hymns.js'
+import { findLook, lookIdFor, newLook, normalizeLooks, styleForLook } from './looks.js'
+import { createLooksSection } from './looks-panel.js'
+import { normalizeStreamSettings } from './stream-settings.js'
+import { logSongUse, normalizeUsage, usageCsv, usageReport } from './song-usage.js'
+import { runSheetHtml, songSheetsHtml, usageReportHtml } from './print-sheets.js'
 import topbarLogo from './assets/logo-topbar.png'
 
 const desktop = window.spokenWordDesktop
 const STYLE_STORAGE_KEY = 'spoken-word-style'
 const RECENT_STORAGE_KEY = 'spoken-word-recent'
 const TRANSLATION_STORAGE_KEY = 'spoken-word-translation'
+const LOOKS_STORAGE_KEY = 'spoken-word-looks'
+
+function readStreamSettings() {
+  try { return normalizeStreamSettings(JSON.parse(localStorage.getItem('spoken-word-stream'))) } catch { return normalizeStreamSettings() }
+}
+
+function readStoredLooks() {
+  try { return normalizeLooks(JSON.parse(localStorage.getItem(LOOKS_STORAGE_KEY))) } catch { return [] }
+}
 const RECENT_VERSIONS_KEY = 'spoken-word-recent-versions'
 
 // The versions used most recently are loaded in the background at start-up, so switching to them is instant.
@@ -64,6 +81,7 @@ const state = {
   translation: localStorage.getItem(TRANSLATION_STORAGE_KEY) || DEFAULT_TRANSLATION,
   recent: readStoredRecent(),
   songs: [],
+  announcements: normalizeAnnouncements(null),
   services: normalizeServices(null),
   previewEntryId: null,
   liveEntryId: null,
@@ -81,6 +99,10 @@ const state = {
   sharing: false,
   followEnabled: localStorage.getItem('spoken-word-follow') === '1',
   stageChords: { show: false, key: '' },
+  looks: readStoredLooks(),
+  stream: readStreamSettings(),
+  streamOpen: false,
+  usage: normalizeUsage(null),
   videoKey: null,
   videoPlaying: false,
   videoCommand: null,
@@ -207,7 +229,7 @@ document.querySelector('#app').innerHTML = `
       </div>
 
       <section class="slides-panel">
-        <header class="slides-head"><h3>Slides</h3><span class="hint">Click to preview · double-click to go live · <kbd>←</kbd><kbd>→</kbd> step the projector</span></header>
+        <header class="slides-head"><h3>Slides</h3><div class="section-jumps" id="sectionJumps" hidden></div><span class="hint">Click to preview · double-click to go live · <kbd>←</kbd><kbd>→</kbd> step the projector</span></header>
         <div id="slideStrip" class="slide-strip"><p class="empty-state">Find a passage or start listening. Its slides will appear here.</p></div>
       </section>
     </main>
@@ -235,6 +257,10 @@ document.querySelector('#app').innerHTML = `
             <label class="field"><span class="field-label">CCLI song number</span><input name="ccli" maxlength="12" inputmode="numeric" autocomplete="off"></label>
             <label class="field"><span class="field-label">Key</span><input name="key" maxlength="6" autocomplete="off" placeholder="G"></label>
           </div>
+          <div class="row two">
+            <label class="field"><span class="field-label">Usual order (optional)</span><input name="arrangement" autocomplete="off" spellcheck="false" placeholder="V1 C V2 C B C"></label>
+            <label class="field"><span class="field-label">Look</span><select name="lookId"></select></label>
+          </div>
           <label class="field lyrics-field"><span class="field-label">Lyrics</span><textarea name="lyrics" spellcheck="false" placeholder="Verse 1&#10;Amazing grace how sweet the sound&#10;That saved a wretch like me&#10;&#10;Chorus&#10;My chains are gone&#10;I've been set free&#10;&#10;Verse 2&#10;…&#10;&#10;Chorus"></textarea></label>
         </div>
         <aside class="editor-help">
@@ -243,6 +269,7 @@ document.querySelector('#app').innerHTML = `
             <li>Start a section with a label on its own line: <b>Verse 1</b>, <b>Chorus</b>, <b>Pre-Chorus</b>, <b>Bridge</b>, <b>Tag</b> or <b>Ending</b>.</li>
             <li>Leave a blank line to start a new slide.</li>
             <li>Type a label again on its own, such as <b>Chorus</b>, to repeat that section there.</li>
+            <li>Or set the <b>usual order</b> with codes: <b>V1</b> verse 1, <b>C</b> chorus, <b>P</b> pre-chorus, <b>B</b> bridge, <b>T</b> tag, <b>E</b> ending. A service can use its own order (♫ in the Service tab).</li>
             <li>Long sections are split into slides of up to six lines.</li>
             <li>Chords go in square brackets before the word: <b>[G]Amazing [C]grace</b>. The projector never shows them; the stage display can, for the band.</li>
           </ul>
@@ -342,6 +369,112 @@ document.querySelector('#app').innerHTML = `
     </div>
   </dialog>
 
+  <dialog id="migrationDialog" class="dialog wide">
+    <header><h2>Move from EasyWorship</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></header>
+    <div class="editor-fields padded">
+      <p class="hint first">VerseLuma reads the selected profile without changing it. Close EasyWorship before importing so its databases are not locked.</p>
+      <div class="stage-open-row"><span id="migrationStatus">Looking for EasyWorship profiles…</span><button type="button" class="button" data-browse-easyworship>Choose folder…</button></div>
+      <label class="field"><span class="field-label">Profile</span><select id="migrationProfile" disabled></select></label>
+      <div class="switches migration-options">
+        <label class="switch"><input type="checkbox" id="migrationSongs" checked><span></span>Songs and lyrics</label>
+        <label class="switch"><input type="checkbox" id="migrationBackgrounds" checked><span></span>Pictures and videos as backgrounds</label>
+        <label class="switch"><input type="checkbox" id="migrationMedia"><span></span>Add media files to this service</label>
+      </div>
+      <pre class="migration-report" id="migrationReport" hidden></pre>
+    </div>
+    <footer class="dialog-foot">
+      <span class="spacer"></span>
+      <button type="button" class="button" data-close>Cancel</button>
+      <button type="button" class="button accent" data-run-migration disabled>Import selected content</button>
+    </footer>
+  </dialog>
+
+  <dialog id="inputDialog" class="dialog compact-dialog">
+    <form id="inputDialogForm" class="editor-form">
+      <header><h2 id="inputDialogTitle">Enter a value</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></header>
+      <div class="editor-fields padded">
+        <label class="field"><span class="field-label" id="inputDialogLabel">Value</span><input id="inputDialogValue" autocomplete="off" required></label>
+        <p class="hint" id="inputDialogHint" hidden></p>
+      </div>
+      <footer class="dialog-foot">
+        <span class="spacer"></span>
+        <button type="button" class="button" data-close>Cancel</button>
+        <button type="submit" class="button accent" id="inputDialogSubmit">Save</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="choiceDialog" class="dialog compact-dialog">
+    <form id="choiceDialogForm" class="editor-form">
+      <header><h2 id="choiceDialogTitle">Choose</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></header>
+      <div class="editor-fields padded">
+        <label class="field"><span class="field-label" id="choiceDialogLabel">Choice</span><select id="choiceDialogValue"></select></label>
+        <p class="hint" id="choiceDialogHint" hidden></p>
+      </div>
+      <footer class="dialog-foot">
+        <span class="spacer"></span>
+        <button type="button" class="button" data-close>Cancel</button>
+        <button type="submit" class="button accent" id="choiceDialogSubmit">Save</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="arrangementDialog" class="dialog">
+    <form id="arrangementForm" class="editor-form">
+      <header><h2 id="arrangementTitle">Song order</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></header>
+      <div class="editor-fields padded">
+        <p class="hint first">The order the band sings the sections in, for this service only. Click a section to add it, or type codes such as <b>V1 C V2 C B C</b>. Leave it empty to use the song's own order.</p>
+        <div class="section-chips" id="arrangementSections"></div>
+        <label class="field"><span class="field-label">Order</span><input name="order" autocomplete="off" spellcheck="false" placeholder="V1 C V2 C B C"></label>
+        <p class="hint" id="arrangementPreview"></p>
+        <label class="field"><span class="field-label">Band plays in (chords on the stage display and chord charts)</span>
+          <select name="key"><option value="">The song's own key</option>${['C', 'C#', 'Db', 'D', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'].map(key => `<option>${key}</option>`).join('')}</select>
+        </label>
+      </div>
+      <footer class="dialog-foot">
+        <button type="button" class="link-button" data-arrangement-clear>Clear the order</button>
+        <span class="spacer"></span>
+        <button type="button" class="button" data-close>Cancel</button>
+        <button type="submit" class="button accent">Save</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <dialog id="printDialog" class="dialog">
+    <header><h2>Print or save as PDF</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></header>
+    <div class="editor-fields padded">
+      <p class="hint first">For the team, from the service that is open now.</p>
+      <div class="print-choices">
+        <label class="radio"><input type="radio" name="sheet" value="run" checked><span><b>Run sheet</b> — every item in order, with times and team notes</span></label>
+        <label class="radio"><input type="radio" name="sheet" value="lyrics"><span><b>Lyric sheets</b> — the words of every song, one song per page</span></label>
+        <label class="radio"><input type="radio" name="sheet" value="chords"><span><b>Chord charts</b> — chords above the words, in the key the band plays this service</span></label>
+      </div>
+      <p class="hint" id="printStatus"></p>
+    </div>
+    <footer class="dialog-foot">
+      <span class="spacer"></span>
+      <button type="button" class="button" data-close>Close</button>
+      <button type="button" class="button" data-print-now>Print…</button>
+      ${desktop?.isDesktop ? '<button type="button" class="button accent" data-print-pdf>Save as PDF…</button>' : ''}
+    </footer>
+  </dialog>
+
+  <dialog id="usageDialog" class="dialog wide">
+    <header><h2>Song usage report</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></header>
+    <div class="editor-fields padded">
+      <p class="hint first">Every song shown on the projector is counted once per day. Use this for your CCLI copy report (CCLI asks for six-month periods).</p>
+      <div class="row two"><label class="field"><span class="field-label">From</span><input type="date" id="usageFrom"></label><label class="field"><span class="field-label">To</span><input type="date" id="usageTo"></label></div>
+      <div class="usage-table" id="usageTable"></div>
+    </div>
+    <footer class="dialog-foot">
+      <span class="summary-status" id="usageStatus"></span>
+      <span class="spacer"></span>
+      <button type="button" class="button" data-usage-csv>Save as spreadsheet (CSV)</button>
+      <button type="button" class="button" data-usage-print>Print…</button>
+      ${desktop?.isDesktop ? '<button type="button" class="button accent" data-usage-pdf>Save as PDF…</button>' : ''}
+    </footer>
+  </dialog>
+
   <div class="toast" id="toast" role="status" hidden></div>
 
   <dialog id="alertDialog" class="dialog">
@@ -349,12 +482,9 @@ document.querySelector('#app').innerHTML = `
       <header><h2>Alert</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></header>
       <div class="editor-fields padded">
         <p class="hint first">Scrolls along the bottom of the projector without interrupting what is on screen — even a black screen.</p>
-        <div class="template-list">
-          <button type="button" class="template" data-template="Parent of child number ___, please come to the children's church.">Nursery / children</button>
-          <button type="button" class="template" data-template="The owner of vehicle ___, please move it. It is blocking the entrance.">Vehicle</button>
-          <button type="button" class="template" data-template="Ushers, please come to the front.">Ushers</button>
-          <button type="button" class="template" data-template="Welcome! Kindly switch your phones to silent.">Phones</button>
-        </div>
+        <div class="announcement-library" id="announcementLibrary"></div>
+        <input type="hidden" name="announcementId">
+        <label class="field"><span class="field-label">Saved name</span><input name="title" maxlength="60" autocomplete="off" placeholder="e.g. Weekly welcome"></label>
         <label class="field"><span class="field-label">Message</span><textarea name="text" rows="3" maxlength="200" required placeholder="Type the alert, or pick one above"></textarea></label>
         <label class="field"><span class="field-label">Scroll</span>
           <select name="repeats"><option value="1">Once</option><option value="2" selected>Twice</option><option value="3">Three times</option><option value="0">Until I stop it</option></select>
@@ -362,7 +492,10 @@ document.querySelector('#app').innerHTML = `
       </div>
       <footer class="dialog-foot">
         <button type="button" class="link-button danger" data-stop-alert>Stop the current alert</button>
+        <button type="button" class="link-button danger" data-delete-announcement hidden>Delete saved</button>
         <span class="spacer"></span>
+        <button type="button" class="button" data-add-announcement-service>Add to service</button>
+        <button type="button" class="button" data-save-announcement>Save</button>
         <button type="button" class="button" data-close>Cancel</button>
         <button type="submit" class="button accent" value="send">Show alert</button>
       </footer>
@@ -403,6 +536,7 @@ document.querySelector('#app').innerHTML = `
         <button type="button" class="template" data-message="Please speak up">Speak up</button>
       </div>
       <div class="row"><input id="stageMessageInput" maxlength="80" placeholder="Or type a message" autocomplete="off"><button type="button" class="button accent" data-send-message>Send</button></div>
+      <label class="switch"><input type="checkbox" id="stageMessageFull"><span></span>Take over the full stage display</label>
       <button type="button" class="link-button danger" data-clear-message>Clear the message</button>
       <h3 class="dialog-section">For the band</h3>
       <div class="row chords-row">
@@ -415,6 +549,7 @@ document.querySelector('#app').innerHTML = `
         <button type="button" class="button" data-timer="elapsed">Count up</button>
         <button type="button" class="link-button danger" data-timer="stop">Stop</button>
       </div>
+      <label class="switch"><input type="checkbox" id="stageTimerFull"><span></span>Show the timer full screen on the stage display</label>
     </div>
   </dialog>
 
@@ -425,10 +560,24 @@ document.querySelector('#app').innerHTML = `
       <label class="field"><span class="field-label">Projector</span><select id="projectorScreen"></select></label>
       <label class="field"><span class="field-label">Stage display</span><select id="stageScreen"></select></label>
       <p class="hint" id="screensSummary"></p>
+      ${desktop?.isDesktop ? `<h3 class="dialog-section">Livestream window</h3>
+      <p class="hint">Shows the live scripture and lyrics as a caption over a key colour. In OBS, add a <b>Window Capture</b> of “VerseLuma Livestream” with a <b>Chroma Key</b> filter; in vMix, capture the window and key the colour. It can stay behind other windows.</p>
+      <div class="stream-options" id="streamOptions">
+        <label class="field"><span class="field-label">Key colour</span><select data-stream="key"><option value="green">Green</option><option value="blue">Blue</option><option value="magenta">Magenta</option><option value="black">Black (for luma key)</option></select></label>
+        <label class="field"><span class="field-label">Caption at the</span><select data-stream="position"><option value="bottom">Bottom</option><option value="top">Top</option></select></label>
+        <label class="field"><span class="field-label">Text size</span><select data-stream="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
+      </div>
+      <div class="switches stream-switches">
+        <label class="switch"><input type="checkbox" data-stream="band"><span></span>Dark band behind the words</label>
+        <label class="switch"><input type="checkbox" data-stream="scripture"><span></span>Scripture</label>
+        <label class="switch"><input type="checkbox" data-stream="lyrics"><span></span>Song lyrics</label>
+        <label class="switch"><input type="checkbox" data-stream="text"><span></span>Text, points and giving slides</label>
+      </div>` : ''}
     </div>
     <footer class="dialog-foot">
       <button type="button" class="button" data-identify>Identify screens</button>
       <span class="spacer"></span>
+      ${desktop?.isDesktop ? '<button type="button" class="button" data-toggle-stream>Open livestream window</button>' : ''}
       <button type="button" class="button" data-open-stage-here>Open stage display</button>
       <button type="button" class="button accent" data-open-projector-here>Open projector</button>
     </footer>
@@ -456,9 +605,80 @@ const ui = {
   audioMeter: $('#audioMeter'), testAudio: $('#testAudio'), refreshAudio: $('#refreshAudio'),
   slideStrip: $('#slideStrip'), outputStatus: $('#outputStatus'), projectorDot: $('#projectorDot'),
   engine: $('#engine'), shortcutsDialog: $('#shortcutsDialog'), versionsDialog: $('#versionsDialog'), alertDialog: $('#alertDialog'), countdownDialog: $('#countdownDialog'), loopDialog: $('#loopDialog'), summaryDialog: $('#summaryDialog'), phoneDialog: $('#phoneDialog'),
-  stageDialog: $('#stageDialog'), screensDialog: $('#screensDialog'), songDialog: $('#songDialog'), textDialog: $('#textDialog'), addToService: $('#addToService')
+  choiceDialog: $('#choiceDialog'), arrangementDialog: $('#arrangementDialog'), printDialog: $('#printDialog'), usageDialog: $('#usageDialog'),
+  stageDialog: $('#stageDialog'), screensDialog: $('#screensDialog'), songDialog: $('#songDialog'), textDialog: $('#textDialog'), migrationDialog: $('#migrationDialog'), inputDialog: $('#inputDialog'), addToService: $('#addToService')
 }
 ui.autoMode.value = state.autoMode
+
+let inputDialogResolve = null
+
+function askText({ title, label, value = '', hint = '', confirm = 'Save', type = 'text', min, max, required = true }) {
+  const input = $('#inputDialogValue')
+  $('#inputDialogTitle').textContent = title
+  $('#inputDialogLabel').textContent = label
+  $('#inputDialogSubmit').textContent = confirm
+  $('#inputDialogHint').textContent = hint
+  $('#inputDialogHint').hidden = !hint
+  input.type = type
+  input.required = required
+  input.value = String(value)
+  for (const attribute of ['min', 'max']) input.removeAttribute(attribute)
+  if (min !== undefined) input.min = String(min)
+  if (max !== undefined) input.max = String(max)
+  const result = new Promise(resolve => { inputDialogResolve = resolve })
+  ui.inputDialog.showModal()
+  input.focus({ preventScroll: true })
+  input.select()
+  return result
+}
+
+$('#inputDialogForm').addEventListener('submit', event => {
+  event.preventDefault()
+  const resolve = inputDialogResolve
+  inputDialogResolve = null
+  const value = $('#inputDialogValue').value
+  ui.inputDialog.close()
+  resolve?.(value)
+})
+ui.inputDialog.addEventListener('close', () => {
+  const resolve = inputDialogResolve
+  inputDialogResolve = null
+  resolve?.(null)
+})
+
+let choiceDialogResolve = null
+
+function askChoice({ title, label, options, value = '', hint = '', confirm = 'Save' }) {
+  const select = $('#choiceDialogValue')
+  $('#choiceDialogTitle').textContent = title
+  $('#choiceDialogLabel').textContent = label
+  $('#choiceDialogSubmit').textContent = confirm
+  $('#choiceDialogHint').textContent = hint
+  $('#choiceDialogHint').hidden = !hint
+  select.innerHTML = options.map(([id, name]) => `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`).join('')
+  select.value = value
+  const result = new Promise(resolve => { choiceDialogResolve = resolve })
+  ui.choiceDialog.showModal()
+  select.focus({ preventScroll: true })
+  return result
+}
+
+$('#choiceDialogForm').addEventListener('submit', event => {
+  event.preventDefault()
+  const resolve = choiceDialogResolve
+  choiceDialogResolve = null
+  const value = $('#choiceDialogValue').value
+  ui.choiceDialog.close()
+  resolve?.(value)
+})
+ui.choiceDialog.addEventListener('close', () => {
+  const resolve = choiceDialogResolve
+  choiceDialogResolve = null
+  resolve?.(null)
+})
+for (const dialog of [ui.choiceDialog, ui.arrangementDialog, ui.printDialog, ui.usageDialog]) {
+  for (const button of dialog.querySelectorAll('[data-close]')) button.addEventListener('click', () => dialog.close())
+}
 
 const previewStage = createStage($('#previewScreen'), { aspect: 16 / 9, playVideo: false })
 const liveStage = createStage($('#liveScreen'), { aspect: 16 / 9, playVideo: false })
@@ -480,20 +700,23 @@ function parallelVerses(parsed, translation, numbers) {
   return { abbreviation: translationInfo(second).abbreviation, verses }
 }
 
-function currentBackground() {
-  return resolveBackground(state.style.backgroundId, state.mediaBackgrounds)
+// The design an item is shown with: its own look if it has one, otherwise the Design tab's.
+function styleFor(item) {
+  return styleForLook(state.style, state.looks, item?.lookId)
 }
 
-function payloadFor(mode, slide, translation) {
+function payloadFor(mode, slide, translation, item = null) {
+  const style = mode === 'content' ? styleFor(item) : state.style
   return {
     mode,
     slide: slide ? { ...slide, translation: slide.kind === 'scripture' ? translationInfo(translation).abbreviation : undefined } : null,
-    style: state.style,
-    background: currentBackground(),
+    style,
+    background: resolveBackground(style.backgroundId, state.mediaBackgrounds),
     branding: brandingForScreen(state.branding),
     alert: state.alert,
     countdown: state.screenCountdown,
     corner: state.loop?.corner && show.live?.key === state.loop.key ? state.loop.corner : null,
+    stream: state.stream,
     video: state.videoCommand
   }
 }
@@ -546,7 +769,8 @@ function renderSlideStrip() {
 function refreshShow(change) {
   if (change === 'preview' || change === 'live') {
     const slide = show.previewSlide
-    previewStage.render({ ...payloadFor(slide ? 'content' : 'clear', slide, show.preview?.translation), alert: null })
+    previewStage.render({ ...payloadFor(slide ? 'content' : 'clear', slide, show.preview?.translation, show.preview), alert: null })
+    renderSectionJumps()
     ui.detectedReference.textContent = show.preview ? itemHeading(show.preview) : 'Nothing on preview'
     ui.previewMeta.textContent = slideCountLabel(show.preview)
     ui.displayButton.disabled = !show.preview
@@ -559,7 +783,7 @@ function refreshShow(change) {
   if (change === 'live') {
     updateVideoControls()
     updateFollow()
-    const payload = payloadFor(show.mode, show.mode === 'content' ? show.liveSlide : null, show.live?.translation)
+    const payload = payloadFor(show.mode, show.mode === 'content' ? show.liveSlide : null, show.live?.translation, show.live)
     liveStage.render(payload)
     sendToOutput(payload)
     sendStage()
@@ -576,6 +800,7 @@ function refreshShow(change) {
     // Sending anything else live ends the pre-service loop.
     if (state.loop && show.live?.key !== state.loop.key) stopLoop()
     logLiveScripture()
+    logLiveSong()
     saveSession()
     sendWeb()
   }
@@ -611,6 +836,44 @@ function previewItem(item, entryId = null) {
 
 // ——— Songs ———
 
+// A song as it is sung here: its usual order, or this service's order, look and key.
+function songItemFor(song, entry = null) {
+  const arrangement = entry?.arrangement?.length ? entry.arrangement : song.arrangement
+  const item = songItem({ ...song, arrangement })
+  return {
+    ...item,
+    key: `${item.key}|${arrangementCodes(arrangement)}|${entry?.id || ''}`,
+    lookId: lookIdFor(entry, song),
+    playKey: entry?.playKey || '',
+    ...(entry ? { entry } : {})
+  }
+}
+
+// Buttons above the slides for each section of the song on preview, in the order it is sung.
+function renderSectionJumps() {
+  const bar = $('#sectionJumps')
+  const item = show.preview
+  const sections = item?.kind === 'song' ? [...new Set(item.slides.map(slide => slide.section).filter(Boolean))] : []
+  bar.hidden = sections.length < 2
+  bar.innerHTML = sections.map(section => `<button type="button" class="section-jump" data-section="${escapeHtml(section)}" title="${escapeHtml(section)}">${escapeHtml(arrangementCodes([section]) || section)}</button>`).join('')
+}
+
+// Jumps to the first slide of a section: live, if the song is live; otherwise on preview.
+function jumpToSection(section) {
+  const target = show.mode === 'content' && show.live?.kind === 'song' ? show.live : show.preview?.kind === 'song' ? show.preview : null
+  if (!target) return false
+  const slide = target.slides.find(entry => entry.section?.toLowerCase() === section.toLowerCase())
+  if (!slide) return false
+  if (target === show.live) {
+    if (show.previewIsLive()) goLive(slide.index)
+    else {
+      show.live.index = slide.index
+      refreshShow('live')
+    }
+  } else show.selectPreviewSlide(slide.index)
+  return true
+}
+
 function saveSongs() {
   writeStore('songs', state.songs)
 }
@@ -619,29 +882,34 @@ songsPanel = createSongsPanel($('[data-panel="songs"]'), {
   songs: () => state.songs,
   previewSongId: () => (show.preview?.kind === 'song' ? show.preview.songId : null),
   liveSongId: () => (show.mode === 'content' && show.live?.kind === 'song' ? show.live.songId : null),
-  preview: song => previewItem(songItem(song)),
+  preview: song => previewItem(songItemFor(song)),
   goLive: song => {
-    previewItem(songItem(song))
+    previewItem(songItemFor(song))
     goLive(0)
   },
   addToService: song => addToService(songEntry(song)),
   edit: song => openSongEditor(song),
   canImportEasyWorship: Boolean(desktop?.isDesktop),
-  importEasyWorship: async () => {
+  openMigration: () => openMigrationDialog(),
+  openUsage: () => openUsageDialog(),
+  canImportSongbook: Boolean(desktop?.isDesktop),
+  importSongbook: async options => {
+    let found
     try {
-      const found = await desktop.importEasyWorshipSongs()
-      if (!found) return
-      // Songs already in the library (same title and first line) are not added twice.
-      const signature = song => `${song.title.toLowerCase()}|${firstLine(song).toLowerCase()}`
-      const existing = new Set(state.songs.map(signature))
-      const added = found.map(normalizeSong).filter(song => !existing.has(signature(song)) && existing.add(signature(song)))
-      state.songs = [...state.songs, ...added]
-      saveSongs()
-      songsPanel.render()
-      showToast(`Imported ${added.length} song${added.length === 1 ? '' : 's'} from EasyWorship${found.length > added.length ? ` (${found.length - added.length} already in the library)` : ''}.`)
+      showToast(options.folder ? 'Choose a folder of songs…' : 'Choose song files…', { duration: 3000 })
+      found = await desktop.importSongbook(options)
     } catch (error) {
-      window.alert(error.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, ''))
+      return window.alert(`The songs could not be imported: ${cleanError(error)}`)
     }
+    if (!found) return
+    const songs = [...found.songs.map(song => normalizeSong(song)), ...found.texts.map(({ name, text }) => songFromText(text, name)).filter(song => song.lyrics)]
+    const { added, duplicates } = addImportedSongs(songs)
+    const summary = `Imported ${added} song${added === 1 ? '' : 's'}${duplicates ? ` (${duplicates} already in the library)` : ''}.`
+    if (found.errors.length) {
+      const more = found.errors.length > 20 ? `\n…and ${found.errors.length - 20} more` : ''
+      window.alert(`${summary}\n\nSome files could not be read:\n${found.errors.slice(0, 20).join('\n')}${more}`)
+    }
+    else showToast(summary)
   },
   importFiles: files => {
     const imported = files.map(({ name, text }) => songFromText(text, name)).filter(song => song.lyrics)
@@ -650,6 +918,80 @@ songsPanel = createSongsPanel($('[data-panel="songs"]'), {
     songsPanel.render()
     const skipped = files.length - imported.length
     window.alert(`Imported ${imported.length} song${imported.length === 1 ? '' : 's'}.${skipped ? ` ${skipped} file${skipped === 1 ? ' had' : 's had'} no lyrics.` : ''}`)
+  }
+})
+
+let migrationProfiles = []
+
+function addImportedSongs(found) {
+  const signature = song => `${song.title.toLowerCase()}|${firstLine(song).toLowerCase()}`
+  const existing = new Set(state.songs.map(signature))
+  const added = found.map(normalizeSong).filter(song => !existing.has(signature(song)) && existing.add(signature(song)))
+  state.songs = [...state.songs, ...added]
+  if (added.length) saveSongs()
+  songsPanel.render()
+  return { added: added.length, duplicates: found.length - added.length }
+}
+
+function renderMigrationProfiles(profiles) {
+  migrationProfiles = profiles
+  const select = $('#migrationProfile')
+  const run = ui.migrationDialog.querySelector('[data-run-migration]')
+  select.disabled = !profiles.length
+  run.disabled = !profiles.length
+  select.innerHTML = profiles.length
+    ? profiles.map(profile => `<option value="${escapeHtml(profile.songsDb)}">${escapeHtml(profile.name)} — ${profile.songCount} songs, ${profile.resourceCount} media files</option>`).join('')
+    : '<option>No profiles found</option>'
+  $('#migrationStatus').textContent = profiles.length
+    ? `${profiles.length} EasyWorship profile${profiles.length === 1 ? '' : 's'} found. Choose what VerseLuma should copy.`
+    : 'No EasyWorship profile was found automatically. Choose its profile folder.'
+}
+
+async function openMigrationDialog() {
+  ui.migrationDialog.showModal()
+  $('#migrationReport').hidden = true
+  $('#migrationStatus').textContent = 'Looking for EasyWorship profiles…'
+  try { renderMigrationProfiles(await desktop.scanEasyWorship()) } catch (error) { $('#migrationStatus').textContent = cleanError(error) }
+}
+
+ui.migrationDialog.addEventListener('click', async event => {
+  if (event.target.closest('[data-browse-easyworship]')) {
+    const chosen = await desktop.chooseEasyWorshipFolder()
+    if (chosen) renderMigrationProfiles(chosen.profiles)
+  }
+  if (!event.target.closest('[data-run-migration]')) return
+  const button = event.target.closest('[data-run-migration]')
+  const selected = migrationProfiles.find(profile => profile.songsDb === $('#migrationProfile').value)
+  if (!selected) return
+  button.disabled = true
+  $('#migrationStatus').textContent = `Importing “${selected.name}”…`
+  try {
+    const result = await desktop.importEasyWorshipProfile(selected.songsDb, {
+      songs: $('#migrationSongs').checked,
+      backgrounds: $('#migrationBackgrounds').checked,
+      media: $('#migrationMedia').checked
+    })
+    const songResult = addImportedSongs(result.songs || [])
+    if (result.backgrounds) setMediaBackgrounds(result.backgrounds)
+    if (result.mediaEntries?.length) {
+      const entries = result.mediaEntries.map(entry => ({ ...entry, type: 'media', id: `item-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}` }))
+      updateService(service => service.items.push(sectionEntry('EasyWorship media'), ...entries))
+      flashTab('service')
+    }
+    const report = [
+      `${songResult.added} songs imported`,
+      `${songResult.duplicates} duplicate songs skipped`,
+      `${result.backgrounds?.length || 0} backgrounds now available`,
+      `${result.mediaEntries?.length || 0} media files added to this service`,
+      ...(result.errors || []).map(error => `Warning: ${error}`)
+    ]
+    $('#migrationReport').textContent = report.join('\n')
+    $('#migrationReport').hidden = false
+    $('#migrationStatus').textContent = 'Migration complete. Your EasyWorship files were not changed.'
+  } catch (error) {
+    $('#migrationStatus').textContent = `Migration stopped: ${cleanError(error)}`
+  } finally {
+    button.disabled = false
   }
 })
 
@@ -662,10 +1004,13 @@ function updateSlideCount() {
 }
 
 function openSongEditor(song) {
-  editingSongId = song?.id || null
-  ui.songDialog.querySelector('[data-song-heading]').textContent = song ? 'Edit song' : 'New song'
-  ui.songDialog.querySelector('[data-delete-song]').hidden = !song
+  editingSongId = song?.builtIn ? null : (song?.id || null)
+  ui.songDialog.querySelector('[data-song-heading]').textContent = song?.builtIn ? 'Copy hymn' : song ? 'Edit song' : 'New song'
+  ui.songDialog.querySelector('[data-delete-song]').hidden = !editingSongId
   for (const field of ['title', 'author', 'copyright', 'ccli', 'key', 'lyrics']) songForm.elements[field].value = song?.[field] || ''
+  songForm.elements.arrangement.value = arrangementCodes(song?.arrangement || [])
+  songForm.elements.lookId.innerHTML = lookOptions().map(([id, name]) => `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`).join('')
+  songForm.elements.lookId.value = findLook(state.looks, song?.lookId) ? song.lookId : ''
   updateSlideCount()
   ui.songDialog.showModal()
   songForm.elements.title.focus()
@@ -673,12 +1018,12 @@ function openSongEditor(song) {
 
 songForm.elements.lyrics.addEventListener('input', updateSlideCount)
 songForm.addEventListener('submit', () => {
-  const values = Object.fromEntries(['title', 'author', 'copyright', 'ccli', 'key', 'lyrics'].map(field => [field, songForm.elements[field].value]))
+  const values = Object.fromEntries(['title', 'author', 'copyright', 'ccli', 'key', 'lyrics', 'arrangement', 'lookId'].map(field => [field, songForm.elements[field].value]))
   const song = normalizeSong({ ...values, id: editingSongId || undefined, updatedAt: new Date().toISOString() })
   state.songs = editingSongId ? state.songs.map(entry => (entry.id === song.id ? song : entry)) : [...state.songs, song]
   saveSongs()
-  show.refreshItem(item => item.kind === 'song' && item.songId === song.id, () => songItem(song))
-  if (!editingSongId) previewItem(songItem(song))
+  show.refreshItem(item => item.kind === 'song' && item.songId === song.id, item => songItemFor(song, item.entry))
+  if (!editingSongId) previewItem(songItemFor(song))
   songsPanel.render()
   servicePanel.render()
 })
@@ -730,9 +1075,15 @@ function entryForPreview() {
 }
 
 async function itemForEntry(entry) {
+  const item = await baseItemForEntry(entry)
+  return item && entry.type !== 'song' ? { ...item, lookId: entry.lookId || '' } : item
+}
+
+async function baseItemForEntry(entry) {
+  if (entry.type === 'section') return null
   if (entry.type === 'song') {
     const song = state.songs.find(item => item.id === entry.songId)
-    return song ? songItem(song) : null
+    return song ? songItemFor(song, entry) : null
   }
   if (entry.type === 'text') return { ...textItem(entry), entry }
   if (entry.type === 'points') return { ...pointsItem(entry), entry }
@@ -742,7 +1093,7 @@ async function itemForEntry(entry) {
   const translation = listTranslations().some(info => info.id === entry.translation) ? entry.translation : DEFAULT_TRANSLATION
   const { parsed, passage } = findPassage(entry.parsed, translation)
   if (!passage.length) return null
-  return scriptureItem(parsed, passage, translation, show.versesPerSlide)
+  return { ...scriptureItem(parsed, passage, translation, show.versesPerSlide), entry }
 }
 
 async function previewServiceItem(index) {
@@ -761,8 +1112,74 @@ function stepService(direction) {
   const items = currentService().items
   if (!items.length) return
   const current = items.findIndex(entry => entry.id === state.previewEntryId)
-  const next = current === -1 ? (direction > 0 ? 0 : items.length - 1) : current + direction
+  let next = current === -1 ? (direction > 0 ? 0 : items.length - 1) : current + direction
+  while (next >= 0 && next < items.length && items[next].type === 'section') next += direction
   if (next >= 0 && next < items.length) previewServiceItem(next)
+}
+
+// ——— A song's order and key for one service ———
+
+let arrangementIndex = null
+const arrangementForm = $('#arrangementForm')
+
+function renderArrangementPreview() {
+  const entry = currentService().items[arrangementIndex]
+  const song = state.songs.find(item => item.id === entry?.songId)
+  if (!song) return
+  const order = parseArrangement(arrangementForm.elements.order.value)
+  const available = songSectionLabels(song).map(label => label.toLowerCase())
+  const missing = order.filter(label => !available.includes(label.toLowerCase()))
+  $('#arrangementPreview').textContent = order.length
+    ? `${order.join(' → ')}${missing.length ? ` (not in this song: ${[...new Set(missing)].join(', ')})` : ''}`
+    : `As written: ${arrangementCodes(song.arrangement?.length ? song.arrangement : songSectionLabels(song)) || 'no sections yet'}`
+}
+
+function openArrangementDialog(index) {
+  const entry = currentService().items[index]
+  const song = state.songs.find(item => item.id === entry?.songId)
+  if (!song) return window.alert('This song is no longer in the song library.')
+  arrangementIndex = index
+  $('#arrangementTitle').textContent = `${song.title} — order and key`
+  $('#arrangementSections').innerHTML = songSectionLabels(song).map(label => `<button type="button" class="section-jump" data-add-section="${escapeHtml(label)}" title="${escapeHtml(label)}">${escapeHtml(arrangementCodes([label]))}</button>`).join('')
+  arrangementForm.elements.order.value = arrangementCodes(entry.arrangement || [])
+  arrangementForm.elements.key.value = entry.playKey || ''
+  renderArrangementPreview()
+  ui.arrangementDialog.showModal()
+  arrangementForm.elements.order.focus()
+}
+
+$('#arrangementSections').addEventListener('click', event => {
+  const label = event.target.closest('[data-add-section]')?.dataset.addSection
+  if (!label) return
+  const input = arrangementForm.elements.order
+  input.value = `${input.value.trim()} ${arrangementCodes([label])}`.trim()
+  renderArrangementPreview()
+})
+arrangementForm.elements.order.addEventListener('input', renderArrangementPreview)
+ui.arrangementDialog.querySelector('[data-arrangement-clear]').addEventListener('click', () => {
+  arrangementForm.elements.order.value = ''
+  renderArrangementPreview()
+})
+arrangementForm.addEventListener('submit', event => {
+  event.preventDefault()
+  const index = arrangementIndex
+  const entry = currentService().items[index]
+  if (!entry) return ui.arrangementDialog.close()
+  const arrangement = parseArrangement(arrangementForm.elements.order.value)
+  updateService(service => {
+    service.items[index].arrangement = arrangement.length ? arrangement : undefined
+    service.items[index].playKey = arrangementForm.elements.key.value || undefined
+  })
+  ui.arrangementDialog.close()
+  refreshServiceEntry(entry.id)
+})
+
+// After an entry changes, rebuild it wherever it is on preview or live.
+async function refreshServiceEntry(entryId) {
+  const entry = currentService().items.find(item => item.id === entryId)
+  if (!entry) return
+  const fresh = await itemForEntry(entry)
+  if (fresh) show.refreshItem(item => item.entry?.id === entryId, () => fresh)
 }
 
 // ——— Text, sermon points and giving slides: one editor for all three ———
@@ -817,6 +1234,17 @@ textForm.addEventListener('submit', () => {
 })
 
 function describeEntry(entry) {
+  const described = describeEntryText(entry)
+  const extras = []
+  if (entry.type === 'song' && entry.arrangement?.length) extras.push(arrangementCodes(entry.arrangement))
+  if (entry.type === 'song' && entry.playKey) extras.push(`in ${entry.playKey}`)
+  const look = findLook(state.looks, entry.lookId)
+  if (look) extras.push(`◐ ${look.name}`)
+  return extras.length ? { ...described, detail: [described.detail, ...extras].filter(Boolean).join(' · ') } : described
+}
+
+function describeEntryText(entry) {
+  if (entry.type === 'section') return { title: entry.title || 'Section', detail: '' }
   if (entry.type === 'song') {
     const song = state.songs.find(item => item.id === entry.songId)
     return song ? { title: song.title, detail: song.author } : { title: entry.title || 'Missing song', detail: 'Not in the song library', missing: true }
@@ -829,7 +1257,7 @@ function describeEntry(entry) {
 }
 
 servicePanel = createServicePanel($('[data-panel="service"]'), {
-  state: () => ({ service: currentService(), services: state.services.services }),
+  state: () => ({ service: currentService(), services: state.services.services, templates: state.services.templates }),
   previewEntryId: () => state.previewEntryId,
   liveEntryId: () => (show.mode === 'content' ? state.liveEntryId : null),
   describe: describeEntry,
@@ -837,11 +1265,45 @@ servicePanel = createServicePanel($('[data-panel="service"]'), {
   goLive: async index => { if (await previewServiceItem(index)) goLive(0) },
   move: (from, to) => updateService(service => { service.items = moveItem(service.items, from, to) }),
   removeItem: index => updateService(service => { service.items.splice(index, 1) }),
+  setDuration: async index => {
+    const entry = currentService().items[index]
+    const value = await askText({ title: 'Planned duration', label: 'Minutes', value: entry.plannedMinutes || '', hint: 'Leave this blank to clear the planned duration.', confirm: 'Set duration', type: 'number', min: 0, max: 600, required: false })
+    if (value === null) return
+    const minutes = value.trim() ? Math.max(0, Math.min(600, Number(value) || 0)) : undefined
+    updateService(service => { service.items[index].plannedMinutes = minutes })
+  },
   editEntry: index => openEntryEditor(currentService().items[index].type, index),
+  chooseLook: async index => {
+    const entry = currentService().items[index]
+    const song = entry.type === 'song' ? state.songs.find(item => item.id === entry.songId) : null
+    const songLook = findLook(state.looks, song?.lookId)
+    const options = [['', songLook ? `The song's look (${songLook.name})` : 'The everyday design'], ...state.looks.map(look => [look.id, look.name])]
+    const value = await askChoice({
+      title: 'Look for this item', label: 'Show it with', options, value: findLook(state.looks, entry.lookId) ? entry.lookId : '',
+      hint: state.looks.length ? '' : 'Save a look in the Design tab first (Looks → Save current design).'
+    })
+    if (value === null) return
+    updateService(service => { service.items[index].lookId = value || undefined })
+    refreshServiceEntry(entry.id)
+  },
+  setArrangement: index => openArrangementDialog(index),
+  renameSection: async index => {
+    const entry = currentService().items[index]
+    const title = await askText({ title: 'Rename section', label: 'Section name', value: entry.title, confirm: 'Rename' })
+    if (title?.trim()) updateService(service => { service.items[index].title = title.trim() })
+  },
   newEntry: type => openEntryEditor(type),
+  addSection: async () => {
+    const title = await askText({ title: 'Add section', label: 'Section name', value: 'Worship', confirm: 'Add section' })
+    if (title?.trim()) addToService(sectionEntry(title))
+  },
   addMedia: () => openMediaImport(),
   openLoop: () => openLoopDialog(),
   openSummary: () => openSummary(),
+  openPrint: () => {
+    $('#printStatus').textContent = ''
+    ui.printDialog.showModal()
+  },
   addPreview: () => {
     const entry = entryForPreview()
     if (entry) addToService(entry)
@@ -850,6 +1312,61 @@ servicePanel = createServicePanel($('[data-panel="service"]'), {
   rename: name => {
     currentService().name = name.trim() || 'Service'
     saveServices()
+  },
+  updateDetails: details => updateService(service => Object.assign(service, details)),
+  duplicateService: () => {
+    const copy = cloneService(currentService())
+    state.services.services.unshift(copy)
+    state.services.currentId = copy.id
+    saveServices()
+    servicePanel.render()
+  },
+  saveTemplate: async () => {
+    const service = currentService()
+    const name = await askText({ title: 'Save service template', label: 'Template name', value: service.name, confirm: 'Save template' })
+    if (!name?.trim()) return
+    state.services.templates = saveServiceTemplate(state.services.templates, service, { name })
+    saveServices()
+    servicePanel.render()
+    showToast('Service template saved.')
+  },
+  useTemplate: async id => {
+    const template = state.services.templates.find(entry => entry.id === id)
+    if (!template) return
+    const name = await askText({ title: 'Create service from template', label: 'New service name', value: template.name, confirm: 'Create service' })
+    if (!name?.trim()) return
+    const service = serviceFromTemplate(template, { name: name.trim(), date: new Date().toISOString().slice(0, 10) })
+    state.services.services.unshift(service)
+    state.services.currentId = service.id
+    saveServices()
+    servicePanel.render()
+  },
+  renameTemplate: async id => {
+    const template = state.services.templates.find(entry => entry.id === id)
+    if (!template) return
+    const name = await askText({ title: 'Rename service template', label: 'Template name', value: template.name, confirm: 'Rename' })
+    if (!name?.trim()) return
+    template.name = name.trim()
+    template.updatedAt = new Date().toISOString()
+    saveServices()
+    servicePanel.render()
+    showToast('Template renamed.')
+  },
+  updateTemplate: id => {
+    const template = state.services.templates.find(entry => entry.id === id)
+    if (!template || !window.confirm(`Replace “${template.name}” with the current service layout?`)) return
+    state.services.templates = saveServiceTemplate(state.services.templates, currentService(), { id, name: template.name })
+    saveServices()
+    servicePanel.render()
+    showToast('Template updated from the current service.')
+  },
+  removeTemplate: id => {
+    const template = state.services.templates.find(entry => entry.id === id)
+    if (!template || !window.confirm(`Delete the “${template.name}” template? Existing services will not change.`)) return
+    state.services.templates = state.services.templates.filter(entry => entry.id !== id)
+    saveServices()
+    servicePanel.render()
+    showToast('Template deleted.')
   },
   create: () => {
     const service = newService()
@@ -989,9 +1506,9 @@ ui.versionsDialog.addEventListener('click', async event => {
       window.alert(`${entry.name} was added as ${entry.abbreviation} (${entry.verseCount.toLocaleString()} verses in ${entry.bookCount} books).`)
     } else if (row && event.target.closest('[data-rename]')) {
       const info = translationInfo(row.dataset.id)
-      const abbreviation = window.prompt('Short name shown on screen (for example NKJV):', info.abbreviation)
+      const abbreviation = await askText({ title: 'Rename Bible version', label: 'Short name shown on screen', value: info.abbreviation, hint: 'For example: NKJV', confirm: 'Next' })
       if (abbreviation === null) return
-      const name = window.prompt('Full name:', info.name)
+      const name = await askText({ title: 'Rename Bible version', label: 'Full name', value: info.name, confirm: 'Rename' })
       if (name === null) return
       await desktop.renameBible(info.id, { abbreviation, name })
       await refreshImportedBibles()
@@ -1029,8 +1546,23 @@ function cancelCountdown() {
 // The look and the church's branding are kept in the browser's storage for a quick start, and in the app's data
 // folder too, because the browser's storage is not written to disk straight away and a power cut could lose it.
 function saveSettings() {
-  writeStore('settings', { style: state.style, branding: state.branding })
+  writeStore('settings', { style: state.style, branding: state.branding, looks: state.looks })
 }
+
+function saveLooks() {
+  try { localStorage.setItem(LOOKS_STORAGE_KEY, JSON.stringify(state.looks)) } catch {}
+  saveSettings()
+  looksSection?.render()
+  servicePanel?.render()
+  refreshShow('live')
+  refreshShow('preview')
+}
+
+function lookOptions() {
+  return [['', 'The everyday design'], ...state.looks.map(look => [look.id, look.name])]
+}
+
+let looksSection = null
 
 function saveStyle() {
   try { localStorage.setItem(STYLE_STORAGE_KEY, JSON.stringify(state.style)) } catch {}
@@ -1099,6 +1631,48 @@ function setMediaBackgrounds(entries) {
 
 design.update({ style: state.style, backgrounds: state.mediaBackgrounds })
 design.setBranding(state.branding, logoUrl(state.branding))
+looksSection = createLooksSection($('[data-panel="design"]'), {
+  looks: () => state.looks,
+  backgrounds: () => state.mediaBackgrounds,
+  save: async () => {
+    const name = await askText({ title: 'Save as a look', label: 'Look name', value: `Look ${state.looks.length + 1}`, hint: 'Saves the background, fonts, colours and text effects above.', confirm: 'Save look' })
+    if (!name?.trim()) return
+    state.looks = [...state.looks, newLook(name, state.style)]
+    saveLooks()
+    showToast(`Saved the look “${name.trim()}”. Choose it for a song in its editor, or for a service item with ◐.`)
+  },
+  apply: id => {
+    const look = findLook(state.looks, id)
+    if (!look) return
+    state.style = normalizeStyle({ ...look.style, versesPerSlide: state.style.versesPerSlide, secondVersion: state.style.secondVersion })
+    saveStyle()
+    design.update({ style: state.style })
+    refreshShow('live')
+    refreshShow('preview')
+    showToast(`The everyday design now uses “${look.name}”.`)
+  },
+  update: id => {
+    const look = findLook(state.looks, id)
+    if (!look || !window.confirm(`Replace “${look.name}” with the current design? Everything that uses this look will change.`)) return
+    state.looks = state.looks.map(entry => entry.id === id ? { ...entry, style: normalizeStyle(state.style) } : entry)
+    saveLooks()
+  },
+  rename: async id => {
+    const look = findLook(state.looks, id)
+    if (!look) return
+    const name = await askText({ title: 'Rename look', label: 'Look name', value: look.name, confirm: 'Rename' })
+    if (!name?.trim()) return
+    state.looks = state.looks.map(entry => entry.id === id ? { ...entry, name: name.trim().slice(0, 60) } : entry)
+    saveLooks()
+  },
+  remove: id => {
+    const look = findLook(state.looks, id)
+    if (!look || !window.confirm(`Delete the look “${look.name}”? Songs and service items that use it go back to the everyday design.`)) return
+    state.looks = state.looks.filter(entry => entry.id !== id)
+    saveLooks()
+  }
+})
+if (desktop?.isDesktop) createBackupSection($('[data-panel="design"]'), { desktop, showToast })
 
 const voice = createVoiceController({
   desktop,
@@ -1106,7 +1680,10 @@ const voice = createVoiceController({
   getCurrentPassage: () => show.preview?.parsed || show.live?.parsed,
   getPreviewReference: previewReference,
   normalizeReference: parsed => findPassage(parsed, state.translation).parsed.reference,
-  onDetected: showDetected,
+  onDetected: async parsed => {
+    await loadTranslation(state.translation).catch(() => {})
+    return showDetected(parsed)
+  },
   onListeningChange: () => updateFollow(),
   onSamples: (samples, sampleRate) => followRecognizer.append(samples, sampleRate)
 })
@@ -1125,6 +1702,10 @@ for (const button of document.querySelectorAll('.mode-button')) {
 }
 ui.countdown.addEventListener('click', cancelCountdown)
 
+$('#sectionJumps').addEventListener('click', event => {
+  const section = event.target.closest('[data-section]')?.dataset.section
+  if (section) jumpToSection(section)
+})
 ui.slideStrip.addEventListener('click', event => {
   const card = event.target.closest('[data-slide]')
   if (card) show.selectPreviewSlide(Number(card.dataset.slide))
@@ -1184,7 +1765,7 @@ desktop?.onStageState?.(setStageState)
 function nextEntryTitle() {
   const items = currentService().items
   const index = items.findIndex(entry => entry.id === (state.liveEntryId || state.previewEntryId))
-  const next = index === -1 ? null : items[index + 1]
+  const next = index === -1 ? null : items.slice(index + 1).find(entry => entry.type !== 'section')
   return next ? describeEntry(next).title : null
 }
 
@@ -1199,7 +1780,7 @@ function sendStage() {
     message: state.stageMessage,
     timer: state.stageTimer,
     countdown: state.screenCountdown,
-    chords: state.stageChords.show ? state.stageChords : null
+    chords: state.stageChords.show ? { ...state.stageChords, key: show.live?.playKey || state.stageChords.key } : null
   }))
 }
 
@@ -1214,6 +1795,7 @@ function renderChips() {
     chips.push(`<button type="button" class="chip timer${state.stageTimer.kind === 'countdown' && Date.now() > state.stageTimer.endsAt ? ' over' : ''}" data-chip="timer" title="Stop the sermon timer">${ICONS.timer}<span>Sermon ${time}</span><b>Stop</b></button>`)
   }
   if (state.sharing) chips.push(`<button type="button" class="chip sharing" data-chip="sharing" title="Phones and livestream">${ICONS.phone}<span>Sharing on network</span><b>Open</b></button>`)
+  if (state.streamOpen) chips.push(`<button type="button" class="chip sharing" data-chip="stream" title="Livestream window settings">${ICONS.screens}<span>Livestream window</span><b>Settings</b></button>`)
   if (state.loop) chips.push(`<button type="button" class="chip loop" data-chip="loop" title="Stop the pre-service loop"><span>Pre-service loop</span><b>Stop</b></button>`)
   if (state.stageMessage) chips.push(`<button type="button" class="chip message" data-chip="message" title="Clear the message">${ICONS.message}<span>“${escapeHtml(state.stageMessage.text)}”</span><b>Clear</b></button>`)
   $('#liveChips').innerHTML = chips.join('')
@@ -1227,6 +1809,7 @@ $('#liveChips').addEventListener('click', event => {
   if (chip === 'message') setStageMessage(null)
   if (chip === 'loop') stopLoop()
   if (chip === 'sharing') openPhoneDialog()
+  if (chip === 'stream') openScreensDialog()
 })
 setInterval(renderChips, 1000)
 
@@ -1251,19 +1834,71 @@ function stopAlert() {
 }
 
 const alertForm = ui.alertDialog.querySelector('form')
+
+function renderAnnouncementLibrary() {
+  $('#announcementLibrary').innerHTML = state.announcements.length
+    ? state.announcements.map(item => `<button type="button" class="announcement-choice" data-announcement="${escapeHtml(item.id)}"><strong>${escapeHtml(item.title)}</strong><span>${escapeHtml(item.text)}</span></button>`).join('')
+    : '<p class="hint">No saved announcements yet.</p>'
+}
+
+function loadAnnouncement(id) {
+  const item = state.announcements.find(entry => entry.id === id)
+  if (!item) return
+  alertForm.elements.announcementId.value = item.id
+  alertForm.elements.title.value = item.title
+  alertForm.elements.text.value = item.text
+  alertForm.elements.repeats.value = String(item.repeats)
+  ui.alertDialog.querySelector('[data-delete-announcement]').hidden = false
+  alertForm.elements.text.focus()
+  const gap = item.text.indexOf('___')
+  if (gap !== -1) alertForm.elements.text.setSelectionRange(gap, gap + 3)
+}
+
+function currentAnnouncement() {
+  return {
+    id: alertForm.elements.announcementId.value || undefined,
+    title: alertForm.elements.title.value,
+    text: alertForm.elements.text.value,
+    repeats: Number(alertForm.elements.repeats.value),
+    pinned: true
+  }
+}
+
+function persistAnnouncements() {
+  writeStore('announcements', state.announcements)
+  renderAnnouncementLibrary()
+}
+
 $('#alertButton').addEventListener('click', () => {
   ui.alertDialog.querySelector('[data-stop-alert]').hidden = !state.alert
+  renderAnnouncementLibrary()
   ui.alertDialog.showModal()
   alertForm.elements.text.focus()
 })
 ui.alertDialog.addEventListener('click', event => {
-  const template = event.target.closest('[data-template]')?.dataset.template
-  if (template) {
-    const field = alertForm.elements.text
-    field.value = template
-    field.focus()
-    const gap = template.indexOf('___')
-    if (gap !== -1) field.setSelectionRange(gap, gap + 3)
+  const savedId = event.target.closest('[data-announcement]')?.dataset.announcement
+  if (savedId) loadAnnouncement(savedId)
+  if (event.target.closest('[data-save-announcement]')) {
+    const value = currentAnnouncement()
+    if (!value.text.trim()) return alertForm.elements.text.focus()
+    state.announcements = saveAnnouncement(state.announcements, value)
+    persistAnnouncements()
+    loadAnnouncement(state.announcements.find(item => item.id === value.id)?.id || state.announcements[0].id)
+    showToast('Announcement saved for future services.')
+  }
+  if (event.target.closest('[data-delete-announcement]')) {
+    const id = alertForm.elements.announcementId.value
+    state.announcements = state.announcements.filter(item => item.id !== id)
+    persistAnnouncements()
+    alertForm.reset()
+    alertForm.elements.repeats.value = '2'
+    ui.alertDialog.querySelector('[data-delete-announcement]').hidden = true
+  }
+  if (event.target.closest('[data-add-announcement-service]')) {
+    const entry = announcementEntry(currentAnnouncement())
+    if (!entry) return alertForm.elements.text.focus()
+    addToService(entry)
+    showToast('Announcement added to the service.')
   }
   if (event.target.closest('[data-stop-alert]')) {
     stopAlert()
@@ -1309,15 +1944,16 @@ function stopCountdownScreen() {
 // ——— Stage messages and the sermon timer ———
 
 function setStageMessage(text) {
-  state.stageMessage = text ? { id: Date.now(), text } : null
+  state.stageMessage = text ? { id: Date.now(), text, fullScreen: $('#stageMessageFull').checked } : null
   sendStage()
   renderChips()
 }
 
 function setStageTimer(kind) {
   const minutes = Math.max(1, Number($('#sermonMinutes').value) || 30)
-  state.stageTimer = kind === 'countdown' ? { kind, endsAt: Date.now() + minutes * 60_000, label: 'Sermon' }
-    : kind === 'elapsed' ? { kind, startedAt: Date.now(), label: 'Sermon' }
+  const fullScreen = $('#stageTimerFull').checked
+  state.stageTimer = kind === 'countdown' ? { kind, endsAt: Date.now() + minutes * 60_000, label: 'Sermon', fullScreen }
+    : kind === 'elapsed' ? { kind, startedAt: Date.now(), label: 'Sermon', fullScreen }
       : null
   sendStage()
   renderChips()
@@ -1393,7 +2029,7 @@ ui.screensDialog.addEventListener('click', async event => {
   if (event.target.closest('[data-open-stage-here]')) await openStage()
 })
 
-for (const dialog of [ui.alertDialog, ui.countdownDialog, ui.stageDialog, ui.screensDialog, ui.loopDialog, ui.summaryDialog, ui.phoneDialog]) {
+for (const dialog of [ui.alertDialog, ui.countdownDialog, ui.stageDialog, ui.screensDialog, ui.loopDialog, ui.summaryDialog, ui.phoneDialog, ui.migrationDialog, ui.inputDialog]) {
   for (const button of dialog.querySelectorAll('[data-close]')) button.addEventListener('click', () => dialog.close())
 }
 
@@ -1411,6 +2047,37 @@ for (const tab of document.querySelectorAll('.tab')) {
     }
     for (const panel of document.querySelectorAll('.tab-panel')) panel.hidden = panel.dataset.panel !== tab.dataset.tab
   })
+}
+
+// ——— Livestream window ———
+
+function renderStreamOptions() {
+  for (const control of document.querySelectorAll('[data-stream]')) {
+    if (control.type === 'checkbox') control.checked = Boolean(state.stream[control.dataset.stream])
+    else control.value = state.stream[control.dataset.stream]
+  }
+  const toggle = ui.screensDialog.querySelector('[data-toggle-stream]')
+  if (toggle) toggle.textContent = state.streamOpen ? 'Close livestream window' : 'Open livestream window'
+}
+
+if (desktop?.isDesktop) {
+  $('#streamOptions').parentElement.addEventListener('change', event => {
+    const setting = event.target.dataset?.stream
+    if (!setting) return
+    state.stream = normalizeStreamSettings({ ...state.stream, [setting]: event.target.type === 'checkbox' ? event.target.checked : event.target.value })
+    try { localStorage.setItem('spoken-word-stream', JSON.stringify(state.stream)) } catch {}
+    refreshShow('live')
+  })
+  ui.screensDialog.querySelector('[data-toggle-stream]').addEventListener('click', () => {
+    if (state.streamOpen) desktop.closeStream()
+    else desktop.openStream()
+  })
+  desktop.onStreamState(({ open }) => {
+    state.streamOpen = open
+    renderStreamOptions()
+    renderChips()
+  })
+  renderStreamOptions()
 }
 
 // ——— Keyboard ———
@@ -1440,6 +2107,11 @@ document.addEventListener('keydown', event => {
   if (document.querySelector('dialog[open]') && event.key !== 'Escape') return
   // Buttons react to Enter and Space themselves; let them.
   if ((event.key === 'Enter' || event.key === ' ') && event.target.closest?.('button, summary')) return
+  const section = (show.live?.kind === 'song' || show.preview?.kind === 'song') ? sectionShortcut(event) : null
+  if (section && jumpToSection(section)) {
+    event.preventDefault()
+    return
+  }
   const action = shortcutAction(event)
   if (!action) return
   event.preventDefault()
@@ -1539,6 +2211,108 @@ function logLiveScripture() {
   })
   writeStore('history', state.history)
 }
+
+// Songs shown on the projector, counted once a day, for the CCLI copy report.
+function logLiveSong() {
+  if (show.mode !== 'content' || show.live?.kind !== 'song') return
+  const song = state.songs.find(entry => entry.id === show.live.songId)
+  const next = logSongUse(state.usage, song, { date: dayKey(), service: currentService().name })
+  if (next === state.usage) return
+  state.usage = next
+  writeStore('usage', state.usage)
+}
+
+// ——— Printing: run sheets, lyric sheets, chord charts and the usage report ———
+
+function printHtml(html) {
+  const frame = document.createElement('iframe')
+  frame.style.cssText = 'position:fixed;width:0;height:0;border:0'
+  frame.srcdoc = html
+  frame.onload = () => {
+    frame.contentWindow.print()
+    setTimeout(() => frame.remove(), 60_000)
+  }
+  document.body.append(frame)
+}
+
+async function savePdf(html, name, status) {
+  status.textContent = 'Saving the PDF…'
+  try {
+    const file = await desktop.savePdf(html, name)
+    status.textContent = file ? `Saved ${file.split(/[\\/]/).pop()}.` : ''
+  } catch (error) {
+    status.textContent = `The PDF could not be saved: ${cleanError(error)}`
+  }
+}
+
+function serviceSongs(service) {
+  return service.items
+    .filter(entry => entry.type === 'song')
+    .map(entry => ({ song: state.songs.find(song => song.id === entry.songId), arrangement: entry.arrangement, playKey: entry.playKey }))
+    .filter(entry => entry.song)
+}
+
+const KIND_NAMES = { scripture: 'Scripture', song: 'Song', text: 'Text', points: 'Sermon points', giving: 'Giving', media: 'Media', section: 'Section' }
+
+function printSheetHtml() {
+  const service = currentService()
+  const sheet = ui.printDialog.querySelector('input[name="sheet"]:checked').value
+  if (sheet === 'run') {
+    const rows = service.items.map(entry => ({ type: entry.type, kind: KIND_NAMES[entry.type] || '', minutes: entry.plannedMinutes, ...describeEntry(entry) }))
+    return { html: runSheetHtml(service, rows), name: `${service.name} - run sheet` }
+  }
+  const chords = sheet === 'chords'
+  return { html: songSheetsHtml(`${service.name} — ${chords ? 'chord charts' : 'lyrics'}`, serviceSongs(service), { chords }), name: `${service.name} - ${chords ? 'chord charts' : 'lyrics'}` }
+}
+
+ui.printDialog.addEventListener('click', event => {
+  if (event.target.closest('[data-print-now]')) printHtml(printSheetHtml().html)
+  if (event.target.closest('[data-print-pdf]')) {
+    const { html, name } = printSheetHtml()
+    savePdf(html, name, $('#printStatus'))
+  }
+})
+
+function usagePeriod() {
+  return { from: $('#usageFrom').value || '0000-01-01', to: $('#usageTo').value || '9999-12-31' }
+}
+
+function renderUsage() {
+  const rows = usageReport(state.usage, usagePeriod())
+  $('#usageTable').innerHTML = rows.length
+    ? `<table><thead><tr><th>Song</th><th>CCLI #</th><th>Times</th></tr></thead><tbody>${rows.map(row => `<tr class="${row.ccli ? '' : 'no-ccli'}"><td><strong>${escapeHtml(row.title)}</strong><small>${escapeHtml(row.author)}</small></td><td>${escapeHtml(row.ccli || '—')}</td><td>${row.times}</td></tr>`).join('')}</tbody></table>`
+    : '<p class="empty-state">No songs were shown on the projector in this period.</p>'
+  const missing = rows.filter(row => !row.ccli).length
+  $('#usageStatus').textContent = rows.length ? `${rows.length} song${rows.length === 1 ? '' : 's'}${missing ? ` · ${missing} without a CCLI number (add it in the song editor)` : ''}` : ''
+}
+
+function openUsageDialog() {
+  if (!$('#usageTo').value) {
+    const today = new Date()
+    const start = new Date(today.getFullYear(), today.getMonth() - 6, today.getDate())
+    $('#usageFrom').value = dayKey(start)
+    $('#usageTo').value = dayKey(today)
+  }
+  renderUsage()
+  ui.usageDialog.showModal()
+}
+
+for (const input of [$('#usageFrom'), $('#usageTo')]) input.addEventListener('change', renderUsage)
+ui.usageDialog.addEventListener('click', event => {
+  const period = usagePeriod()
+  const rows = usageReport(state.usage, period)
+  const name = `Song usage ${period.from} to ${period.to}`
+  if (event.target.closest('[data-usage-csv]')) {
+    const link = document.createElement('a')
+    link.href = URL.createObjectURL(new Blob([usageCsv(rows)], { type: 'text/csv' }))
+    link.download = `${name}.csv`
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(link.href), 5000)
+  }
+  const html = () => usageReportHtml(rows, { ...period, church: churchName() })
+  if (event.target.closest('[data-usage-print]')) printHtml(html())
+  if (event.target.closest('[data-usage-pdf]')) savePdf(html(), name, $('#usageStatus'))
+})
 
 function summaryFor(key, whatsapp = false) {
   const day = state.history[key]
@@ -1871,7 +2645,8 @@ function videoCommand(action) {
 $('#videoToggle').addEventListener('click', () => videoCommand(state.videoPlaying ? 'pause' : 'play'))
 $('#videoRestart').addEventListener('click', () => videoCommand('restart'))
 
-const storesReady = Promise.all([readStore('songs', []), readStore('services', null), readStore('history', {}), readStore('settings', null)]).then(([songs, services, history, settings]) => {
+const storesReady = Promise.all([readStore('songs', []), readStore('services', null), readStore('announcements', null), readStore('history', {}), readStore('settings', null), readStore('usage', null)]).then(([songs, services, announcements, history, settings, usage]) => {
+  state.usage = normalizeUsage(usage)
   let changed = false
   if (settings?.branding && JSON.stringify(normalizeBranding(settings.branding)) !== JSON.stringify(state.branding)) {
     changed = true
@@ -1886,15 +2661,23 @@ const storesReady = Promise.all([readStore('songs', []), readStore('services', n
     show.setVersesPerSlide(state.style.versesPerSlide)
     design.update({ style: state.style })
   }
+  if (Array.isArray(settings?.looks) && JSON.stringify(normalizeLooks(settings.looks)) !== JSON.stringify(state.looks)) {
+    changed = true
+    state.looks = normalizeLooks(settings.looks)
+    try { localStorage.setItem(LOOKS_STORAGE_KEY, JSON.stringify(state.looks)) } catch {}
+    looksSection?.render()
+  }
   if (changed) {
     refreshShow('live')
     refreshShow('preview')
   }
-  state.songs = Array.isArray(songs) ? songs.map(normalizeSong) : []
+  state.songs = mergeStarterHymns(songs)
   state.services = normalizeServices(services)
+  state.announcements = normalizeAnnouncements(announcements)
   state.history = history && typeof history === 'object' ? history : {}
   songsPanel.render()
   servicePanel.render()
+  renderAnnouncementLibrary()
 })
 
 refreshShow('live')

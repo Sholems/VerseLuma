@@ -7,6 +7,18 @@ contextBridge.exposeInMainWorld('spokenWordDesktop', {
   openOutput: displayId => ipcRenderer.invoke('presenter:open-output', displayId),
   openStage: displayId => ipcRenderer.invoke('presenter:open-stage', displayId),
   closeStage: () => ipcRenderer.invoke('presenter:close-stage'),
+  openStream: () => ipcRenderer.invoke('presenter:open-stream'),
+  closeStream: () => ipcRenderer.invoke('presenter:close-stream'),
+  onStreamMessage: callback => {
+    const listener = (_event, payload) => callback(payload)
+    ipcRenderer.on('presenter:stream-message', listener)
+    return () => ipcRenderer.removeListener('presenter:stream-message', listener)
+  },
+  onStreamState: callback => {
+    const listener = (_event, state) => callback(state)
+    ipcRenderer.on('presenter:stream-state', listener)
+    return () => ipcRenderer.removeListener('presenter:stream-state', listener)
+  },
   sendToStage: payload => ipcRenderer.send('presenter:send-stage', payload),
   onStageMessage: callback => {
     const listener = (_event, payload) => callback(payload)
@@ -32,7 +44,9 @@ contextBridge.exposeInMainWorld('spokenWordDesktop', {
   removeBackground: id => ipcRenderer.invoke('backgrounds:remove', id),
   sendControl: action => ipcRenderer.send('presenter:control', action),
   sessionStatus: () => ipcRenderer.invoke('session:status'),
-  importEasyWorshipSongs: () => ipcRenderer.invoke('songs:import-easyworship'),
+  scanEasyWorship: root => ipcRenderer.invoke('easyworship:scan', root),
+  chooseEasyWorshipFolder: () => ipcRenderer.invoke('easyworship:choose-folder'),
+  importEasyWorshipProfile: (songsDb, options) => ipcRenderer.invoke('easyworship:import-profile', songsDb, options),
   serverStart: () => ipcRenderer.invoke('server:start'),
   serverStop: () => ipcRenderer.invoke('server:stop'),
   serverStatus: () => ipcRenderer.invoke('server:status'),
@@ -40,6 +54,17 @@ contextBridge.exposeInMainWorld('spokenWordDesktop', {
   importMedia: () => ipcRenderer.invoke('media:import'),
   saveMediaPages: pages => ipcRenderer.invoke('media:save-pages', pages),
   chooseLogo: () => ipcRenderer.invoke('branding:choose-logo'),
+  savePdf: (html, name) => ipcRenderer.invoke('print:save-pdf', html, name),
+  importSongbook: options => ipcRenderer.invoke('songs:import-songbook', options),
+  planBackup: options => ipcRenderer.invoke('backup:plan', options),
+  createBackup: options => ipcRenderer.invoke('backup:create', options),
+  chooseBackupToRestore: () => ipcRenderer.invoke('backup:choose-restore'),
+  restoreBackup: () => ipcRenderer.invoke('backup:restore'),
+  onBackupProgress: callback => {
+    const listener = (_event, percent) => callback(percent)
+    ipcRenderer.on('backup:progress', listener)
+    return () => ipcRenderer.removeListener('backup:progress', listener)
+  },
   convertMedia: (file, title) => ipcRenderer.invoke('media:convert', file, title),
   onMediaProgress: callback => {
     const listener = (_event, progress) => callback(progress)

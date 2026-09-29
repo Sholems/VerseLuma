@@ -67,7 +67,8 @@ export async function loadTranslation(id) {
   if (!info) throw new Error('That Bible version is not installed.')
   const data = info.bundled ? (await BUNDLED_LOADERS[id]()).default : await importedLoader?.(id)
   if (!data?.books) throw new Error(`${info.abbreviation} could not be loaded.`)
-  loaded.set(id, data.books)
+  // Imported copies made from damaged EasyWorship modules can carry the KJV glued to every verse; take it off.
+  loaded.set(id, info.bundled ? data.books : repairAppendedKjv(data.books, booksFor(DEFAULT_TRANSLATION)).books)
   return info
 }
 
@@ -185,4 +186,56 @@ export function neighbouringVerses(parsed, direction, count = 1, translationId =
   return direction > 0
     ? chapter.filter(verse => verse.number > end).slice(0, count)
     : chapter.filter(verse => verse.number < start).slice(-count)
+}
+
+const wordsOf = text => String(text || '').toLowerCase().replace(/[^a-z0-9\s]+/g, ' ').split(/\s+/).filter(Boolean)
+
+// How alike two word lists are: their longest common run of words, against the longer list (1 means identical).
+function likeness(a, b) {
+  if (!a.length || !b.length) return 0
+  let previous = new Array(b.length + 1).fill(0)
+  for (const word of a) {
+    const current = [0]
+    for (let index = 0; index < b.length; index++) current.push(word === b[index] ? previous[index] + 1 : Math.max(previous[index + 1], current[index]))
+    previous = current
+  }
+  return previous[b.length] / Math.max(a.length, b.length)
+}
+
+// The verse without a KJV copy of itself stuck on the end, or null if there is none.
+function withoutAppendedKjv(text, kjv) {
+  if (String(text).length <= String(kjv).length) return null
+  // A quick look first: an appended copy ends with the KJV verse's last three words.
+  const ending = value => wordsOf(String(value).slice(-60)).slice(-3).join(' ')
+  const kjvEnding = ending(kjv)
+  if (!kjvEnding || ending(text) !== kjvEnding) return null
+  const kjvWords = wordsOf(kjv)
+  if (kjvWords.length < 3 || String(text).length <= String(kjv).length) return null
+  for (const match of String(text).matchAll(/[.!?;:”’"]\s+/g)) {
+    const head = text.slice(0, match.index + match[0].length).trim()
+    const tail = text.slice(match.index + match[0].length)
+    if (head && likeness(wordsOf(tail), kjvWords) >= 0.85) return head
+  }
+  return null
+}
+
+// Removes KJV text appended to an imported version's verses, but only when it happens throughout the version
+// (at least minimumMatches verses and minimumRatio of the verses checked), so a verse that merely quotes the
+// KJV is never touched. Returns the same books object when nothing needs repairing.
+export function repairAppendedKjv(books, canonical, { minimumMatches = 200, minimumRatio = 0.3 } = {}) {
+  const repairs = []
+  let checked = 0
+  for (const [book, chapters] of Object.entries(books || {})) {
+    chapters?.forEach((verses, chapter) => verses?.forEach((text, verse) => {
+      const kjv = canonical?.[book]?.[chapter]?.[verse]
+      if (!text || !kjv) return
+      checked++
+      const repaired = withoutAppendedKjv(text, kjv)
+      if (repaired) repairs.push([book, chapter, verse, repaired])
+    }))
+  }
+  if (repairs.length < minimumMatches || repairs.length < checked * minimumRatio) return { books, repairedCount: 0 }
+  const copy = Object.fromEntries(Object.entries(books).map(([book, chapters]) => [book, chapters.map(verses => verses ? [...verses] : verses)]))
+  for (const [book, chapter, verse, text] of repairs) copy[book][chapter][verse] = text
+  return { books: copy, repairedCount: repairs.length }
 }

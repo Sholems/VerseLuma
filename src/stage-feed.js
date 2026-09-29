@@ -31,6 +31,9 @@ export function buildStageFeed({ live, liveSlide, mode, translation, nextEntryTi
     next = { kind: 'note', heading: `Next in the service: ${nextEntryTitle}` }
   }
   const screenLabels = { black: 'Projector is black', clear: 'Projector shows the background', logo: 'Projector shows the logo', countdown: 'Projector shows the countdown' }
+  const focus = message?.fullScreen ? { kind: 'message', text: message.text }
+    : timer?.fullScreen ? { kind: 'timer', timer }
+      : null
   return {
     current,
     next,
@@ -38,6 +41,7 @@ export function buildStageFeed({ live, liveSlide, mode, translation, nextEntryTi
     message: message || null,
     timer: timer || null,
     countdown: mode === 'countdown' ? countdown : null,
-    chords: chords || null
+    chords: chords || null,
+    focus
   }
 }

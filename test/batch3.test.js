@@ -63,6 +63,18 @@ test('the stage display shows the live slide, the next one, and what is on the p
   assert.equal(feed.screen, 'Projector is black')
 })
 
+test('stage messages and sermon timers can take over the full display', () => {
+  const message = buildStageFeed({ mode: 'clear', message: { id: 1, text: 'Please wrap up', fullScreen: true } })
+  assert.deepEqual(message.focus, { kind: 'message', text: 'Please wrap up' })
+
+  const timer = { kind: 'countdown', endsAt: 100_000, label: 'Sermon', fullScreen: true }
+  const timed = buildStageFeed({ mode: 'clear', timer })
+  assert.deepEqual(timed.focus, { kind: 'timer', timer })
+
+  const normal = buildStageFeed({ mode: 'clear', message: { id: 2, text: 'Speak up', fullScreen: false }, timer: { ...timer, fullScreen: false } })
+  assert.equal(normal.focus, null)
+})
+
 test('countdown is a screen mode that toggles back like black, clear and logo', () => {
   const show = new ShowController()
   show.toggleMode('countdown')
