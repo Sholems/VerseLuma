@@ -6,7 +6,7 @@ const { fileURLToPath } = require('node:url')
 const { BackgroundLibrary, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, CONVERT_VIDEO_EXTENSIONS } = require('./background-library.cjs')
 const { fileResponse } = require('./file-response.cjs')
 const { BibleLibrary } = require('./bible-library.cjs')
-const { JsonStore } = require('./json-store.cjs')
+const { SqliteStore } = require('./sqlite-store.cjs')
 const { describeDisplays, pickDisplay } = require('./screens.cjs')
 const { readEasyWorshipSongs } = require('./easyworship-songs.cjs')
 const { collectResourceFiles, findEasyWorshipProfiles } = require('./easyworship-migration.cjs')
@@ -80,7 +80,7 @@ let stagePayload = null
 let speechService = null
 let backgroundLibrary = null
 let bibleLibrary = null
-let jsonStore = null
+let dataStore = null
 let webServer = null
 let mediaStore = null
 let logger = { info() {}, error() {} }
@@ -344,7 +344,9 @@ function registerBackgroundHandlers() {
   let pendingRestore = null
   ipcMain.handle('backup:plan', (event, options = {}) => {
     if (!fromOperator(event)) throw new Error('Backups are managed from the operator window.')
-    return planBackup(app.getPath('userData'), { includeMedia: options.includeMedia !== false }).then(({ bytes, mediaBytes }) => ({ bytes, mediaBytes }))
+    return dataStore.exportSnapshots()
+      .then(() => planBackup(app.getPath('userData'), { includeMedia: options.includeMedia !== false }))
+      .then(({ bytes, mediaBytes }) => ({ bytes, mediaBytes }))
   })
   ipcMain.handle('backup:create', async (event, options = {}) => {
     if (!fromOperator(event)) throw new Error('Backups are managed from the operator window.')
@@ -356,6 +358,7 @@ function registerBackgroundHandlers() {
     })
     if (result.canceled || !result.filePath) return null
     const localSettings = options.localSettings && typeof options.localSettings === 'object' ? options.localSettings : {}
+    await dataStore.exportSnapshots()
     const manifest = await createBackup(app.getPath('userData'), result.filePath, {
       includeMedia: options.includeMedia !== false,
       localSettings,
@@ -384,6 +387,7 @@ function registerBackgroundHandlers() {
     const file = pendingRestore
     pendingRestore = null
     const result = await restoreBackup(app.getPath('userData'), file, { onProgress: percent => event.sender.send('backup:progress', percent) })
+    await dataStore.resetFromSnapshots()
     logger.info('backup.restored', { from: path.basename(file) })
     return { localSettings: result.localSettings, safetyFolder: result.safetyFolder, manifest: result.manifest }
   })
@@ -437,11 +441,15 @@ function registerBackgroundHandlers() {
   })
   ipcMain.handle('store:read', (event, name) => {
     if (!fromOperator(event)) throw new Error('Only the operator window can read saved data.')
-    return jsonStore.read(name)
+    return dataStore.read(name)
   })
   ipcMain.handle('store:write', (event, name, data) => {
     if (!fromOperator(event)) throw new Error('Only the operator window can save data.')
-    return jsonStore.write(name, data)
+    return dataStore.write(name, data)
+  })
+  ipcMain.handle('store:info', event => {
+    if (!fromOperator(event)) throw new Error('Only the operator window can inspect saved data.')
+    return dataStore.info()
   })
   // Lets the operator keep control with the keyboard even when the projector or stage window has focus.
   ipcMain.on('presenter:control', (event, action) => {
@@ -646,11 +654,14 @@ app.whenReady().then(() => {
   backgroundLibrary = new BackgroundLibrary(path.join(app.getPath('userData'), 'backgrounds'))
   mediaStore = new MediaStore(path.join(app.getPath('userData'), 'media'))
   bibleLibrary = new BibleLibrary(path.join(app.getPath('userData'), 'bibles'))
-  jsonStore = new JsonStore(app.getPath('userData'))
+  dataStore = new SqliteStore(app.getPath('userData'))
   const runningMarker = path.join(app.getPath('userData'), 'running.flag')
   wasRunning = fs.existsSync(runningMarker)
   fs.writeFileSync(runningMarker, String(Date.now()))
-  app.on('will-quit', () => fs.rmSync(runningMarker, { force: true }))
+  app.on('will-quit', () => {
+    fs.rmSync(runningMarker, { force: true })
+    try { dataStore?.close() } catch {}
+  })
   ipcMain.handle('session:status', event => {
     if (!fromOperator(event)) throw new Error('Only the operator window can recover the session.')
     return { wasRunning }
