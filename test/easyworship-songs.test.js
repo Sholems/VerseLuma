@@ -57,6 +57,28 @@ test('reads the EasyWorship song library from Songs.db and SongWords.db', () => 
   }
 })
 
+test('reads EasyWorship databases containing 64-bit identifiers', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'easyworship-bigint-'))
+  try {
+    const id = 4184712903953704961n
+    const songs = new DatabaseSync(join(folder, 'Songs.db'))
+    songs.exec('CREATE TABLE song (rowid INTEGER PRIMARY KEY, title TEXT, remote_id INTEGER)')
+    songs.prepare('INSERT INTO song VALUES (?, ?, ?)').run(id, 'Great Is Thy Faithfulness', id)
+    songs.close()
+    const words = new DatabaseSync(join(folder, 'SongWords.db'))
+    words.exec('CREATE TABLE word (rowid INTEGER PRIMARY KEY, song_id INTEGER, words TEXT, remote_id INTEGER)')
+    words.prepare('INSERT INTO word VALUES (?, ?, ?, ?)').run(id, id, 'Verse 1\nGreat is Thy faithfulness', id)
+    words.close()
+
+    const result = readEasyWorshipSongs(join(folder, 'Songs.db'))
+    assert.equal(result.length, 1)
+    assert.equal(result[0].title, 'Great Is Thy Faithfulness')
+    assert.match(result[0].lyrics, /Great is Thy faithfulness/)
+  } finally {
+    rmSync(folder, { recursive: true, force: true })
+  }
+})
+
 test('explains when SongWords.db is missing', () => {
   const folder = mkdtempSync(join(tmpdir(), 'easyworship-'))
   try {
