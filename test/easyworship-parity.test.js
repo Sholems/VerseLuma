@@ -81,9 +81,14 @@ test('counts each song once a day for the CCLI report and exports it', () => {
 })
 
 test('captions the live words for the livestream window', () => {
-  const settings = normalizeStreamSettings({ key: 'purple', size: 'large', lyrics: false })
+  const settings = normalizeStreamSettings({ key: 'purple', size: 'large', lyrics: false, template: 'broadcast', accentColor: '#12ABEF', bandOpacity: 150, safeMargin: 20 })
   assert.equal(settings.key, 'green')
   assert.equal(settings.size, 'large')
+  assert.equal(settings.template, 'broadcast')
+  assert.equal(settings.accentColor, '#12abef')
+  assert.equal(settings.bandOpacity, 100)
+  assert.equal(settings.safeMargin, 40)
+  assert.equal(normalizeStreamSettings({ template: 'unknown', accentColor: 'red' }).template, 'classic')
   const scripture = { mode: 'content', slide: { kind: 'scripture', reference: 'John 3:16', translation: 'KJV', verses: [{ number: 16, text: 'For God <so> loved' }] } }
   assert.deepEqual(captionFor(scripture, settings), { html: 'For God &lt;so&gt; loved', reference: 'John 3:16 · KJV' })
   assert.equal(captionFor({ ...scripture, mode: 'black' }, settings), null)

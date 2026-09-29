@@ -479,11 +479,15 @@ export function operatorLayout({ desktop, topbarLogo }) {
       <label class="field"><span class="field-label">Stage display</span><select id="stageScreen"></select></label>
       <p class="hint" id="screensSummary"></p>
       ${desktop?.isDesktop ? `<h3 class="dialog-section">Livestream window</h3>
-      <p class="hint">Shows the live scripture and lyrics as a caption over a key colour. In OBS, add a <b>Window Capture</b> of “VerseLuma Livestream” with a <b>Chroma Key</b> filter; in vMix, capture the window and key the colour. It can stay behind other windows.</p>
+      <p class="hint">Shows the live scripture and lyrics as a broadcast lower third. Capture “VerseLuma Livestream” in OBS or vMix and key out the selected colour.</p>
       <div class="stream-options" id="streamOptions">
+        <label class="field"><span class="field-label">Lower-third design</span><select data-stream="template"><option value="classic">Classic band</option><option value="broadcast">Broadcast accent</option><option value="minimal">Minimal line</option><option value="glass">Soft glass</option></select></label>
         <label class="field"><span class="field-label">Key colour</span><select data-stream="key"><option value="green">Green</option><option value="blue">Blue</option><option value="magenta">Magenta</option><option value="black">Black (for luma key)</option></select></label>
         <label class="field"><span class="field-label">Caption at the</span><select data-stream="position"><option value="bottom">Bottom</option><option value="top">Top</option></select></label>
         <label class="field"><span class="field-label">Text size</span><select data-stream="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
+        <label class="field"><span class="field-label">Accent colour</span><input type="color" data-stream="accentColor" aria-label="Lower-third accent colour"></label>
+        <label class="field range-field"><span class="field-label">Band strength</span><input type="range" min="20" max="100" step="5" data-stream="bandOpacity"></label>
+        <label class="field range-field"><span class="field-label">Safe side margin</span><input type="range" min="40" max="200" step="10" data-stream="safeMargin"></label>
       </div>
       <div class="switches stream-switches">
         <label class="switch"><input type="checkbox" data-stream="band"><span></span>Dark band behind the words</label>
@@ -492,6 +496,7 @@ export function operatorLayout({ desktop, topbarLogo }) {
         <label class="switch"><input type="checkbox" data-stream="text"><span></span>Text, points and giving slides</label>
       </div>` : ''}
     </div>
+      <details class="broadcast-setup"><summary>Connect OBS, vMix or NDI</summary><div class="broadcast-setup-body"><p><b>OBS:</b> Add Window Capture, choose VerseLuma Livestream, then add a Chroma Key filter matching the key colour.</p><p><b>vMix:</b> Add Input → NDI / Desktop Capture → Local Desktop Capture, choose the VerseLuma Livestream window, then apply Colour Key.</p><p><b>NDI:</b> With NDI Tools installed, use Screen Capture to publish the display containing this window as an NDI source. In OBS add a DistroAV NDI Source; in vMix choose Add Input → NDI and select that source. Native transparent NDI output requires the NDI 6 runtime and the optional VerseLuma sender component.</p></div></details>
     <footer class="dialog-foot">
       <button type="button" class="button" data-identify>Identify screens</button>
       <span class="spacer"></span>

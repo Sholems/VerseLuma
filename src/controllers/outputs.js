@@ -77,7 +77,8 @@ export function setupLivestream() {
     app.$('#streamOptions').parentElement.addEventListener('change', event => {
       const setting = event.target.dataset?.stream
       if (!setting) return
-      app.state.stream = normalizeStreamSettings({ ...app.state.stream, [setting]: event.target.type === 'checkbox' ? event.target.checked : event.target.value })
+      const value = event.target.type === 'checkbox' ? event.target.checked : event.target.type === 'range' ? Number(event.target.value) : event.target.value
+      app.state.stream = normalizeStreamSettings({ ...app.state.stream, [setting]: value })
       try { localStorage.setItem('spoken-word-stream', JSON.stringify(app.state.stream)) } catch {}
       app.refreshShow('live')
     })

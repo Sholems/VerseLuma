@@ -1,9 +1,20 @@
 // Settings and caption text for the livestream window (see stream.js), kept apart so they can be tested.
 export const STREAM_KEY_COLORS = { green: '#00b140', blue: '#0047bb', black: '#000000', magenta: '#ff00ff' }
 export const STREAM_SIZES = { small: 36, medium: 46, large: 58 }
-export const DEFAULT_STREAM_SETTINGS = { key: 'green', position: 'bottom', size: 'medium', band: true, scripture: true, lyrics: true, text: true }
+export const STREAM_TEMPLATES = [
+  ['classic', 'Classic band'],
+  ['broadcast', 'Broadcast accent'],
+  ['minimal', 'Minimal line'],
+  ['glass', 'Soft glass']
+]
+export const DEFAULT_STREAM_SETTINGS = {
+  key: 'green', position: 'bottom', size: 'medium', template: 'classic', accentColor: '#f0bc55',
+  bandOpacity: 86, safeMargin: 120, band: true, scripture: true, lyrics: true, text: true
+}
 
 const pick = (value, options, fallback) => (options.includes(value) ? value : fallback)
+const clamp = (value, min, max, fallback) => Number.isFinite(Number(value)) ? Math.min(max, Math.max(min, Number(value))) : fallback
+const color = (value, fallback) => /^#[0-9a-f]{6}$/i.test(String(value)) ? String(value).toLowerCase() : fallback
 
 export function normalizeStreamSettings(value = {}) {
   const input = value && typeof value === 'object' ? value : {}
@@ -11,6 +22,10 @@ export function normalizeStreamSettings(value = {}) {
     key: pick(input.key, Object.keys(STREAM_KEY_COLORS), DEFAULT_STREAM_SETTINGS.key),
     position: pick(input.position, ['bottom', 'top'], DEFAULT_STREAM_SETTINGS.position),
     size: pick(input.size, Object.keys(STREAM_SIZES), DEFAULT_STREAM_SETTINGS.size),
+    template: pick(input.template, STREAM_TEMPLATES.map(([id]) => id), DEFAULT_STREAM_SETTINGS.template),
+    accentColor: color(input.accentColor, DEFAULT_STREAM_SETTINGS.accentColor),
+    bandOpacity: clamp(input.bandOpacity, 20, 100, DEFAULT_STREAM_SETTINGS.bandOpacity),
+    safeMargin: clamp(input.safeMargin, 40, 200, DEFAULT_STREAM_SETTINGS.safeMargin),
     band: input.band !== false,
     scripture: input.scripture !== false,
     lyrics: input.lyrics !== false,
