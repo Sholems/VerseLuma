@@ -14,6 +14,7 @@ const { PresentationServer } = require('./web-server.cjs')
 const { MediaStore, exportPowerPoint, importKind, IMAGE_EXTENSIONS: MEDIA_IMAGE_EXTENSIONS, VIDEO_EXTENSIONS: MEDIA_VIDEO_EXTENSIONS } = require('./media-store.cjs')
 const { OfflineSpeechService } = require('./offline-speech.cjs')
 const { AppLogger } = require('./app-logger.cjs')
+const { readSongSources } = require('./song-import.cjs')
 const { createBackup, planBackup, readBackupManifest, restoreBackup } = require('./backup.cjs')
 
 const VOSK_MODEL_SCHEME = 'vosk-model'
@@ -73,6 +74,7 @@ const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL
 let operatorWindow = null
 let outputWindow = null
 let stageWindow = null
+let streamWindow = null
 let currentPayload = null
 let stagePayload = null
 let speechService = null
@@ -385,6 +387,47 @@ function registerBackgroundHandlers() {
     logger.info('backup.restored', { from: path.basename(file) })
     return { localSettings: result.localSettings, safetyFolder: result.safetyFolder, manifest: result.manifest }
   })
+  // Run sheets, lyric sheets, chord charts and reports: the operator window sends a finished HTML page, which is
+  // drawn in a hidden window (with scripts off) and saved as a PDF where the operator chooses.
+  // Songbooks: OpenLyrics files, OpenLP song databases and text files, chosen one by one or as a whole folder.
+  ipcMain.handle('songs:import-songbook', async (event, options = {}) => {
+    if (!fromOperator(event)) throw new Error('Songs are managed from the operator window.')
+    const result = process.env.SPOKEN_WORD_TEST_FILES ? { canceled: false, filePaths: process.env.SPOKEN_WORD_TEST_FILES.split('|') } : await dialog.showOpenDialog(operatorWindow, options.folder
+      ? { title: 'Choose a folder of songs', properties: ['openDirectory'] }
+      : {
+        title: 'Import songs',
+        properties: ['openFile', 'multiSelections'],
+        filters: [
+          { name: 'Songs (OpenLyrics, OpenLP, text)', extensions: ['xml', 'sqlite', 'db', 'txt'] },
+          { name: 'All files', extensions: ['*'] }
+        ]
+      })
+    if (result.canceled || !result.filePaths.length) return null
+    return readSongSources(result.filePaths)
+  })
+  ipcMain.handle('print:save-pdf', async (event, html, suggestedName) => {
+    if (!fromOperator(event)) throw new Error('Printing is managed from the operator window.')
+    if (typeof html !== 'string' || html.length > 20_000_000) throw new Error('This page is too large to save.')
+    const name = String(suggestedName || 'VerseLuma').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 100) || 'VerseLuma'
+    const target = process.env.SPOKEN_WORD_TEST_SAVE || (await dialog.showSaveDialog(operatorWindow, {
+      title: 'Save as PDF',
+      defaultPath: path.join(app.getPath('documents'), `${name}.pdf`),
+      filters: [{ name: 'PDF document', extensions: ['pdf'] }]
+    })).filePath
+    if (!target) return null
+    const page = path.join(app.getPath('temp'), `verseluma-print-${process.pid}-${Date.now()}.html`)
+    const window = new BrowserWindow({ show: false, webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, javascript: false } })
+    try {
+      await fs.promises.writeFile(page, html, 'utf8')
+      await window.loadFile(page)
+      const pdf = await window.webContents.printToPDF({ printBackground: true, preferCSSPageSize: true })
+      await fs.promises.writeFile(target, pdf)
+      return target
+    } finally {
+      window.destroy()
+      fs.rmSync(page, { force: true })
+    }
+  })
   ipcMain.handle('media:save-pages', async (event, pages) => {
     if (!fromOperator(event)) throw new Error('Media is managed from the operator window.')
     if (!Array.isArray(pages) || pages.length > 500) throw new Error('Too many pages.')
@@ -402,7 +445,7 @@ function registerBackgroundHandlers() {
   })
   // Lets the operator keep control with the keyboard even when the projector or stage window has focus.
   ipcMain.on('presenter:control', (event, action) => {
-    const fromDisplay = event.sender === outputWindow?.webContents || event.sender === stageWindow?.webContents
+    const fromDisplay = event.sender === outputWindow?.webContents || event.sender === stageWindow?.webContents || event.sender === streamWindow?.webContents
     if (!fromDisplay || !OUTPUT_CONTROL_ACTIONS.has(action)) return
     operatorWindow?.webContents.send('presenter:control', action)
   })
@@ -536,6 +579,40 @@ function openPresentationWindow(kind, preferredId) {
   return { opened: true, externalDisplay: Boolean(display) }
 }
 
+// The livestream window: the live slide as a caption over a key colour, sized 1920 × 1080 inside, for OBS or vMix
+// to capture as a window. It is an ordinary window (not full screen) so it can sit anywhere, even behind others.
+function openStreamWindow() {
+  if (streamWindow && !streamWindow.isDestroyed()) {
+    streamWindow.show()
+    streamWindow.focus()
+    return { opened: true }
+  }
+  const window = new BrowserWindow(secureWindowOptions({
+    title: 'VerseLuma Livestream',
+    width: 960,
+    height: 540,
+    useContentSize: true,
+    minWidth: 480,
+    minHeight: 270,
+    backgroundColor: '#00b140',
+    webPreferences: { ...secureWindowOptions().webPreferences, backgroundThrottling: false }
+  }))
+  streamWindow = window
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  monitorWindow(window, 'stream')
+  window.once('ready-to-show', () => window.show())
+  window.webContents.on('did-finish-load', () => {
+    if (currentPayload) window.webContents.send('presenter:stream-message', currentPayload)
+    operatorWindow?.webContents.send('presenter:stream-state', { open: true })
+  })
+  window.on('closed', () => {
+    streamWindow = null
+    operatorWindow?.webContents.send('presenter:stream-state', { open: false })
+  })
+  loadPage(window, 'stream.html')
+  return { opened: true }
+}
+
 // Flashes each screen's number on it for a few seconds, so the operator can tell which is which.
 function identifyDisplays() {
   screen.getAllDisplays().forEach((display, index) => {
@@ -606,6 +683,15 @@ app.whenReady().then(() => {
     presentationWindow('stage')?.close()
     return true
   })
+  ipcMain.handle('presenter:open-stream', event => {
+    if (event.sender !== operatorWindow?.webContents) throw new Error('Only the operator window can open the livestream window.')
+    return openStreamWindow()
+  })
+  ipcMain.handle('presenter:close-stream', event => {
+    if (event.sender !== operatorWindow?.webContents) throw new Error('Only the operator window can close the livestream window.')
+    if (streamWindow && !streamWindow.isDestroyed()) streamWindow.close()
+    return true
+  })
   ipcMain.on('presenter:send-stage', (event, payload) => {
     if (event.sender !== operatorWindow?.webContents) return
     stagePayload = payload
@@ -617,6 +703,7 @@ app.whenReady().then(() => {
     if (outputWindow && !outputWindow.isDestroyed()) {
       outputWindow.webContents.send('presenter:output-message', payload)
     }
+    if (streamWindow && !streamWindow.isDestroyed()) streamWindow.webContents.send('presenter:stream-message', payload)
   })
   ipcMain.handle('presenter:toggle-fullscreen', event => {
     const window = BrowserWindow.fromWebContents(event.sender)

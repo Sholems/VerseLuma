@@ -512,3 +512,36 @@ input[type="range"]:disabled { opacity: .35; }
 .backup-group .panel-actions { margin-top: 12px; }
 .backup-size { color: var(--faint); font-size: 12px; margin-left: 4px; }
 .backup-group [data-backup-status] { margin-top: 10px; overflow-wrap: anywhere; }
+
+/* Looks */
+.look-list { display: grid; gap: 6px; margin-top: 10px; }
+.look-row { display: grid; grid-template-columns: 54px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 10px; align-items: center; padding: 7px; border: 1px solid var(--line); border-radius: 9px; background: var(--panel-2); }
+.look-row strong { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.look-sample { grid-row: span 2; display: grid; place-items: center; height: 34px; border-radius: 6px; font-size: 16px; text-shadow: 0 1px 4px rgba(0,0,0,.5); }
+.look-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.look-actions .link-button { font-size: 11.5px; }
+.icon-button.has-look { color: var(--accent-strong); border-color: var(--accent); }
+
+/* Song sections: jump buttons and the order editor */
+.section-jumps { display: flex; flex-wrap: wrap; gap: 5px; margin-left: 12px; }
+.section-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.section-jump { min-width: 34px; height: 26px; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--raised); color: var(--text); font-size: 12px; font-weight: 700; }
+.section-jump:hover { border-color: var(--accent); color: var(--accent-strong); }
+
+/* Livestream window options */
+.stream-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.stream-switches { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin-top: 10px; }
+
+/* Printing and the song usage report */
+.print-choices { display: grid; gap: 8px; }
+.print-choices .radio { align-items: flex-start; }
+.usage-table { max-height: 46vh; overflow-y: auto; margin-top: 10px; border: 1px solid var(--line); border-radius: 9px; }
+.usage-table table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.usage-table th, .usage-table td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+.usage-table th { position: sticky; top: 0; background: var(--panel); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; }
+.usage-table td small { display: block; color: var(--muted); }
+.usage-table tr.no-ccli td:nth-child(2) { color: #ff9b9b; }
+
+/* Service rows: the action buttons float over the row's right edge on hover, so titles keep the full width. */
+.service-item:not(.kind-section) .row-actions { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); padding: 3px 4px 3px 10px; border-radius: 8px; background: linear-gradient(90deg, transparent, var(--panel-2) 12px); pointer-events: none; }
+.service-item:not(.kind-section):hover .row-actions, .service-item:not(.kind-section) .row-actions:focus-within { pointer-events: auto; }

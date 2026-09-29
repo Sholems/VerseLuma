@@ -202,6 +202,18 @@ test('imports EasyWorship Bibles, counting positions in characters', () => withF
   assert.equal(bible.books.Psalms[22][1], 'He lets me rest in green meadows.')
 }))
 
+test('keeps the primary EasyWorship text when a module repeats verse keys', () => withFile('parallel.ewb', file => easyWorshipModule(file, [
+  [1, 'Genesis', Array.from({ length: 25 }, (_, index) => [
+    1,
+    index + 1,
+    index === 0 ? 'In the beginning God created the heavens and the earth.' : `Primary verse ${index + 1}`
+  ]).flatMap(entry => [entry, [entry[0], entry[1], `Fallback KJV verse ${entry[1]}`]])]
+]), file => {
+  const bible = parseBibleFiles([file])
+  assert.equal(bible.books.Genesis[0][0], 'In the beginning God created the heavens and the earth.')
+  assert.equal(bible.books.Genesis[0][24], 'Primary verse 25')
+}))
+
 // Garbles text the way it happens in practice: UTF-8 bytes read back as Windows-1252.
 function garble(text) {
   const cp1252 = { 0x80: '€', 0x82: '‚', 0x83: 'ƒ', 0x84: '„', 0x85: '…', 0x86: '†', 0x87: '‡', 0x88: 'ˆ', 0x89: '‰', 0x8a: 'Š', 0x8b: '‹', 0x8c: 'Œ', 0x8e: 'Ž', 0x91: '‘', 0x92: '’', 0x93: '“', 0x94: '”', 0x95: '•', 0x96: '–', 0x97: '—', 0x98: '˜', 0x99: '™', 0x9a: 'š', 0x9b: '›', 0x9c: 'œ', 0x9e: 'ž', 0x9f: 'Ÿ' }

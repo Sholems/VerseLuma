@@ -7,6 +7,8 @@ export const SHORTCUTS = [
   { keys: ['B'], action: 'black', label: 'Black screen (press again to return)' },
   { keys: ['C'], action: 'clear', label: 'Clear text, keep the background' },
   { keys: ['L'], action: 'logo', label: 'Logo screen' },
+  { keys: ['1–9', '0'], action: 'section', label: 'Songs: jump to verse 1–9, or 0 for the chorus' },
+  { keys: ['Shift + C', 'B', 'P', 'T', 'E'], action: 'section', label: 'Songs: jump to the chorus, bridge, pre-chorus, tag or ending' },
   { keys: ['Ctrl + F', '/'], action: 'search', label: 'Search for a passage' },
   { keys: ['Esc'], action: 'cancel', label: 'Cancel the countdown or close this panel' },
   { keys: ['?'], action: 'help', label: 'Show keyboard shortcuts' }
@@ -14,10 +16,16 @@ export const SHORTCUTS = [
 
 export const OUTPUT_ACTIONS = new Set(['next', 'previous', 'black', 'clear', 'logo'])
 
+function isTypingElement(element) {
+  if (!element) return false
+  const tag = element.tagName
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || element.isContentEditable === true
+}
+
+// A key counts as typing when it is aimed at a text box, or when a text box has the focus (some keys arrive
+// addressed to the page itself).
 function isTypingTarget(target) {
-  if (!target) return false
-  const tag = target.tagName
-  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable === true
+  return isTypingElement(target) || isTypingElement(target?.ownerDocument?.activeElement)
 }
 
 export function shortcutAction(event) {
@@ -41,4 +49,15 @@ export function shortcutAction(event) {
     case '?': return 'help'
     default: return null
   }
+}
+
+const SHIFT_SECTIONS = { C: 'Chorus', B: 'Bridge', P: 'Pre-Chorus', T: 'Tag', E: 'Ending' }
+
+// The song section a key jumps to: 1–9 for verses, 0 for the chorus, Shift and a letter for the other sections.
+export function sectionShortcut(event) {
+  if (event.ctrlKey || event.metaKey || event.altKey || isTypingTarget(event.target)) return null
+  if (/^[1-9]$/.test(event.key) && !event.shiftKey) return `Verse ${event.key}`
+  if (event.key === '0' && !event.shiftKey) return 'Chorus'
+  if (event.shiftKey) return SHIFT_SECTIONS[event.key.toUpperCase()] || null
+  return null
 }

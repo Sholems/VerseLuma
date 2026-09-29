@@ -88,8 +88,14 @@ test('uses the file name as the title when the text starts with lyrics', () => {
 })
 
 test('includes a searchable public-domain starter hymnal without replacing church copies', () => {
-  assert.ok(STARTER_HYMNS.length >= 10)
+  // A useful built-in set; whole hymnals come in through "Import a folder…" (OpenLyrics, OpenLP or text files).
+  assert.ok(STARTER_HYMNS.length >= 22)
   assert.ok(STARTER_HYMNS.every(song => song.builtIn && song.publicDomain && song.collection && song.source))
+  assert.ok(STARTER_HYMNS.some(song => song.title === 'Amazing Grace'))
+  assert.ok(STARTER_HYMNS.some(song => song.title === 'Holy, Holy, Holy'))
+  assert.ok(STARTER_HYMNS.some(song => song.title === 'Blessed Assurance'))
+  assert.ok(STARTER_HYMNS.some(song => song.title === 'It Is Well with My Soul'))
+  assert.ok(STARTER_HYMNS.some(song => song.title === 'What a Friend We Have in Jesus'))
   const customized = { ...STARTER_HYMNS[0], title: 'Our arrangement' }
   const merged = mergeStarterHymns([customized, normalizeSong({ title: 'Church original', lyrics: 'Verse 1\nOur own song' })])
   assert.equal(merged.find(song => song.id === customized.id).title, 'Our arrangement')

@@ -8,7 +8,7 @@ const { once } = require('node:events')
 
 const MANIFEST = 'verseluma-backup.json'
 const LOCAL_SETTINGS = 'local-settings.json'
-const BACKUP_STORES = ['songs', 'services', 'announcements', 'history', 'settings']
+const BACKUP_STORES = ['songs', 'services', 'announcements', 'history', 'settings', 'usage']
 const BACKUP_FOLDERS = ['bibles', 'backgrounds', 'media']
 const MEDIA_FOLDERS = new Set(['backgrounds', 'media'])
 const SAFE_FILE = /^[\w][\w.-]{0,98}$/

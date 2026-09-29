@@ -119,6 +119,55 @@ export const STARTER_HYMNS = [
   ])
 ]
 
+STARTER_HYMNS.push(
+  hymn({ id: 'blessed-assurance', title: 'Blessed Assurance', author: 'Fanny J. Crosby', year: '1873', source: 'Public domain, 1873', lyrics: text([
+    'Verse 1', 'Blessed assurance, Jesus is mine!', 'O what a foretaste of glory divine!', 'Heir of salvation, purchase of God,', 'Born of His Spirit, washed in His blood.', '',
+    'Chorus', 'This is my story, this is my song,', 'Praising my Saviour all the day long;', 'This is my story, this is my song,', 'Praising my Saviour all the day long.'
+  ]) }),
+  hymn({ id: 'come-thou-fount', title: 'Come, Thou Fount of Every Blessing', author: 'Robert Robinson', year: '1758', source: 'Public domain, 1758', lyrics: text([
+    'Verse 1', 'Come, Thou Fount of every blessing,', 'Tune my heart to sing Thy grace;', 'Streams of mercy, never ceasing,', 'Call for songs of loudest praise.', '',
+    'Verse 2', 'Here I raise mine Ebenezer;', 'Hither by Thy help I am come;', 'And I hope, by Thy good pleasure,', 'Safely to arrive at home.'
+  ]) }),
+  hymn({ id: 'it-is-well', title: 'It Is Well with My Soul', author: 'Horatio G. Spafford', year: '1873', source: 'Public domain, 1873', lyrics: text([
+    'Verse 1', 'When peace like a river attendeth my way,', 'When sorrows like sea billows roll;', 'Whatever my lot, Thou hast taught me to say,', 'It is well, it is well with my soul.', '',
+    'Chorus', 'It is well with my soul,', 'It is well, it is well with my soul.'
+  ]) }),
+  hymn({ id: 'jesus-paid-it-all', title: 'Jesus Paid It All', author: 'Elvina M. Hall', year: '1865', source: 'Public domain, 1865', lyrics: text([
+    'Verse 1', 'I hear the Saviour say,', 'Thy strength indeed is small;', 'Child of weakness, watch and pray,', 'Find in Me thine all in all.', '',
+    'Chorus', 'Jesus paid it all,', 'All to Him I owe;', 'Sin had left a crimson stain,', 'He washed it white as snow.'
+  ]) }),
+  hymn({ id: 'joyful-joyful', title: 'Joyful, Joyful, We Adore Thee', author: 'Henry van Dyke', year: '1907', source: 'Public domain, 1907', lyrics: text([
+    'Verse 1', 'Joyful, joyful, we adore Thee,', 'God of glory, Lord of love;', 'Hearts unfold like flowers before Thee,', 'Opening to the sun above.', '',
+    'Verse 2', 'All Thy works with joy surround Thee,', 'Earth and heaven reflect Thy rays;', 'Stars and angels sing around Thee,', 'Centre of unbroken praise.'
+  ]) }),
+  hymn({ id: 'nearer-my-god', title: 'Nearer, My God, to Thee', author: 'Sarah F. Adams', year: '1841', source: 'Public domain, 1841', lyrics: text([
+    'Verse 1', 'Nearer, my God, to Thee,', 'Nearer to Thee!', 'E’en though it be a cross', 'That raiseth me;', 'Still all my song shall be,', 'Nearer, my God, to Thee.'
+  ]) }),
+  hymn({ id: 'o-for-a-thousand-tongues', title: 'O for a Thousand Tongues to Sing', author: 'Charles Wesley', year: '1739', source: 'Public domain, 1739', lyrics: text([
+    'Verse 1', 'O for a thousand tongues to sing', 'My great Redeemer’s praise,', 'The glories of my God and King,', 'The triumphs of His grace!', '',
+    'Verse 2', 'Jesus! the name that charms our fears,', 'That bids our sorrows cease;', '’Tis music in the sinner’s ears,', '’Tis life, and health, and peace.'
+  ]) }),
+  hymn({ id: 'rock-of-ages', title: 'Rock of Ages', author: 'Augustus M. Toplady', year: '1776', source: 'Public domain, 1776', lyrics: text([
+    'Verse 1', 'Rock of Ages, cleft for me,', 'Let me hide myself in Thee;', 'Let the water and the blood,', 'From Thy wounded side which flowed,', 'Be of sin the double cure,', 'Save from wrath and make me pure.'
+  ]) }),
+  hymn({ id: 'to-god-be-the-glory', title: 'To God Be the Glory', author: 'Fanny J. Crosby', year: '1875', source: 'Public domain, 1875', lyrics: text([
+    'Verse 1', 'To God be the glory, great things He hath done;', 'So loved He the world that He gave us His Son,', 'Who yielded His life an atonement for sin,', 'And opened the life gate that all may go in.', '',
+    'Chorus', 'Praise the Lord, praise the Lord, let the earth hear His voice!', 'Praise the Lord, praise the Lord, let the people rejoice!'
+  ]) }),
+  hymn({ id: 'what-a-friend', title: 'What a Friend We Have in Jesus', author: 'Joseph M. Scriven', year: '1855', source: 'Public domain, 1855', lyrics: text([
+    'Verse 1', 'What a friend we have in Jesus,', 'All our sins and griefs to bear!', 'What a privilege to carry', 'Everything to God in prayer!', '',
+    'Verse 2', 'Have we trials and temptations?', 'Is there trouble anywhere?', 'We should never be discouraged;', 'Take it to the Lord in prayer.'
+  ]) }),
+  hymn({ id: 'when-i-survey', title: 'When I Survey the Wondrous Cross', author: 'Isaac Watts', year: '1707', source: 'Public domain, 1707', lyrics: text([
+    'Verse 1', 'When I survey the wondrous cross', 'On which the Prince of glory died,', 'My richest gain I count but loss,', 'And pour contempt on all my pride.', '',
+    'Verse 2', 'Forbid it, Lord, that I should boast,', 'Save in the death of Christ my God;', 'All the vain things that charm me most,', 'I sacrifice them to His blood.'
+  ]) }),
+  hymn({ id: 'abide-with-me', title: 'Abide with Me', author: 'Henry F. Lyte', year: '1847', source: 'Public domain, 1847', lyrics: text([
+    'Verse 1', 'Abide with me; fast falls the eventide;', 'The darkness deepens; Lord, with me abide.', 'When other helpers fail and comforts flee,', 'Help of the helpless, O abide with me.', '',
+    'Verse 2', 'Swift to its close ebbs out life’s little day;', 'Earth’s joys grow dim, its glories pass away;', 'Change and decay in all around I see;', 'O Thou who changest not, abide with me.'
+  ]) })
+)
+
 export function mergeStarterHymns(songs) {
   const existing = Array.isArray(songs) ? songs.map(normalizeSong) : []
   const ids = new Set(existing.map(song => song.id))

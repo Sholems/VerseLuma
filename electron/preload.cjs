@@ -7,6 +7,18 @@ contextBridge.exposeInMainWorld('spokenWordDesktop', {
   openOutput: displayId => ipcRenderer.invoke('presenter:open-output', displayId),
   openStage: displayId => ipcRenderer.invoke('presenter:open-stage', displayId),
   closeStage: () => ipcRenderer.invoke('presenter:close-stage'),
+  openStream: () => ipcRenderer.invoke('presenter:open-stream'),
+  closeStream: () => ipcRenderer.invoke('presenter:close-stream'),
+  onStreamMessage: callback => {
+    const listener = (_event, payload) => callback(payload)
+    ipcRenderer.on('presenter:stream-message', listener)
+    return () => ipcRenderer.removeListener('presenter:stream-message', listener)
+  },
+  onStreamState: callback => {
+    const listener = (_event, state) => callback(state)
+    ipcRenderer.on('presenter:stream-state', listener)
+    return () => ipcRenderer.removeListener('presenter:stream-state', listener)
+  },
   sendToStage: payload => ipcRenderer.send('presenter:send-stage', payload),
   onStageMessage: callback => {
     const listener = (_event, payload) => callback(payload)
@@ -42,6 +54,8 @@ contextBridge.exposeInMainWorld('spokenWordDesktop', {
   importMedia: () => ipcRenderer.invoke('media:import'),
   saveMediaPages: pages => ipcRenderer.invoke('media:save-pages', pages),
   chooseLogo: () => ipcRenderer.invoke('branding:choose-logo'),
+  savePdf: (html, name) => ipcRenderer.invoke('print:save-pdf', html, name),
+  importSongbook: options => ipcRenderer.invoke('songs:import-songbook', options),
   planBackup: options => ipcRenderer.invoke('backup:plan', options),
   createBackup: options => ipcRenderer.invoke('backup:create', options),
   chooseBackupToRestore: () => ipcRenderer.invoke('backup:choose-restore'),

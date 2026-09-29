@@ -46,6 +46,7 @@ export function createServicePanel(container, api) {
       <div class="panel-actions compact">
         <button type="button" class="button" data-loop>▶ Pre-service loop</button>
         <button type="button" class="button" data-summary>Scripture summary</button>
+        <button type="button" class="button" data-print-sheets>Print / PDF…</button>
       </div>
       <p class="hint">Click an item to preview it, double-click to send it live. Drag to reorder.
       <kbd>Ctrl</kbd><kbd>↓</kbd> and <kbd>Ctrl</kbd><kbd>↑</kbd> preview the next or previous item.</p>
@@ -100,6 +101,8 @@ export function createServicePanel(container, api) {
           <button type="button" class="icon-button small" data-move="-1" aria-label="Move up" ${index === 0 ? 'disabled' : ''}>↑</button>
           <button type="button" class="icon-button small" data-move="1" aria-label="Move down" ${index === service.items.length - 1 ? 'disabled' : ''}>↓</button>
           ${EDITABLE.has(item.type) ? '<button type="button" class="icon-button small" data-edit aria-label="Edit">✎</button>' : ''}
+          ${item.type === 'song' ? '<button type="button" class="icon-button small" data-arrangement aria-label="Song order and key" title="Song order and key for this service">♫</button>' : ''}
+          <button type="button" class="icon-button small${item.lookId ? ' has-look' : ''}" data-look aria-label="Look" title="Choose a look for this item">◐</button>
           <button type="button" class="icon-button small" data-duration aria-label="Set planned duration" title="Planned duration">◷</button>
           <button type="button" class="icon-button small" data-remove aria-label="Remove">×</button>
         </span>
@@ -128,6 +131,8 @@ export function createServicePanel(container, api) {
     if (event.target.closest('[data-edit-section]')) return api.renameSection(index)
     if (event.target.closest('[data-edit]')) return api.editEntry(index)
     if (event.target.closest('[data-duration]')) return api.setDuration(index)
+    if (event.target.closest('[data-look]')) return api.chooseLook(index)
+    if (event.target.closest('[data-arrangement]')) return api.setArrangement(index)
     if (event.target.closest('[data-preview]')) api.preview(index)
   })
   list.addEventListener('dblclick', event => {
@@ -173,6 +178,7 @@ export function createServicePanel(container, api) {
     if (event.target.closest('[data-add-media]')) api.addMedia()
     if (event.target.closest('[data-loop]')) api.openLoop()
     if (event.target.closest('[data-summary]')) api.openSummary()
+    if (event.target.closest('[data-print-sheets]')) api.openPrint()
     if (event.target.closest('[data-duplicate-service]')) api.duplicateService()
     if (event.target.closest('[data-save-template]')) api.saveTemplate()
     if (event.target.closest('[data-use-template]')) api.useTemplate(templateSelect.value)

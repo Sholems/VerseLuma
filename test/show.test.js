@@ -113,6 +113,8 @@ test('maps presentation keys to actions and leaves typing alone', () => {
   assert.equal(shortcutAction(key('ArrowDown', { ctrlKey: true })), 'next-item')
   assert.equal(shortcutAction(key('ArrowUp', { ctrlKey: true })), 'previous-item')
   assert.equal(shortcutAction(key('ArrowDown', { ctrlKey: true, target: { tagName: 'TEXTAREA' } })), null)
+  const activeInput = { tagName: 'INPUT' }
+  assert.equal(shortcutAction(key('b', { target: { tagName: 'BODY', ownerDocument: { activeElement: activeInput } } })), null)
 })
 
 test('normalizes saved style settings and migrates the old theme choice', () => {

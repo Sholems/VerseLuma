@@ -302,9 +302,13 @@ function parseEasyWorship(database, builder) {
     const text = texts.get(book.rowid)
     if (!text || !book.verse_info) continue
     const info = Buffer.from(book.verse_info)
+    // Some modules list every verse twice: their own text, then a KJV fallback. The first one is the version's own.
+    const seen = new Set()
     for (let index = 0; index + 8 <= info.length; index += 8) {
       const position = info.readUInt32LE(index)
       const key = info.readUInt32LE(index + 4)
+      if (seen.has(key)) continue
+      seen.add(key)
       const start = 1 + (position >>> 10)
       const verse = text.slice(start, start + (position & 0x3ff)).slice(1)
       // Some versions glue a verse number to the text after a psalm title ("A psalm of David. 1The LORD…").

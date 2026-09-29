@@ -41,7 +41,7 @@ async function waitForPages(predicate, timeoutMs = 15000) {
   throw new Error('Timed out waiting for the desktop application')
 }
 
-async function evaluate(page, expression) {
+async function protocolCall(page, method, params = {}) {
   const socket = new WebSocket(page.webSocketDebuggerUrl)
   await new Promise((resolvePromise, reject) => {
     socket.addEventListener('open', resolvePromise, { once: true })
@@ -59,11 +59,16 @@ async function evaluate(page, expression) {
     })
     socket.send(JSON.stringify({
       id,
-      method: 'Runtime.evaluate',
-      params: { expression, awaitPromise: true, returnByValue: true }
+      method,
+      params
     }))
   })
   socket.close()
+  return result
+}
+
+async function evaluate(page, expression) {
+  const result = await protocolCall(page, 'Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true })
   return result.value
 }
 
@@ -122,16 +127,33 @@ try {
   if (stopped !== 'Start listening') throw new Error(`Listening did not stop: ${stopped}`)
 
   await evaluate(operator, `(() => {
+    document.querySelector('.tab[data-tab="scripture"]').click()
     const input = document.querySelector('#referenceInput')
-    input.value = 'Romans 8:28'
-    input.dispatchEvent(new Event('input', { bubbles: true }))
-    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))
+    input.value = ''
+    input.focus()
   })()`)
+  await protocolCall(operator, 'Input.insertText', { text: 'Romans 8:28' })
+  const typedReference = await evaluate(operator, "document.querySelector('#referenceInput').value")
+  if (typedReference !== 'Romans 8:28') throw new Error(`Physical Scripture input was lost: ${typedReference}`)
+  await evaluate(operator, `document.querySelector('#referenceInput').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }))`)
   const searchPreview = await waitForEvaluation(operator, "document.querySelector('#detectedReference')?.textContent", value => value?.startsWith('Romans 8:28 ·'))
   if (!searchPreview?.startsWith('Romans 8:28 ·')) throw new Error(`Keyboard search did not preview Scripture: ${searchPreview}`)
   await evaluate(operator, `document.querySelector('#referenceInput').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', shiftKey: true, bubbles: true }))`)
   const searchLive = await waitForEvaluation(operator, "document.querySelector('#liveReference')?.textContent", value => value?.startsWith('Romans 8:28'))
   if (!searchLive?.startsWith('Romans 8:28')) throw new Error(`Shift+Enter did not send the preview live: ${searchLive}`)
+
+  const templateDialog = await evaluate(operator, `(() => {
+    document.querySelector('.tab[data-tab="service"]').click()
+    document.querySelector('[data-save-template]').click()
+    return { open: document.querySelector('#inputDialog').open, active: document.activeElement?.id }
+  })()`)
+  if (!templateDialog.open || templateDialog.active !== 'inputDialogValue') {
+    throw new Error(`Service template input was not focused immediately: ${JSON.stringify(templateDialog)}`)
+  }
+  await protocolCall(operator, 'Input.insertText', { text: 'Desktop smoke template' })
+  await evaluate(operator, "document.querySelector('#inputDialogForm').requestSubmit()")
+  const templateSaved = await waitForEvaluation(operator, "[...document.querySelectorAll('#serviceTemplate option')].some(option => option.textContent === 'Desktop smoke template')", Boolean)
+  if (!templateSaved) throw new Error('Typing and saving a service template did not work')
 
   await evaluate(operator, 'window.spokenWordDesktop.openOutput()')
   const outputPages = await waitForPages(items => items.some(page => page.url.endsWith('/output.html')))
