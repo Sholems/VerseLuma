@@ -144,7 +144,7 @@ function nextEntryTitle() {
 
 function sendStage() {
   if (!app.desktop?.isDesktop) return
-  app.desktop.sendToStage(buildStageFeed({
+  app.desktop.sendToStage({ ...buildStageFeed({
     live: app.show.live,
     liveSlide: app.show.liveSlide,
     mode: app.show.mode,
@@ -154,7 +154,7 @@ function sendStage() {
     timer: app.state.stageTimer,
     countdown: app.state.screenCountdown,
     chords: app.state.stageChords.show ? { ...app.state.stageChords, key: app.show.live?.playKey || app.state.stageChords.key } : null
-  }))
+  }), ...app.stageFeedExtras() })
 }
 
 async function renderScreens() {

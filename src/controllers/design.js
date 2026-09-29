@@ -23,7 +23,8 @@ export function register(context) {
     applySlideSettings: { get: () => applySlideSettings, enumerable: true },
     design: { get: () => design, set: value => { design = value }, enumerable: true },
     churchName: { get: () => churchName, enumerable: true },
-    setMediaBackgrounds: { get: () => setMediaBackgrounds, enumerable: true }
+    setMediaBackgrounds: { get: () => setMediaBackgrounds, enumerable: true },
+    saveSettings: { get: () => saveSettings, enumerable: true }
   })
 }
 
@@ -135,7 +136,7 @@ export function setupDesign() {
 // The look and the church's branding are kept in the browser's storage for a quick start, and in the app's data
 // folder too, because the browser's storage is not written to disk straight away and a power cut could lose it.
 function saveSettings() {
-  writeStore('settings', { style: app.state.style, branding: app.state.branding, looks: app.state.looks })
+  writeStore('settings', { style: app.state.style, branding: app.state.branding, looks: app.state.looks, stage: app.state.stageSettings })
 }
 
 function saveLooks() {

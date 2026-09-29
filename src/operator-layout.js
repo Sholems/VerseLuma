@@ -433,15 +433,12 @@ export function operatorLayout({ desktop, topbarLogo }) {
     <div class="editor-fields padded">
       <p class="hint first">The stage display faces the pastor and singers: the live slide in large print, what comes next, the time, a sermon timer and your messages.</p>
       <div class="stage-open-row"><span id="stageDialogStatus">The stage display is off.</span><button type="button" class="button" data-toggle-stage>Open stage display</button></div>
+      <div class="row stage-layout-row"><label class="field"><span class="field-label">Stage layout (when an item has no layout of its own)</span><select id="stageLayoutDefault"></select></label><button type="button" class="button" data-edit-layouts>Edit layouts…</button></div>
       <h3 class="dialog-section">Message to the pastor</h3>
-      <div class="template-list">
-        <button type="button" class="template" data-message="5 minutes left">5 minutes left</button>
-        <button type="button" class="template" data-message="2 minutes left">2 minutes left</button>
-        <button type="button" class="template" data-message="Please wrap up">Please wrap up</button>
-        <button type="button" class="template" data-message="Time is up">Time is up</button>
-        <button type="button" class="template" data-message="Please speak up">Speak up</button>
-      </div>
+      <div class="template-list" id="stageMessageTemplates"></div>
+      <div class="template-list recent-messages" id="stageMessageHistory"></div>
       <div class="row"><input id="stageMessageInput" maxlength="80" placeholder="Or type a message" autocomplete="off"><button type="button" class="button accent" data-send-message>Send</button></div>
+      <button type="button" class="link-button" data-save-message>Save this message for later</button>
       <label class="switch"><input type="checkbox" id="stageMessageFull"><span></span>Take over the full stage display</label>
       <button type="button" class="link-button danger" data-clear-message>Clear the message</button>
       <h3 class="dialog-section">For the band</h3>
@@ -456,7 +453,22 @@ export function operatorLayout({ desktop, topbarLogo }) {
         <button type="button" class="link-button danger" data-timer="stop">Stop</button>
       </div>
       <label class="switch"><input type="checkbox" id="stageTimerFull"><span></span>Show the timer full screen on the stage display</label>
+      <h3 class="dialog-section">Notes for the whole service</h3>
+      <label class="field"><span class="field-label">Shown in the stage display's notes box, under any notes for the item that is live</span><textarea id="stageGeneralNotes" rows="3" maxlength="2000" placeholder="e.g. Communion after the sermon; choir sings the closing song"></textarea></label>
     </div>
+  </dialog>
+
+  <dialog id="itemOptionsDialog" class="dialog">
+    <form class="editor-form">
+      <header><h2>Item options · <span data-item-title></span></h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></header>
+      <div class="editor-fields padded">
+        <label class="field"><span class="field-label">Look on the projector</span><select name="lookId"></select></label>
+        <label class="field"><span class="field-label">Stage display layout</span><select name="stageLayoutId"></select></label>
+        <label class="field"><span class="field-label">Stage notes — seen only on the stage display while this item is live</span><textarea name="stageNotes" rows="4" maxlength="2000" placeholder="Cues for the pastor, singers or band"></textarea></label>
+        <label class="switch"><input type="checkbox" name="stageOnly"><span></span>Stage display only — a private slide the congregation does not see</label>
+      </div>
+      <footer class="dialog-foot"><span class="spacer"></span><button type="button" class="button" data-close>Cancel</button><button type="submit" class="button accent">Save</button></footer>
+    </form>
   </dialog>
 
   <dialog id="screensDialog" class="dialog">

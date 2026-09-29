@@ -28,7 +28,8 @@ export function register(context) {
     previewServiceItem: { get: () => previewServiceItem, enumerable: true },
     stepService: { get: () => stepService, enumerable: true },
     describeEntry: { get: () => describeEntry, enumerable: true },
-    flashTab: { get: () => flashTab, enumerable: true }
+    flashTab: { get: () => flashTab, enumerable: true },
+    refreshServiceEntry: { get: () => refreshServiceEntry, enumerable: true }
   })
 }
 
@@ -123,19 +124,7 @@ export function setupEntryEditor() {
       updateService(service => { service.items[index].plannedMinutes = minutes })
     },
     editEntry: index => openEntryEditor(currentService().items[index].type, index),
-    chooseLook: async index => {
-      const entry = currentService().items[index]
-      const song = entry.type === 'song' ? app.state.songs.find(item => item.id === entry.songId) : null
-      const songLook = findLook(app.state.looks, song?.lookId)
-      const options = [['', songLook ? `The song's look (${songLook.name})` : 'The everyday design'], ...app.state.looks.map(look => [look.id, look.name])]
-      const value = await app.askChoice({
-        title: 'Look for this item', label: 'Show it with', options, value: findLook(app.state.looks, entry.lookId) ? entry.lookId : '',
-        hint: app.state.looks.length ? '' : 'Save a look in the Design tab first (Looks → Save current design).'
-      })
-      if (value === null) return
-      updateService(service => { service.items[index].lookId = value || undefined })
-      refreshServiceEntry(entry.id)
-    },
+    chooseLook: index => app.openItemOptions(index),
     setArrangement: index => openArrangementDialog(index),
     renameSection: async index => {
       const entry = currentService().items[index]
@@ -379,6 +368,8 @@ function describeEntry(entry) {
   if (entry.type === 'song' && entry.playKey) extras.push(`in ${entry.playKey}`)
   const look = findLook(app.state.looks, entry.lookId)
   if (look) extras.push(`◐ ${look.name}`)
+  if (entry.stageOnly) extras.push('stage only')
+  if (entry.stageNotes) extras.push('stage notes')
   return extras.length ? { ...described, detail: [described.detail, ...extras].filter(Boolean).join(' · ') } : described
 }
 

@@ -46,7 +46,7 @@ export function setupSharing() {
 }
 
 function webFeed() {
-  const current = app.show.mode === 'content' ? slideSummary(app.show.liveSlide && {
+  const current = app.show.mode === 'content' && !app.isPrivateLive() ? slideSummary(app.show.liveSlide && {
     ...app.show.liveSlide,
     translation: app.show.live?.kind === 'scripture' ? translationInfo(app.show.live.translation).abbreviation : undefined
   }, app.show.live) : null

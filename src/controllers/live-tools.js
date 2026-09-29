@@ -253,6 +253,7 @@ function stopCountdownScreen() {
 
 function setStageMessage(text) {
   app.state.stageMessage = text ? { id: Date.now(), text, fullScreen: app.$('#stageMessageFull').checked } : null
+  if (text) app.rememberStageMessage(text)
   app.sendStage()
   renderChips()
 }

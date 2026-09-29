@@ -30,6 +30,7 @@ import * as sharing from './controllers/sharing.js'
 import * as follow from './controllers/follow.js'
 import * as media from './controllers/media.js'
 import * as voice from './controllers/voice.js'
+import * as stageTools from './controllers/stage.js'
 
 // ——— The shared app: how the controllers in src/controllers/ reach each other and this file ———
 // Every property is a live getter, so values created later in start-up are always current.
@@ -62,6 +63,7 @@ service.register(app)
 scripture.register(app)
 design.register(app)
 voice.register(app)
+stageTools.register(app)
 outputs.register(app)
 liveTools.register(app)
 toast.register(app)
@@ -139,6 +141,7 @@ const state = {
   stageChords: { show: false, key: '' },
   looks: readStoredLooks(),
   stream: readStreamSettings(),
+  stageSettings: stageTools.readStoredStageSettings(),
   streamOpen: false,
   usage: normalizeUsage(null),
   videoKey: null,
@@ -168,7 +171,7 @@ const ui = {
   slideStrip: $('#slideStrip'), outputStatus: $('#outputStatus'), projectorDot: $('#projectorDot'),
   engine: $('#engine'), shortcutsDialog: $('#shortcutsDialog'), versionsDialog: $('#versionsDialog'), alertDialog: $('#alertDialog'), countdownDialog: $('#countdownDialog'), loopDialog: $('#loopDialog'), summaryDialog: $('#summaryDialog'), phoneDialog: $('#phoneDialog'),
   choiceDialog: $('#choiceDialog'), arrangementDialog: $('#arrangementDialog'), printDialog: $('#printDialog'), usageDialog: $('#usageDialog'),
-  stageDialog: $('#stageDialog'), screensDialog: $('#screensDialog'), songDialog: $('#songDialog'), textDialog: $('#textDialog'), migrationDialog: $('#migrationDialog'), inputDialog: $('#inputDialog'), voiceLogDialog: $('#voiceLogDialog'), addToService: $('#addToService')
+  stageDialog: $('#stageDialog'), screensDialog: $('#screensDialog'), songDialog: $('#songDialog'), textDialog: $('#textDialog'), migrationDialog: $('#migrationDialog'), inputDialog: $('#inputDialog'), voiceLogDialog: $('#voiceLogDialog'), itemOptionsDialog: $('#itemOptionsDialog'), addToService: $('#addToService')
 }
 ui.autoMode.value = state.autoMode
 
@@ -373,7 +376,9 @@ function refreshShow(change) {
   if (change === 'live') {
     app.updateVideoControls()
     app.updateFollow()
-    const payload = payloadFor(show.mode, show.mode === 'content' ? show.liveSlide : null, show.live?.translation, show.live)
+    const payload = app.isPrivateLive()
+      ? payloadFor('clear', null, null, null)
+      : payloadFor(show.mode, show.mode === 'content' ? show.liveSlide : null, show.live?.translation, show.live)
     liveStage.render(payload)
     sendToOutput(payload)
     app.sendStage()
@@ -382,6 +387,7 @@ function refreshShow(change) {
     ui.liveReference.textContent = show.mode !== 'content' ? labels[show.mode]
       : liveSlide.kind === 'scripture' ? liveSlide.reference
         : liveSlide.label && liveSlide.label !== show.live.title ? `${show.live.title} — ${liveSlide.label}` : show.live.title
+    if (app.isPrivateLive()) ui.liveReference.textContent += ' · stage display only'
     ui.liveMeta.textContent = show.mode === 'content' ? slideCountLabel(show.live) : ''
     ui.liveTally.classList.toggle('on-air', show.mode === 'content')
     for (const button of document.querySelectorAll('.mode-button')) button.classList.toggle('active', button.dataset.mode === show.mode)
@@ -449,8 +455,13 @@ function renderVoiceConfidence() {
 function goLive(index) {
   app.cancelCountdown()
   state.liveOrigin = Date.now()
-  if (!show.goLive(index)) return
+  // Record which service item is going live before the screens refresh, so "next" is worked out from it.
+  const previousEntryId = state.liveEntryId
   state.liveEntryId = state.previewEntryId
+  if (!show.goLive(index)) {
+    state.liveEntryId = previousEntryId
+    return
+  }
   if (show.live.kind === 'scripture') app.rememberRecent(show.live.parsed, show.live.translation)
   servicePanel.render()
   songsPanel.render()
@@ -529,6 +540,7 @@ liveTools.setupCountdownScreen()
 // ——— Stage messages and the sermon timer ——— (src/controllers/live-tools.js)
 
 liveTools.setupStageMessages()
+stageTools.setupStage()
 
 // ——— Screens ——— (src/controllers/outputs.js)
 
@@ -631,6 +643,7 @@ const storesReady = Promise.all([readStore('songs', []), readStore('services', n
     app.applySlideSettings()
     app.design.update({ style: state.style })
   }
+  if (settings?.stage) app.setStageSettings(settings.stage, { save: false })
   if (Array.isArray(settings?.looks) && JSON.stringify(normalizeLooks(settings.looks)) !== JSON.stringify(state.looks)) {
     changed = true
     state.looks = normalizeLooks(settings.looks)
