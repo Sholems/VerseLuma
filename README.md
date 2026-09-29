@@ -5,13 +5,14 @@ VerseLuma (formerly Spoken Word Presenter) is a Windows desktop application for 
 ## Current features
 
 - **Stage display** for the pastor and singers: the live slide in large print, what comes next, the time, a sermon timer (counting down or up, red when over) and messages from the operator such as “5 minutes left”. A message or timer can take over the full stage screen when it needs the minister's attention
+- **Configurable stage layouts** for worship, preaching, announcements and conferences, with private notes, stage-only slides and reusable minister messages
 - **Reusable alerts** that scroll along the bottom of the projector without interrupting it, even over a black screen. Built-in quick templates cover the nursery, vehicles and ushers, and churches can save their own recurring announcements or add them to a service
 - **Countdown screen** before the service: count down for a number of minutes or to a clock time
 - **Two Bible versions side by side**, such as KJV with WEB or an imported version (Design → Second version beside it)
 - **Screens**: choose which screen shows the projector and which the stage display, and flash each screen’s number to tell them apart
 - **Order of service**: schedule a dated service with a start time and notes; arrange songs, scripture and text slides under named sections; set planned durations; drag to reorder; duplicate it or save it as a reusable template. Ctrl+↓ and Ctrl+↑ move through presentable items while section headings are skipped
 - **Song library**: starts with a small public-domain and CC0 hymnal. Type or paste lyrics with Verse, Chorus and Bridge labels (a label on its own repeats that section), search by title or words, and import SongSelect or plain text files. Credits and CCLI numbers show on the first slide
-- **EasyWorship migration assistant**: scan an EasyWorship profile, preview its songs and media, then copy selected content into VerseLuma without modifying the source profile
+- **EasyWorship migration assistant**: scan an EasyWorship profile, preview its songs and media, then copy selected content into VerseLuma without modifying the source profile. Large libraries are parsed in a separate process and 64-bit EasyWorship identifiers are supported
 - **Friendly scripture search**: suggestions as you type ("jo" offers Joshua, Job, Joel, Jonah, John and 1–3 John), chapters and verses with a preview of the text, and search by words ("lord is my shepherd"). Or browse book → chapter → verse with colour-coded book tiles. Recent passages are one click away
 - **Bible versions**: KJV, World English Bible (WEB) and American Standard Version (ASV) are built in. Import other versions your church is licensed to use (such as NKJV, NIV or NLT) from EasyWorship (.ewb), e-Sword, MySword, MyBible, Zefania or OSIS XML, USFM, or text/CSV/JSON files
 - **Read on**: press → at the end of a passage to carry on to the next verse
@@ -19,7 +20,10 @@ VerseLuma (formerly Spoken Word Presenter) is a Windows desktop application for 
 - **Slides**: long passages are split into readable slides (automatically, or 1, 2 or 3 verses each), stepped with the arrow keys
 - **Keyboard control**: Enter to go live, arrows to step, B for black, C to clear the text, L for the logo screen, Ctrl+F to search, ? for the full list. Shortcuts also work while the projector window is selected
 - **Backgrounds**: nine built-in designs, including a slowly moving Aurora, plus your own pictures and looping videos, with a darkening control for readability
-- **Text styling**: separate body and heading fonts, independent colours for body text, titles, references and verse numbers, six text effects, alignment, bold, verse numbers and reference placement. Text shrinks automatically so it always fits
+- **Premium text styling**: separate body and heading fonts, independent colours, adjustable outline and shadow, line spacing, letter spacing, safe margins, quick presets and Adaptive Readability. Text shrinks automatically so it always fits
+- **Broadcast lower thirds**: four saved designs for scripture, lyrics and service text, with accent colour, opacity, safe margins and chroma-key output for OBS or vMix
+- **Voice confidence and corrections**: confidence-aware triggering, spoken corrections and an operator detection log make uncertain references easier to diagnose and recover
+- **Fast local library search** backed by SQLite, with automatic migration from earlier VerseLuma JSON data
 - Smooth crossfades between slides, backgrounds and screen modes
 - Offline spoken Bible-reference recognition, with manual search always available
 - Selectable microphone, USB interface or mixer input with a live level meter
@@ -52,6 +56,12 @@ Only one copy of the app runs at a time; opening it again brings the running cop
 Open **Songs** and choose **EasyWorship migration…**. VerseLuma looks in the standard public EasyWorship documents folder, or you can choose a profile folder yourself. Review the detected song and media totals, select what to copy, and start the migration. EasyWorship's databases and media are read only; VerseLuma writes imported content to its own library.
 
 Close EasyWorship before migrating so its song databases are not locked. VerseLuma currently imports the song library and supported image or video resources. Existing EasyWorship schedules and presentation themes remain in EasyWorship.
+
+## OBS, vMix and NDI
+
+Open **Screens → Livestream window**, choose a lower-third design and key colour, then open the livestream window. In OBS, capture that window and add a Chroma Key filter. In vMix, add it using Local Desktop Capture and apply Colour Key.
+
+For an NDI workflow, install NDI Tools and publish the display containing the VerseLuma Livestream window with NDI Screen Capture. OBS receives it through the DistroAV NDI Source plugin; vMix receives it through **Add Input → NDI**. Direct transparent NDI output is reserved for the optional native sender component because it requires the NDI 6 runtime and separate SDK distribution terms.
 
 ## Bible versions
 

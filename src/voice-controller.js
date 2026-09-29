@@ -5,7 +5,7 @@ import {
   getAudioErrorMessage
 } from './audio-input.js'
 import { OfflineRecognitionController } from './offline-recognition.js'
-import { TranscriptDetector, findCompleteReference, findSettledReference } from './transcript-detector.js'
+import { TranscriptDetector, findCompleteDetection, findSettledDetection } from './transcript-detector.js'
 import { VoskRecognitionController, loadVoskModel } from './vosk-recognition.js'
 
 const escapeHtml = value => String(value).replace(/[&<>"']/g, character => ({
@@ -18,7 +18,8 @@ export function createVoiceController({
   getCurrentPassage,
   getPreviewReference,
   normalizeReference,
-  onDetected,
+  // onDetection(detection, { source, words, text }) judges a detection and shows it (see controllers/voice.js).
+  onDetection,
   onListeningChange = () => {},
   onSamples = () => {},
   storage = globalThis.localStorage,
@@ -45,14 +46,14 @@ export function createVoiceController({
     state.partialTimer = null
   }
 
-  function showPartialReference(parsed) {
-    if (parsed && normalizeReference(parsed) !== getPreviewReference()) onDetected(parsed)
+  function showPartialReference(found, text, source) {
+    if (found?.reference && normalizeReference(found.reference) !== getPreviewReference()) onDetection(found, { source, text })
   }
 
-  function detect(text) {
-    const parsed = state.detector.push(text, getCurrentPassage())
-    if (!parsed || normalizeReference(parsed) === getPreviewReference()) return false
-    return onDetected(parsed)
+  function detect(text, words = null) {
+    const found = state.detector.pushDetailed(text, getCurrentPassage())
+    if (!found) return false
+    return onDetection(found, { source: 'final', words, text })
   }
 
   function setupBrowserRecognition() {
@@ -97,23 +98,23 @@ export function createVoiceController({
   async function setupVoskRecognition() {
     ui.transcript.textContent = 'Loading the offline speech model…'
     const controller = new VoskRecognitionController({
-      onTranscript: text => {
+      onTranscript: (text, words) => {
         clearPartialTimer()
         state.partialText = ''
         state.transcript = `${state.transcript} ${text}`.trim().slice(-700)
         showTranscript()
-        detect(text)
+        detect(text, words)
       },
       onPartial: text => {
         const changed = text !== state.partialText
         state.partialText = text
         if (changed) clearPartialTimer()
         showTranscript(text)
-        showPartialReference(findCompleteReference(text))
+        showPartialReference(findCompleteDetection(text), text, 'partial')
         if (text && changed) {
           state.partialTimer = globalThis.setTimeout(() => {
             state.partialTimer = null
-            showPartialReference(findSettledReference(text))
+            showPartialReference(findSettledDetection(text), text, 'settled')
           }, 900)
         }
       },

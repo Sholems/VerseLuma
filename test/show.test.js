@@ -128,9 +128,36 @@ test('normalizes saved style settings and migrates the old theme choice', () => 
   assert.equal(style.verseNumbers, false)
   assert.equal(style.dim, 0)
   assert.equal(style.referenceColor, 'auto')
+  assert.equal(style.outlineSize, 4)
+  assert.equal(style.outlineColor, '#000000')
+  assert.equal(style.shadowBlur, 20)
+  assert.equal(style.shadowDistance, 8)
+  assert.equal(style.shadowAngle, 90)
+  assert.equal(style.shadowOpacity, 70)
   assert.equal(normalizeStyle({ referenceColor: '#12abEF', titleColor: 'not-a-colour' }).referenceColor, '#12abef')
   assert.equal(normalizeStyle({ referenceColor: '#12abEF', titleColor: 'not-a-colour' }).titleColor, 'auto')
   assert.equal(normalizeStyle({ headingFont: 'garamond' }).headingFont, 'garamond')
+})
+
+test('bounds advanced outline and shadow controls', () => {
+  const style = normalizeStyle({
+    outlineSize: 99,
+    outlineColor: '#ABCDEF',
+    outlineOpacity: -10,
+    shadowBlur: 99,
+    shadowDistance: -3,
+    shadowAngle: 999,
+    shadowColor: 'not-a-colour',
+    shadowOpacity: 150
+  })
+  assert.equal(style.outlineSize, 12)
+  assert.equal(style.outlineColor, '#abcdef')
+  assert.equal(style.outlineOpacity, 0)
+  assert.equal(style.shadowBlur, 40)
+  assert.equal(style.shadowDistance, 0)
+  assert.equal(style.shadowAngle, 360)
+  assert.equal(style.shadowColor, '#000000')
+  assert.equal(style.shadowOpacity, 100)
 })
 
 test('resolves backgrounds and text colour', () => {

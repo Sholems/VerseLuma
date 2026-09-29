@@ -24,6 +24,10 @@ function render(payload) {
   document.body.style.setProperty('--key', STREAM_KEY_COLORS[settings.key])
   document.body.style.setProperty('--size', `${STREAM_SIZES[settings.size]}px`)
   document.body.style.setProperty('--font', fontStack(payload.style?.font))
+  document.body.style.setProperty('--accent', settings.accentColor)
+  document.body.style.setProperty('--band-opacity', String(settings.bandOpacity / 100))
+  document.body.style.setProperty('--safe-margin', `${settings.safeMargin}px`)
+  for (const template of ['classic', 'broadcast', 'minimal', 'glass']) document.body.classList.toggle(`template-${template}`, settings.template === template)
   document.body.classList.toggle('top', settings.position === 'top')
   document.body.classList.toggle('no-band', !settings.band)
   hint.hidden = true

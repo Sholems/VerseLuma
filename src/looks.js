@@ -4,7 +4,7 @@
 import { normalizeStyle } from './look.js'
 
 const MAX_LOOKS = 60
-const SLIDE_SETTINGS = ['versesPerSlide', 'secondVersion']
+const SLIDE_SETTINGS = ['versesPerSlide', 'secondVersion', 'maxLines']
 const makeId = () => `look-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 
 export function newLook(name, style) {

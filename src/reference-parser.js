@@ -58,10 +58,22 @@ function withSoundAlikes(alias) {
   )
 }
 
+// Books that come in numbered pairs are often cited without "first" or "second" ("Corinthians thirteen").
+// The chapter usually decides which one is meant; when both have it, the sermon's context decides later.
+const AMBIGUOUS_BOOKS = {
+  samuel: ['1 Samuel', '2 Samuel'], kings: ['1 Kings', '2 Kings'], chronicles: ['1 Chronicles', '2 Chronicles'],
+  corinthians: ['1 Corinthians', '2 Corinthians'], thessalonians: ['1 Thessalonians', '2 Thessalonians'],
+  timothy: ['1 Timothy', '2 Timothy'], peter: ['1 Peter', '2 Peter']
+}
+const CHAPTER_COUNTS = new Map(BOOK_DATA.map(([canonical, chapters]) => [canonical, chapters]))
+
 // Aliases as word lists, longest first so "1 john" wins over "john" at the same position.
-const ALIASES = BOOK_DATA
-  .flatMap(([canonical, chapters, aliases]) => aliases.flatMap(alias => withSoundAlikes(alias).map(words => ({ canonical, chapters, alias, words }))))
-  .sort((a, b) => b.words.length - a.words.length)
+const ALIASES = [
+  ...BOOK_DATA.flatMap(([canonical, chapters, aliases]) => aliases.flatMap(alias => withSoundAlikes(alias).map(words => ({ canonical, chapters, alias, words, soundAlike: words.join(' ') !== alias })))),
+  ...Object.entries(AMBIGUOUS_BOOKS).flatMap(([alias, candidates]) => withSoundAlikes(alias).map(words => ({
+    canonical: candidates[0], candidates, chapters: Math.max(...candidates.map(name => CHAPTER_COUNTS.get(name))), alias, words, soundAlike: words.join(' ') !== alias
+  })))
+].sort((a, b) => b.words.length - a.words.length)
 
 const UNITS = new Map(['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'].map((word, value) => [word, value]))
 const TEENS = new Map(['ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'].map((word, index) => [word, index + 10]))
@@ -175,7 +187,7 @@ function readReferenceAfterBook(tokens, index, book) {
   // "Jude verse three" — single-chapter books are often cited by verse alone.
   if (book.chapters === 1 && !saidChapter && VERSE_WORDS.has(tokens[position])) {
     const verses = readVerseRange(tokens, position + 1, { implicitRange: tokens[position] === 'verses' })
-    return verses && { chapter: 1, ...verses }
+    return verses && { chapter: 1, ...verses, saidChapter, saidVerse: true }
   }
 
   const chapter = readNumber(tokens, position)
@@ -184,17 +196,18 @@ function readReferenceAfterBook(tokens, index, book) {
 
   let versePosition = tokens[position] === 'from' && VERSE_WORDS.has(tokens[position + 1]) ? position + 1 : position
   const implicitRange = tokens[versePosition] === 'verses'
-  if (VERSE_WORDS.has(tokens[versePosition])) versePosition++
+  const saidVerse = VERSE_WORDS.has(tokens[versePosition])
+  if (saidVerse) versePosition++
   const verses = readVerseRange(tokens, versePosition, { implicitRange })
 
   if (!verses && book.chapters === 1 && !saidChapter && chapter.value > 1) {
     // "Jude 3" means Jude 1:3.
     if (chapter.value > MAX_VERSE) return null
-    return { chapter: 1, startVerse: chapter.value, endVerse: chapter.value, next: chapter.next }
+    return { chapter: 1, startVerse: chapter.value, endVerse: chapter.value, next: chapter.next, saidChapter, saidVerse: false }
   }
   if (chapter.value > book.chapters) return null
-  if (!verses) return { chapter: chapter.value, startVerse: 1, endVerse: null, next: chapter.next }
-  return { chapter: chapter.value, ...verses }
+  if (!verses) return { chapter: chapter.value, startVerse: 1, endVerse: null, next: chapter.next, saidChapter, saidVerse: false }
+  return { chapter: chapter.value, ...verses, saidChapter, saidVerse }
 }
 
 function toResult({ book, chapter, startVerse, endVerse }) {
@@ -214,7 +227,12 @@ export function findReferencesInTokens(tokens) {
     const afterBook = index + alias.words.length
     const parsed = readReferenceAfterBook(tokens, afterBook, alias)
     if (parsed) {
-      found.push({ ...toResult({ book: alias.canonical, ...parsed }), start: index, end: parsed.next })
+      // For "Corinthians 15", only 1 Corinthians has the chapter; for "Corinthians 13" both do.
+      const candidates = alias.candidates?.filter(name => parsed.chapter <= CHAPTER_COUNTS.get(name)) || null
+      const book = candidates?.[0] || alias.canonical
+      // How it was heard, for judging how sure the detection is (removed from the plain result).
+      const meta = { heard: alias.words.join(' '), soundAlike: alias.soundAlike, saidChapter: parsed.saidChapter, saidVerse: parsed.saidVerse, ...(candidates?.length > 1 ? { candidates } : {}) }
+      found.push({ ...toResult({ book, ...parsed }), start: index, end: parsed.next, meta })
       index = parsed.next - 1
     } else {
       index = afterBook - 1
@@ -255,7 +273,7 @@ export function findRelativeVersesInTokens(tokens, current, { requireLead = fals
 
 function withoutPosition(match) {
   if (!match) return null
-  const { start, end, ...reference } = match
+  const { start, end, meta, ...reference } = match
   return reference
 }
 

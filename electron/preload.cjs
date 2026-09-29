@@ -73,6 +73,8 @@ contextBridge.exposeInMainWorld('spokenWordDesktop', {
   },
   readStore: name => ipcRenderer.invoke('store:read', name),
   writeStore: (name, data) => ipcRenderer.invoke('store:write', name, data),
+  searchLibrary: (query, options) => ipcRenderer.invoke('library:search', query, options),
+  storeInfo: () => ipcRenderer.invoke('store:info'),
   listBibles: () => ipcRenderer.invoke('bibles:list'),
   loadBible: id => ipcRenderer.invoke('bibles:load', id),
   importBible: () => ipcRenderer.invoke('bibles:import'),

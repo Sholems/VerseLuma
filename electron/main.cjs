@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, protocol, screen, session } = require('electron')
+const { app, BrowserWindow, dialog, ipcMain, protocol, screen, session, utilityProcess } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 const { Readable } = require('node:stream')
@@ -6,16 +6,16 @@ const { fileURLToPath } = require('node:url')
 const { BackgroundLibrary, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, CONVERT_VIDEO_EXTENSIONS } = require('./background-library.cjs')
 const { fileResponse } = require('./file-response.cjs')
 const { BibleLibrary } = require('./bible-library.cjs')
-const { JsonStore } = require('./json-store.cjs')
+const { SqliteStore } = require('./sqlite-store.cjs')
 const { describeDisplays, pickDisplay } = require('./screens.cjs')
-const { readEasyWorshipSongs } = require('./easyworship-songs.cjs')
-const { collectResourceFiles, findEasyWorshipProfiles } = require('./easyworship-migration.cjs')
+const { collectResourceFiles } = require('./easyworship-migration.cjs')
 const { PresentationServer } = require('./web-server.cjs')
 const { MediaStore, exportPowerPoint, importKind, IMAGE_EXTENSIONS: MEDIA_IMAGE_EXTENSIONS, VIDEO_EXTENSIONS: MEDIA_VIDEO_EXTENSIONS } = require('./media-store.cjs')
 const { OfflineSpeechService } = require('./offline-speech.cjs')
 const { AppLogger } = require('./app-logger.cjs')
 const { readSongSources } = require('./song-import.cjs')
 const { createBackup, planBackup, readBackupManifest, restoreBackup } = require('./backup.cjs')
+const { UtilityClient } = require('./utility-client.cjs')
 
 const VOSK_MODEL_SCHEME = 'vosk-model'
 const MEDIA_SCHEME = 'sw-media'
@@ -80,7 +80,8 @@ let stagePayload = null
 let speechService = null
 let backgroundLibrary = null
 let bibleLibrary = null
-let jsonStore = null
+let dataStore = null
+let easyWorshipWorker = null
 let webServer = null
 let mediaStore = null
 let logger = { info() {}, error() {} }
@@ -217,16 +218,16 @@ function registerBackgroundHandlers() {
     if (!fromOperator(event)) throw new Error('Bibles are managed from the operator window.')
     return bibleLibrary.remove(id)
   })
-  ipcMain.handle('easyworship:scan', (event, requestedRoot) => {
+  ipcMain.handle('easyworship:scan', async (event, requestedRoot) => {
     if (!fromOperator(event)) throw new Error('EasyWorship migration is managed from the operator window.')
     const root = requestedRoot || path.join(process.env.PUBLIC || path.parse(app.getPath('userData')).root, 'Documents', 'Softouch', 'Easyworship')
-    return rememberEasyWorshipProfiles(findEasyWorshipProfiles(root))
+    return rememberEasyWorshipProfiles(await easyWorshipWorker.request('scan', { root }))
   })
   ipcMain.handle('easyworship:choose-folder', async event => {
     if (!fromOperator(event)) throw new Error('EasyWorship migration is managed from the operator window.')
     const result = await dialog.showOpenDialog(operatorWindow, { title: 'Choose the EasyWorship profile folder', properties: ['openDirectory'] })
     if (result.canceled) return null
-    return { root: result.filePaths[0], profiles: rememberEasyWorshipProfiles(findEasyWorshipProfiles(result.filePaths[0])) }
+    return { root: result.filePaths[0], profiles: rememberEasyWorshipProfiles(await easyWorshipWorker.request('scan', { root: result.filePaths[0] })) }
   })
   ipcMain.handle('easyworship:import-profile', async (event, songsDb, options = {}) => {
     if (!fromOperator(event)) throw new Error('EasyWorship migration is managed from the operator window.')
@@ -235,7 +236,7 @@ function registerBackgroundHandlers() {
     if (!profile || path.basename(source).toLowerCase() !== 'songs.db' || !fs.existsSync(path.join(path.dirname(source), 'SongWords.db'))) throw new Error('Scan and choose a valid EasyWorship profile first.')
     const profileRoot = profile.profileRoot
     const result = { songs: [], mediaEntries: [], backgrounds: null, errors: [], resourceCount: 0 }
-    if (options.songs !== false) result.songs = readEasyWorshipSongs(source)
+    if (options.songs !== false) result.songs = await easyWorshipWorker.request('songs', { songsDb: source })
     const resources = collectResourceFiles(profileRoot).slice(0, 2000)
     result.resourceCount = resources.length
     if (options.backgrounds) {
@@ -344,7 +345,9 @@ function registerBackgroundHandlers() {
   let pendingRestore = null
   ipcMain.handle('backup:plan', (event, options = {}) => {
     if (!fromOperator(event)) throw new Error('Backups are managed from the operator window.')
-    return planBackup(app.getPath('userData'), { includeMedia: options.includeMedia !== false }).then(({ bytes, mediaBytes }) => ({ bytes, mediaBytes }))
+    return dataStore.exportSnapshots()
+      .then(() => planBackup(app.getPath('userData'), { includeMedia: options.includeMedia !== false }))
+      .then(({ bytes, mediaBytes }) => ({ bytes, mediaBytes }))
   })
   ipcMain.handle('backup:create', async (event, options = {}) => {
     if (!fromOperator(event)) throw new Error('Backups are managed from the operator window.')
@@ -356,6 +359,7 @@ function registerBackgroundHandlers() {
     })
     if (result.canceled || !result.filePath) return null
     const localSettings = options.localSettings && typeof options.localSettings === 'object' ? options.localSettings : {}
+    await dataStore.exportSnapshots()
     const manifest = await createBackup(app.getPath('userData'), result.filePath, {
       includeMedia: options.includeMedia !== false,
       localSettings,
@@ -384,6 +388,7 @@ function registerBackgroundHandlers() {
     const file = pendingRestore
     pendingRestore = null
     const result = await restoreBackup(app.getPath('userData'), file, { onProgress: percent => event.sender.send('backup:progress', percent) })
+    await dataStore.resetFromSnapshots()
     logger.info('backup.restored', { from: path.basename(file) })
     return { localSettings: result.localSettings, safetyFolder: result.safetyFolder, manifest: result.manifest }
   })
@@ -437,11 +442,20 @@ function registerBackgroundHandlers() {
   })
   ipcMain.handle('store:read', (event, name) => {
     if (!fromOperator(event)) throw new Error('Only the operator window can read saved data.')
-    return jsonStore.read(name)
+    return dataStore.read(name)
   })
   ipcMain.handle('store:write', (event, name, data) => {
     if (!fromOperator(event)) throw new Error('Only the operator window can save data.')
-    return jsonStore.write(name, data)
+    return dataStore.write(name, data)
+  })
+  // Full-text search across songs, services, templates, service items, announcements and scripture history.
+  ipcMain.handle('library:search', (event, query, options = {}) => {
+    if (!fromOperator(event)) throw new Error('Only the operator window can search the library.')
+    return dataStore.search(String(query || '').slice(0, 200), { limit: options.limit, kinds: Array.isArray(options.kinds) ? options.kinds : undefined })
+  })
+  ipcMain.handle('store:info', event => {
+    if (!fromOperator(event)) throw new Error('Only the operator window can inspect saved data.')
+    return dataStore.info()
   })
   // Lets the operator keep control with the keyboard even when the projector or stage window has focus.
   ipcMain.on('presenter:control', (event, action) => {
@@ -646,11 +660,16 @@ app.whenReady().then(() => {
   backgroundLibrary = new BackgroundLibrary(path.join(app.getPath('userData'), 'backgrounds'))
   mediaStore = new MediaStore(path.join(app.getPath('userData'), 'media'))
   bibleLibrary = new BibleLibrary(path.join(app.getPath('userData'), 'bibles'))
-  jsonStore = new JsonStore(app.getPath('userData'))
+  dataStore = new SqliteStore(app.getPath('userData'))
+  easyWorshipWorker = new UtilityClient({ fork: (...arguments_) => utilityProcess.fork(...arguments_), modulePath: path.join(__dirname, 'easyworship-worker.cjs') })
   const runningMarker = path.join(app.getPath('userData'), 'running.flag')
   wasRunning = fs.existsSync(runningMarker)
   fs.writeFileSync(runningMarker, String(Date.now()))
-  app.on('will-quit', () => fs.rmSync(runningMarker, { force: true }))
+  app.on('will-quit', () => {
+    fs.rmSync(runningMarker, { force: true })
+    try { dataStore?.close() } catch {}
+    easyWorshipWorker?.stop()
+  })
   ipcMain.handle('session:status', event => {
     if (!fromOperator(event)) throw new Error('Only the operator window can recover the session.')
     return { wasRunning }

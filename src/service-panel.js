@@ -102,7 +102,7 @@ export function createServicePanel(container, api) {
           <button type="button" class="icon-button small" data-move="1" aria-label="Move down" ${index === service.items.length - 1 ? 'disabled' : ''}>↓</button>
           ${EDITABLE.has(item.type) ? '<button type="button" class="icon-button small" data-edit aria-label="Edit">✎</button>' : ''}
           ${item.type === 'song' ? '<button type="button" class="icon-button small" data-arrangement aria-label="Song order and key" title="Song order and key for this service">♫</button>' : ''}
-          <button type="button" class="icon-button small${item.lookId ? ' has-look' : ''}" data-look aria-label="Look" title="Choose a look for this item">◐</button>
+          <button type="button" class="icon-button small${item.lookId || item.stageLayoutId || item.stageNotes || item.stageOnly ? ' has-look' : ''}" data-look aria-label="Item options" title="Look, stage layout, stage notes and private slide">◐</button>
           <button type="button" class="icon-button small" data-duration aria-label="Set planned duration" title="Planned duration">◷</button>
           <button type="button" class="icon-button small" data-remove aria-label="Remove">×</button>
         </span>

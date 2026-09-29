@@ -50,6 +50,16 @@ function column(row, ...names) {
   return ''
 }
 
+function allRows(database, sql) {
+  const statement = database.prepare(sql)
+  statement.setReadBigInts(true)
+  return statement.all()
+}
+
+function identifier(value) {
+  return value === null || value === undefined ? '' : String(value)
+}
+
 // songsDbPath is Songs.db; SongWords.db is expected beside it.
 function readEasyWorshipSongs(songsDbPath) {
   const { DatabaseSync } = require('node:sqlite')
@@ -59,13 +69,13 @@ function readEasyWorshipSongs(songsDbPath) {
   const wordsDb = new DatabaseSync(wordsDbPath, { readOnly: true })
   try {
     const wordsBySong = new Map()
-    for (const row of wordsDb.prepare('SELECT * FROM word').all()) {
-      const songId = Number(column(row, 'song_id'))
+    for (const row of allRows(wordsDb, 'SELECT * FROM word')) {
+      const songId = identifier(row[Object.keys(row).find(key => key.toLowerCase() === 'song_id')])
       if (songId) wordsBySong.set(songId, rtfToText(column(row, 'words')))
     }
     const songs = []
-    for (const row of songsDb.prepare('SELECT rowid AS id, * FROM song').all()) {
-      const lyrics = wordsBySong.get(Number(row.id)) || ''
+    for (const row of allRows(songsDb, 'SELECT rowid AS id, * FROM song')) {
+      const lyrics = wordsBySong.get(identifier(row.id)) || ''
       if (!lyrics) continue
       songs.push({
         title: column(row, 'title') || 'Untitled song',

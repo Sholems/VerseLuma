@@ -10,6 +10,7 @@ export const SHORTCUTS = [
   { keys: ['1–9', '0'], action: 'section', label: 'Songs: jump to verse 1–9, or 0 for the chorus' },
   { keys: ['Shift + C', 'B', 'P', 'T', 'E'], action: 'section', label: 'Songs: jump to the chorus, bridge, pre-chorus, tag or ending' },
   { keys: ['Ctrl + F', '/'], action: 'search', label: 'Search for a passage' },
+  { keys: ['Ctrl + K'], action: 'palette', label: 'Search everything: scripture, songs, services, slides and announcements' },
   { keys: ['Esc'], action: 'cancel', label: 'Cancel the countdown or close this panel' },
   { keys: ['?'], action: 'help', label: 'Show keyboard shortcuts' }
 ]

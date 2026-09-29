@@ -1,5 +1,5 @@
 import { spawn, spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 
@@ -188,7 +188,10 @@ try {
   })`, value => value?.heading?.startsWith('Romans 8:28') && value?.current && !value.current.includes('Nothing on the projector') && value?.message === 'Two minutes left')
   if (!stageReady?.heading?.startsWith('Romans 8:28')) throw new Error(`Stage display did not receive its feed: ${JSON.stringify(stageReady)}`)
 
-  console.log('Desktop smoke test passed: live microphone recognition, offline speech, operator, projector, stage display, and Scripture handoff are working.')
+  const easyWorshipProfiles = await evaluate(operator, `window.spokenWordDesktop.scanEasyWorship(${JSON.stringify(userDataDirectory)})`)
+  if (!Array.isArray(easyWorshipProfiles) || easyWorshipProfiles.length) throw new Error('Packaged EasyWorship worker did not return an empty profile scan')
+  if (!existsSync(join(userDataDirectory, 'verseluma.sqlite3'))) throw new Error('Desktop data was not migrated to SQLite')
+  console.log('Desktop smoke test passed: SQLite persistence, EasyWorship worker, live microphone recognition, offline speech, operator, projector, stage display, and Scripture handoff are working.')
 } finally {
   rmSync(speechSample, { force: true })
   if (process.platform === 'win32') {
