@@ -2,7 +2,6 @@
 // Split out of src/main.js; names from other parts of the operator window are reached through `app`.
 import { buildStageFeed } from '../stage-feed.js'
 import { escapeHtml } from '../html.js'
-import { normalizeStreamSettings } from '../stream-settings.js'
 import { openOutput } from '../presenter.js'
 import { translationInfo } from '../bible.js'
 
@@ -74,14 +73,6 @@ export function setupScreens() {
 // Livestream window: runs where this section used to be in src/main.js.
 export function setupLivestream() {
   if (app.desktop?.isDesktop) {
-    app.$('#streamOptions').parentElement.addEventListener('change', event => {
-      const setting = event.target.dataset?.stream
-      if (!setting) return
-      const value = event.target.type === 'checkbox' ? event.target.checked : event.target.type === 'range' ? Number(event.target.value) : event.target.value
-      app.state.stream = normalizeStreamSettings({ ...app.state.stream, [setting]: value })
-      try { localStorage.setItem('spoken-word-stream', JSON.stringify(app.state.stream)) } catch {}
-      app.refreshShow('live')
-    })
     app.ui.screensDialog.querySelector('[data-toggle-stream]').addEventListener('click', () => {
       if (app.state.streamOpen) app.desktop.closeStream()
       else app.desktop.openStream()
@@ -180,10 +171,6 @@ async function openScreensDialog() {
 }
 
 function renderStreamOptions() {
-  for (const control of document.querySelectorAll('[data-stream]')) {
-    if (control.type === 'checkbox') control.checked = Boolean(app.state.stream[control.dataset.stream])
-    else control.value = app.state.stream[control.dataset.stream]
-  }
   const toggle = app.ui.screensDialog.querySelector('[data-toggle-stream]')
   if (toggle) toggle.textContent = app.state.streamOpen ? 'Close livestream window' : 'Open livestream window'
 }

@@ -5,6 +5,7 @@ import { createStageLayoutEditor } from '../stage-layout-editor.js'
 import { layoutFor, normalizeStageSettings, rememberMessage } from '../stage-layouts.js'
 import { findLook } from '../looks.js'
 import { escapeHtml } from '../html.js'
+import { STREAM_TEMPLATES, templateFor } from '../lower-third/settings.js'
 
 const STORAGE_KEY = 'spoken-word-stage'
 let app = null
@@ -99,6 +100,11 @@ function openItemOptions(index) {
   form.elements.stageNotes.value = entry.stageNotes || ''
   form.elements.stageOnly.checked = Boolean(entry.stageOnly)
   form.elements.stageOnly.closest('label').hidden = entry.type === 'song' || entry.type === 'scripture'
+  form.elements.streamOnly.checked = Boolean(entry.streamOnly)
+  form.elements.streamOnly.closest('label').hidden = entry.type === 'song' || entry.type === 'scripture'
+  const automaticDesign = STREAM_TEMPLATES.find(([id]) => id === templateFor(app.state.stream, { entry: { ...entry, streamTemplate: '' } }))?.[1] || 'main design'
+  form.elements.streamTemplate.innerHTML = [['', `Automatic (${automaticDesign})`], ...STREAM_TEMPLATES].map(([id, name]) => `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`).join('')
+  form.elements.streamTemplate.value = STREAM_TEMPLATES.some(([id]) => id === entry.streamTemplate) ? entry.streamTemplate : ''
   app.ui.itemOptionsDialog.querySelector('[data-item-title]').textContent = app.describeEntry(entry).title
   app.ui.itemOptionsDialog.showModal()
 }
@@ -140,6 +146,8 @@ export function setupStage() {
       item.stageLayoutId = form.elements.stageLayoutId.value || undefined
       item.stageNotes = form.elements.stageNotes.value.trim() || undefined
       item.stageOnly = form.elements.stageOnly.checked && !form.elements.stageOnly.closest('label').hidden ? true : undefined
+      item.streamOnly = form.elements.streamOnly.checked && !form.elements.streamOnly.closest('label').hidden && !item.stageOnly ? true : undefined
+      item.streamTemplate = form.elements.streamTemplate.value || undefined
     })
     app.ui.itemOptionsDialog.close()
     app.refreshServiceEntry(entry.id)

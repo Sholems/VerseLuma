@@ -7,6 +7,7 @@ export const SHORTCUTS = [
   { keys: ['B'], action: 'black', label: 'Black screen (press again to return)' },
   { keys: ['C'], action: 'clear', label: 'Clear text, keep the background' },
   { keys: ['L'], action: 'logo', label: 'Logo screen' },
+  { keys: ['G'], action: 'lower-third', label: 'Show or hide the livestream lower third' },
   { keys: ['1–9', '0'], action: 'section', label: 'Songs: jump to verse 1–9, or 0 for the chorus' },
   { keys: ['Shift + C', 'B', 'P', 'T', 'E'], action: 'section', label: 'Songs: jump to the chorus, bridge, pre-chorus, tag or ending' },
   { keys: ['Ctrl + F', '/'], action: 'search', label: 'Search for a passage' },
@@ -46,6 +47,7 @@ export function shortcutAction(event) {
     case 'b': case 'B': return 'black'
     case 'c': case 'C': return 'clear'
     case 'l': case 'L': return 'logo'
+    case 'g': case 'G': return 'lower-third'
     case '/': return 'search'
     case '?': return 'help'
     default: return null

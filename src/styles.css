@@ -642,3 +642,39 @@ input[type="range"]:disabled { opacity: .35; }
 .region-toggle { display: inline-flex; align-items: center; gap: 5px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 999px; font-size: 12px; cursor: pointer; }
 .region-toggle.selected { border-color: var(--accent); color: var(--accent-strong); }
 .layout-settings .field { margin-top: 8px; }
+
+/* Lower thirds dialog */
+.lower-thirds-dialog { width: min(1240px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
+.lt-layout { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 18px; padding: 14px 18px 18px; max-height: calc(100vh - 110px); }
+.lt-preview-column { position: sticky; top: 0; align-self: start; }
+.lt-preview { aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; border: 1px solid var(--line-strong);
+  background: radial-gradient(120% 90% at 30% 20%, #6b7f99 0%, #34465f 45%, #141c28 100%), #222; }
+.lt-preview::before { content: ""; position: absolute; left: 38%; top: 16%; width: 24%; height: 70%; border-radius: 45% 45% 10% 10%; background: linear-gradient(#27303d, #151a21); opacity: .8; }
+.lt-controls { overflow-y: auto; padding-right: 6px; max-height: calc(100vh - 140px); }
+.lt-section { padding-bottom: 12px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.lt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.lt-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.lt-tile { display: grid; gap: 4px; padding: 6px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--bg); color: var(--muted); font-size: 11px; font-weight: 600; text-align: center; }
+.lt-tile.active { border-color: var(--accent); color: var(--accent-strong); background: rgba(227,170,62,.1); }
+.lt-tile-art { position: relative; display: block; height: 34px; border-radius: 4px; background: linear-gradient(135deg, #4a5d78, #1d2533); overflow: hidden; }
+.lt-tile-art i { position: absolute; left: 10%; right: 10%; bottom: 14%; height: 28%; border-radius: 2px; background: rgba(8,12,20,.85); }
+.tile-broadcast i { border-left: 4px solid #f0bc55; }
+.tile-minimal i { background: transparent; border-bottom: 2px solid #f0bc55; border-radius: 0; }
+.tile-glass i { background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.4); }
+.tile-split i::before { content: ""; position: absolute; left: 0; top: -45%; width: 38%; height: 45%; background: #f0bc55; border-radius: 2px 2px 0 0; }
+.tile-ribbon i { left: 0; right: 0; border-radius: 0; box-shadow: inset 0 -2px 0 #f0bc55; }
+.tile-corner i { right: 55%; height: 38%; border-radius: 4px; }
+.tile-concert i { background: transparent; height: 18%; bottom: 30%; box-shadow: 0 0 0 1px rgba(255,255,255,.7); border-radius: 1px; }
+.tile-bilingual i { height: 40%; box-shadow: inset 0 -1px 0 0 #f0bc55; }
+.tile-branded i::before { content: ""; position: absolute; left: 6%; top: 20%; width: 12%; height: 60%; border-radius: 50%; background: #f0bc55; }
+.lt-themes { display: flex; flex-wrap: wrap; gap: 6px; }
+.lt-theme { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--line-strong); border-radius: 999px; background: var(--bg); color: var(--muted); font-size: 12px; font-weight: 600; }
+.lt-theme i { width: 16px; height: 16px; border-radius: 50%; background: linear-gradient(135deg, var(--a) 50%, var(--b) 50%); box-shadow: 0 0 0 1px rgba(255,255,255,.25); }
+.lt-theme.active { border-color: var(--accent); color: var(--accent-strong); }
+.lt-theme.custom { cursor: default; }
+.lt-warning { margin: 6px 0 0; padding: 6px 10px; border-radius: 6px; background: rgba(255,90,90,.1); color: #ff9b9b; font-size: 12px; }
+.lt-names { display: grid; gap: 6px; }
+.lt-name-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
+.lt-name-add { grid-template-columns: 1fr 1fr auto; margin-top: 8px; }
+.lt-sets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+[data-overlay-address] code { user-select: all; }

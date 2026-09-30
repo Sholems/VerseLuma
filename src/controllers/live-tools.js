@@ -35,7 +35,13 @@ export function setupLiveChips() {
     if (chip === 'message') setStageMessage(null)
     if (chip === 'loop') stopLoop()
     if (chip === 'sharing') app.openPhoneDialog()
-    if (chip === 'stream') app.openScreensDialog()
+    if (chip === 'stream') app.openLowerThirds()
+    if (chip === 'lower-third') app.toggleLowerThird(true)
+    if (chip === 'name-title') {
+      app.state.nameTitle = null
+      app.refreshShow('live')
+      renderChips()
+    }
   })
 
   setInterval(renderChips, 1000)
@@ -190,6 +196,8 @@ function renderChips() {
     chips.push(`<button type="button" class="chip timer${app.state.stageTimer.kind === 'countdown' && Date.now() > app.state.stageTimer.endsAt ? ' over' : ''}" data-chip="timer" title="Stop the sermon timer">${ICONS.timer}<span>Sermon ${time}</span><b>Stop</b></button>`)
   }
   if (app.state.sharing) chips.push(`<button type="button" class="chip sharing" data-chip="sharing" title="Phones and livestream">${ICONS.phone}<span>Sharing on network</span><b>Open</b></button>`)
+  if (!app.state.lowerThirdVisible) chips.push(`<button type="button" class="chip alert" data-chip="lower-third" title="Show the livestream lower third again (G)">${ICONS.message}<span>Lower third hidden</span><b>Show</b></button>`)
+  if (app.state.nameTitle && (!app.state.nameTitle.until || app.state.nameTitle.until > Date.now())) chips.push(`<button type="button" class="chip message" data-chip="name-title" title="Hide the name title">${ICONS.message}<span>${escapeHtml(app.state.nameTitle.name)}</span><b>Hide</b></button>`)
   if (app.state.streamOpen) chips.push(`<button type="button" class="chip sharing" data-chip="stream" title="Livestream window settings">${ICONS.screens}<span>Livestream window</span><b>Settings</b></button>`)
   if (app.state.loop) chips.push(`<button type="button" class="chip loop" data-chip="loop" title="Stop the pre-service loop"><span>Pre-service loop</span><b>Stop</b></button>`)
   if (app.state.stageMessage) chips.push(`<button type="button" class="chip message" data-chip="message" title="Clear the message">${ICONS.message}<span>“${escapeHtml(app.state.stageMessage.text)}”</span><b>Clear</b></button>`)

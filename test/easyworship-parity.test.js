@@ -83,7 +83,7 @@ test('counts each song once a day for the CCLI report and exports it', () => {
 test('captions the live words for the livestream window', () => {
   const settings = normalizeStreamSettings({ key: 'purple', size: 'large', lyrics: false, template: 'broadcast', accentColor: '#12ABEF', bandOpacity: 150, safeMargin: 20 })
   assert.equal(settings.key, 'green')
-  assert.equal(settings.size, 'large')
+  assert.equal(settings.textHeight, 5.4, 'the old "large" size becomes a share of the picture height')
   assert.equal(settings.template, 'broadcast')
   assert.equal(settings.accentColor, '#12abef')
   assert.equal(settings.bandOpacity, 100)

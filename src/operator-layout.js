@@ -26,6 +26,7 @@ export function operatorLayout({ desktop, topbarLogo }) {
         <button id="alertButton" class="tool-button" type="button" title="Scroll an alert along the bottom of the projector">${ICONS.bell}<span>Alert</span></button>
         <button id="countdownButton" class="tool-button" type="button" title="Show a countdown on the projector">${ICONS.timer}<span>Countdown</span></button>
         ${desktop?.isDesktop ? `<button id="stageButton" class="tool-button" type="button" title="Stage display, messages and sermon timer">${ICONS.message}<span>Stage</span></button>
+        <button id="lowerThirdsButton" class="tool-button" type="button" title="Livestream lower thirds, name titles and the Browser source">${ICONS.message}<span>Lower thirds</span></button>
         <button id="screensButton" class="tool-button" type="button" title="Choose which screen shows what">${ICONS.screens}<span>Screens</span></button>
         <button id="phoneButton" class="tool-button" type="button" title="Phones, remote control and livestream caption">${ICONS.phone}<span>Phones</span></button>` : ''}
       </div>
@@ -466,6 +467,8 @@ export function operatorLayout({ desktop, topbarLogo }) {
         <label class="field"><span class="field-label">Stage display layout</span><select name="stageLayoutId"></select></label>
         <label class="field"><span class="field-label">Stage notes — seen only on the stage display while this item is live</span><textarea name="stageNotes" rows="4" maxlength="2000" placeholder="Cues for the pastor, singers or band"></textarea></label>
         <label class="switch"><input type="checkbox" name="stageOnly"><span></span>Stage display only — a private slide the congregation does not see</label>
+        <label class="switch"><input type="checkbox" name="streamOnly"><span></span>Livestream only — on the stream, not on the projector</label>
+        <label class="field"><span class="field-label">Lower-third design on the livestream</span><select name="streamTemplate"></select></label>
       </div>
       <footer class="dialog-foot"><span class="spacer"></span><button type="button" class="button" data-close>Cancel</button><button type="submit" class="button accent">Save</button></footer>
     </form>
@@ -478,23 +481,9 @@ export function operatorLayout({ desktop, topbarLogo }) {
       <label class="field"><span class="field-label">Projector</span><select id="projectorScreen"></select></label>
       <label class="field"><span class="field-label">Stage display</span><select id="stageScreen"></select></label>
       <p class="hint" id="screensSummary"></p>
-      ${desktop?.isDesktop ? `<h3 class="dialog-section">Livestream window</h3>
-      <p class="hint">Shows the live scripture and lyrics as a broadcast lower third. Capture “VerseLuma Livestream” in OBS or vMix and key out the selected colour.</p>
-      <div class="stream-options" id="streamOptions">
-        <label class="field"><span class="field-label">Lower-third design</span><select data-stream="template"><option value="classic">Classic band</option><option value="broadcast">Broadcast accent</option><option value="minimal">Minimal line</option><option value="glass">Soft glass</option></select></label>
-        <label class="field"><span class="field-label">Key colour</span><select data-stream="key"><option value="green">Green</option><option value="blue">Blue</option><option value="magenta">Magenta</option><option value="black">Black (for luma key)</option></select></label>
-        <label class="field"><span class="field-label">Caption at the</span><select data-stream="position"><option value="bottom">Bottom</option><option value="top">Top</option></select></label>
-        <label class="field"><span class="field-label">Text size</span><select data-stream="size"><option value="small">Small</option><option value="medium">Medium</option><option value="large">Large</option></select></label>
-        <label class="field"><span class="field-label">Accent colour</span><input type="color" data-stream="accentColor" aria-label="Lower-third accent colour"></label>
-        <label class="field range-field"><span class="field-label">Band strength</span><input type="range" min="20" max="100" step="5" data-stream="bandOpacity"></label>
-        <label class="field range-field"><span class="field-label">Safe side margin</span><input type="range" min="40" max="200" step="10" data-stream="safeMargin"></label>
-      </div>
-      <div class="switches stream-switches">
-        <label class="switch"><input type="checkbox" data-stream="band"><span></span>Dark band behind the words</label>
-        <label class="switch"><input type="checkbox" data-stream="scripture"><span></span>Scripture</label>
-        <label class="switch"><input type="checkbox" data-stream="lyrics"><span></span>Song lyrics</label>
-        <label class="switch"><input type="checkbox" data-stream="text"><span></span>Text, points and giving slides</label>
-      </div>` : ''}
+      ${desktop?.isDesktop ? `<h3 class="dialog-section">Livestream</h3>
+      <p class="hint">The livestream lower third has its own designs, themes, motion, name titles and a transparent Browser source for OBS or vMix.</p>
+      <button type="button" class="button" data-open-lower-thirds>Lower thirds…</button>` : ''}
     </div>
       <details class="broadcast-setup"><summary>Connect OBS, vMix or NDI</summary><div class="broadcast-setup-body"><p><b>OBS:</b> Add Window Capture, choose VerseLuma Livestream, then add a Chroma Key filter matching the key colour.</p><p><b>vMix:</b> Add Input → NDI / Desktop Capture → Local Desktop Capture, choose the VerseLuma Livestream window, then apply Colour Key.</p><p><b>NDI:</b> With NDI Tools installed, use Screen Capture to publish the display containing this window as an NDI source. In OBS add a DistroAV NDI Source; in vMix choose Add Input → NDI and select that source. Native transparent NDI output requires the NDI 6 runtime and the optional VerseLuma sender component.</p></div></details>
     <footer class="dialog-foot">

@@ -369,6 +369,7 @@ function describeEntry(entry) {
   const look = findLook(app.state.looks, entry.lookId)
   if (look) extras.push(`◐ ${look.name}`)
   if (entry.stageOnly) extras.push('stage only')
+  if (entry.streamOnly) extras.push('livestream only')
   if (entry.stageNotes) extras.push('stage notes')
   return extras.length ? { ...described, detail: [described.detail, ...extras].filter(Boolean).join(' · ') } : described
 }

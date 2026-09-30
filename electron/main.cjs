@@ -262,7 +262,8 @@ function registerBackgroundHandlers() {
   // Phones and streaming software. Remote buttons arrive in the operator window as keyboard actions.
   webServer = new PresentationServer({
     onControl: action => operatorWindow?.webContents.send('presenter:control', action),
-    resolveLogo: file => mediaStore.resolve(file)
+    resolveLogo: file => mediaStore.resolve(file),
+    distPath: DIST_PATH
   })
   app.on('before-quit', () => webServer.stop())
   ipcMain.handle('server:start', event => {

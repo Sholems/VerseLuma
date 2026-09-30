@@ -46,12 +46,12 @@ export function setupSharing() {
 }
 
 function webFeed() {
-  const current = app.show.mode === 'content' && !app.isPrivateLive() ? slideSummary(app.show.liveSlide && {
+  const current = app.show.mode === 'content' && !app.isPrivateLive() && !app.isStreamOnlyLive() ? slideSummary(app.show.liveSlide && {
     ...app.show.liveSlide,
     translation: app.show.live?.kind === 'scripture' ? translationInfo(app.show.live.translation).abbreviation : undefined
   }, app.show.live) : null
   const screens = { black: 'The screen is dark for a moment', clear: 'Waiting for the next slide…', logo: app.state.branding.line || app.churchName() || 'Welcome', countdown: 'The service will begin shortly' }
-  return { church: app.churchName(), logoFile: app.state.branding.logoFile, current, screen: current ? null : screens[app.show.mode] }
+  return { church: app.churchName(), logoFile: app.state.branding.logoFile, current, screen: current ? null : screens[app.show.mode], lowerThird: app.lowerThirdMessage({ web: true }) }
 }
 
 function sendWeb() {

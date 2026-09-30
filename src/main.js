@@ -11,7 +11,6 @@ import { brandingForScreen, logoUrl, normalizeBranding, readBranding, saveBrandi
 import { normalizeAnnouncements } from './announcements.js'
 import { mergeStarterHymns } from './starter-hymns.js'
 import { normalizeLooks, styleForLook } from './looks.js'
-import { normalizeStreamSettings } from './stream-settings.js'
 import { normalizeUsage } from './song-usage.js'
 import topbarLogo from './assets/logo-topbar.png'
 import { escapeHtml } from './html.js'
@@ -31,6 +30,7 @@ import * as follow from './controllers/follow.js'
 import * as media from './controllers/media.js'
 import * as voice from './controllers/voice.js'
 import * as stageTools from './controllers/stage.js'
+import * as lowerThirds from './controllers/lower-thirds.js'
 
 // ——— The shared app: how the controllers in src/controllers/ reach each other and this file ———
 // Every property is a live getter, so values created later in start-up are always current.
@@ -53,6 +53,7 @@ Object.defineProperties(app, {
   servicePanel: { get: () => servicePanel, set: value => { servicePanel = value }, enumerable: true },
   show: { get: () => show, enumerable: true },
   showDetected: { get: () => showDetected, enumerable: true },
+  payloadFor: { get: () => payloadFor, enumerable: true },
   showVoiceDetection: { get: () => showVoiceDetection, enumerable: true },
   songsPanel: { get: () => songsPanel, set: value => { songsPanel = value }, enumerable: true },
   state: { get: () => state, enumerable: true },
@@ -64,6 +65,7 @@ scripture.register(app)
 design.register(app)
 voice.register(app)
 stageTools.register(app)
+lowerThirds.register(app)
 outputs.register(app)
 liveTools.register(app)
 toast.register(app)
@@ -81,9 +83,6 @@ const RECENT_STORAGE_KEY = 'spoken-word-recent'
 const TRANSLATION_STORAGE_KEY = 'spoken-word-translation'
 const LOOKS_STORAGE_KEY = 'spoken-word-looks'
 
-function readStreamSettings() {
-  try { return normalizeStreamSettings(JSON.parse(localStorage.getItem('spoken-word-stream'))) } catch { return normalizeStreamSettings() }
-}
 
 function readStoredLooks() {
   try { return normalizeLooks(JSON.parse(localStorage.getItem(LOOKS_STORAGE_KEY))) } catch { return [] }
@@ -140,7 +139,10 @@ const state = {
   followEnabled: localStorage.getItem('spoken-word-follow') === '1',
   stageChords: { show: false, key: '' },
   looks: readStoredLooks(),
-  stream: readStreamSettings(),
+  stream: lowerThirds.readStoredStreamSettings(),
+  lowerThirdVisible: true,
+  nameTitle: null,
+  lowerThirdLibrary: lowerThirds.readStoredLibrary(),
   stageSettings: stageTools.readStoredStageSettings(),
   streamOpen: false,
   usage: normalizeUsage(null),
@@ -376,11 +378,14 @@ function refreshShow(change) {
   if (change === 'live') {
     app.updateVideoControls()
     app.updateFollow()
-    const payload = app.isPrivateLive()
+    // Private (stage only) and livestream-only slides leave the projector on the background.
+    const payload = app.isPrivateLive() || app.isStreamOnlyLive()
       ? payloadFor('clear', null, null, null)
       : payloadFor(show.mode, show.mode === 'content' ? show.liveSlide : null, show.live?.translation, show.live)
     liveStage.render(payload)
+    payload.lowerThird = app.lowerThirdMessage()
     sendToOutput(payload)
+    lowerThirds.refreshLowerThirdPreview()
     app.sendStage()
     const labels = { black: 'Black screen', clear: 'Background only', logo: 'Logo screen', countdown: 'Countdown' }
     const liveSlide = show.liveSlide
@@ -549,6 +554,7 @@ outputs.setupScreens()
 // ——— Livestream window ——— (src/controllers/outputs.js)
 
 outputs.setupLivestream()
+lowerThirds.setupLowerThirds()
 
 // ——— Keyboard ———
 
@@ -570,6 +576,7 @@ function runAction(action) {
       else document.activeElement?.blur?.()
       break
     case 'help': ui.shortcutsDialog.showModal(); break
+    case 'lower-third': app.toggleLowerThird(); break
   }
 }
 
@@ -644,6 +651,8 @@ const storesReady = Promise.all([readStore('songs', []), readStore('services', n
     app.design.update({ style: state.style })
   }
   if (settings?.stage) app.setStageSettings(settings.stage, { save: false })
+  if (settings?.stream) app.setStreamSettings(settings.stream, { save: false })
+  if (settings?.lowerThirds) app.setLowerThirdLibrary(settings.lowerThirds, { save: false })
   if (Array.isArray(settings?.looks) && JSON.stringify(normalizeLooks(settings.looks)) !== JSON.stringify(state.looks)) {
     changed = true
     state.looks = normalizeLooks(settings.looks)

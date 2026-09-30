@@ -1,0 +1,100 @@
+/* ——— The lower third: frame, designs, motion ——— */
+.lt-root { position: relative; overflow: hidden; background: var(--key, #00b140); }
+.lt-root.transparent { background: transparent; }
+.lt-frame { position: absolute; left: 0; top: 0; transform-origin: 0 0; font-family: var(--font, "Segoe UI", sans-serif); color: var(--text, #fff); }
+
+/* Caption: hidden until shown; its parts */
+.lt { position: absolute; left: var(--safe, 120px); right: var(--safe, 120px); bottom: 70px; display: flex; flex-direction: column; align-items: flex-start; visibility: hidden; }
+.pos-top .lt { top: 60px; bottom: auto; }
+.lt.on { visibility: visible; }
+.lt-band { position: relative; box-sizing: border-box; display: flex; align-items: center; gap: calc(var(--fs) * .6); width: 100%; padding: calc(var(--fs) * .55) calc(var(--fs) * .85); overflow: hidden;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--band) calc(var(--band-opacity) * 100%), transparent), color-mix(in srgb, var(--band2) calc(var(--band-opacity) * 100%), transparent));
+  border-radius: 8px; box-shadow: 0 12px 40px rgba(0, 0, 0, calc(var(--band-opacity) * .4)); }
+.soft .lt-band, .soft .lt-name-band { -webkit-mask-image: linear-gradient(90deg, transparent, #000 var(--soft-edge), #000 calc(100% - var(--soft-edge)), transparent); mask-image: linear-gradient(90deg, transparent, #000 var(--soft-edge), #000 calc(100% - var(--soft-edge)), transparent); }
+.lt-accent { position: absolute; left: 0; top: 0; bottom: 0; width: 10px; background: var(--accent); opacity: var(--stripe-opacity, 1); transform-origin: left center; }
+.lt-body { flex: 1; min-width: 0; }
+.lt-body.swapping, .lt-tab.swapping { opacity: 0; transition: opacity calc(var(--anim-ms) / 2) ease; }
+.lt-body, .lt-tab { transition: opacity calc(var(--anim-ms) / 2) ease; }
+.lt-text { margin: 0; font-size: var(--fs); line-height: 1.25; text-wrap: balance; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--max-lines, 3); overflow: hidden; }
+.lt-text sup { font-size: .5em; opacity: .7; margin-right: .15em; font-family: "Segoe UI", sans-serif; }
+.lt-title { margin: 0 0 .25em; color: var(--accent); font: 700 calc(var(--fs) * .56) "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+.lt-second { margin: .35em 0 0; font-size: calc(var(--fs) * .72); line-height: 1.25; opacity: .85; }
+.lt-second b { color: var(--accent); font: 700 .7em "Segoe UI", sans-serif; letter-spacing: .06em; }
+.lt-ref { margin: .3em 0 0; color: var(--accent); font: 700 calc(var(--fs) * .56) "Segoe UI Variable Display", "Segoe UI", sans-serif; text-align: right; }
+.lt-ref.chip { display: inline-block; float: right; margin-top: .45em; padding: .15em .7em; border-radius: 999px; background: var(--accent); color: var(--band); font-size: calc(var(--fs) * .44); }
+.lt-tab { align-self: flex-start; margin: 0 0 -1px 0; padding: calc(var(--fs) * .18) calc(var(--fs) * .6); border-radius: 6px 6px 0 0; background: var(--accent); color: var(--band); font: 700 calc(var(--fs) * .5) "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: .03em; }
+.lt-tab:empty, .lt-tab[hidden] { display: none; }
+.lt-logo { flex: none; height: calc(var(--fs) * 2.2 * var(--logo-scale, 1)); max-width: calc(var(--fs) * 5 * var(--logo-scale, 1)); object-fit: contain; }
+[data-logo="right"] .lt-logo { order: 3; }
+
+/* Designs */
+.tpl-classic .lt-accent { display: none; }
+.tpl-broadcast .lt-band { border-radius: 3px; padding-left: calc(var(--fs) * 1.2); }
+.tpl-broadcast .lt-accent { width: 14px; }
+.tpl-broadcast .lt-ref { text-align: left; text-transform: uppercase; }
+.tpl-minimal .lt-band { background: transparent; box-shadow: none; border-radius: 0; border-bottom: 5px solid color-mix(in srgb, var(--accent) calc(var(--stripe-opacity) * 100%), transparent); padding-left: 12px; text-shadow: 0 3px 12px #000, 0 1px 3px #000; }
+.tpl-minimal .lt-accent { display: none; }
+.tpl-minimal .lt-ref { text-align: left; }
+.tpl-glass .lt-band { border: 1px solid rgba(255, 255, 255, .22); background: color-mix(in srgb, var(--band) calc(var(--band-opacity) * 72%), transparent); backdrop-filter: blur(16px); }
+.tpl-split .lt-band { border-radius: 0 8px 8px 8px; }
+.tpl-split .lt-accent { display: none; }
+.tpl-ribbon .lt { left: 0; right: 0; bottom: 60px; }
+.pos-top.tpl-ribbon .lt { top: 50px; }
+.tpl-ribbon .lt-band { border-radius: 0; padding-left: var(--safe); padding-right: var(--safe); }
+.tpl-ribbon .lt-accent { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 6px; transform-origin: left center; }
+.tpl-ribbon .lt-tab { margin-left: var(--safe); }
+.tpl-corner .lt { right: auto; width: 42%; }
+.vertical.tpl-corner .lt { width: calc(100% - var(--safe) * 2); }
+.tpl-corner .lt-band { border-radius: 14px; }
+.tpl-corner .lt-accent { border-radius: 14px 0 0 14px; }
+.tpl-concert .lt-band { justify-content: center; background: transparent; box-shadow: none; }
+.tpl-concert .lt-accent, .tpl-concert .lt-ref, .tpl-concert .lt-title { display: none; }
+.tpl-concert .lt-text { width: 100%; text-align: center; font-weight: 600; text-shadow: 0 0 22px rgba(0, 0, 0, .75), 0 3px 10px rgba(0, 0, 0, .9); }
+.tpl-concert .lt-body { text-align: center; }
+.tpl-bilingual .lt-second { border-top: 2px solid color-mix(in srgb, var(--accent) 60%, transparent); padding-top: .3em; }
+.tpl-branded .lt-band { border-radius: 10px; padding-left: calc(var(--fs) * .6); }
+.tpl-branded .lt-accent { display: none; }
+.tpl-branded .lt-logo { padding-right: calc(var(--fs) * .6); border-right: 3px solid var(--accent); }
+[data-logo="right"].tpl-branded .lt-logo { padding: 0 0 0 calc(var(--fs) * .6); border-right: 0; border-left: 3px solid var(--accent); }
+
+/* Motion: entrances, exits and the accent drawing in first */
+.lt.on { animation: lt-fade-rise var(--anim-ms) ease both; }
+.lt.leaving { animation: lt-fade-rise var(--anim-ms) ease reverse both; }
+.anim-slide-up .lt.on { animation-name: lt-slide-up; }
+.anim-slide-up .lt.leaving { animation-name: lt-slide-up; }
+.anim-wipe .lt.on { animation-name: lt-wipe; }
+.anim-wipe .lt.leaving { animation-name: lt-wipe; }
+.anim-scale .lt.on { animation-name: lt-scale; }
+.anim-scale .lt.leaving { animation-name: lt-scale; }
+.anim-cut .lt.on, .anim-cut .lt.leaving { animation: none; }
+.anim-cut .lt.leaving { visibility: hidden; }
+.accent-draw .lt.on:not(.leaving) .lt-accent { animation: lt-draw var(--anim-ms) ease backwards; }
+.accent-draw .lt.on:not(.leaving) .lt-body { animation: lt-text-after calc(var(--anim-ms) * 1.4) ease backwards; }
+.tpl-ribbon.accent-draw .lt.on:not(.leaving) .lt-accent { animation-name: lt-draw-across; }
+@keyframes lt-fade-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes lt-slide-up { from { opacity: 0; transform: translateY(120%); } to { opacity: 1; transform: none; } }
+@keyframes lt-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes lt-scale { from { opacity: 0; transform: scale(.86); } to { opacity: 1; transform: none; } }
+@keyframes lt-draw { from { transform: scaleY(0); } to { transform: none; } }
+@keyframes lt-draw-across { from { transform: scaleX(0); } to { transform: none; } }
+@keyframes lt-text-after { 0%, 40% { opacity: 0; } 100% { opacity: 1; } }
+
+/* Name titles ("Pastor Jane Doe · Senior Pastor") */
+.lt-name { position: absolute; left: var(--safe, 120px); bottom: calc(70px + var(--caption-h, 0px) + 18px); visibility: hidden; transition: bottom var(--anim-ms) ease; }
+.pos-top .lt-name { bottom: 70px; }
+.lt-name.on { visibility: visible; animation: lt-fade-rise var(--anim-ms) ease both; }
+.anim-slide-up .lt-name.on { animation-name: lt-slide-up; }
+.anim-wipe .lt-name.on { animation-name: lt-wipe; }
+.anim-scale .lt-name.on { animation-name: lt-scale; }
+.anim-cut .lt-name.on { animation: none; }
+.lt-name-band { position: relative; display: grid; gap: .15em; padding: calc(var(--fs) * .4) calc(var(--fs) * .9) calc(var(--fs) * .45) calc(var(--fs) * 1.1); border-radius: 6px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--band) calc(max(var(--band-opacity), .7) * 100%), transparent), color-mix(in srgb, var(--band2) calc(max(var(--band-opacity), .7) * 100%), transparent)); }
+.lt-name-band strong { font: 700 calc(var(--fs) * .95) "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+.lt-name-band span { color: var(--accent); font: 600 calc(var(--fs) * .55) "Segoe UI", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.lt-name-band span[hidden] { display: none; }
+.tpl-minimal .lt-name-band, .tpl-concert .lt-name-band { background: transparent; text-shadow: 0 3px 12px #000; border-bottom: 4px solid var(--accent); border-radius: 0; }
+
+/* Vertical (9:16) streams: a little higher, clear of phone app buttons */
+.vertical .lt { bottom: 260px; }
+.vertical.pos-top .lt { top: 180px; }
+.vertical .lt-name { bottom: calc(260px + var(--caption-h, 0px) + 18px); }

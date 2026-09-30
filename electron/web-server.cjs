@@ -7,6 +7,8 @@ const path = require('node:path')
 const os = require('node:os')
 const { followPage, overlayPage, remotePage, summaryPage } = require('./web-pages.cjs')
 
+// The built livestream page and its scripts, served for the transparent Browser-source overlay.
+const ASSET_TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' }
 const LOGO_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.gif': 'image/gif', '.bmp': 'image/bmp' }
 const REMOTE_ACTIONS = new Set(['ping', 'next', 'previous', 'black', 'clear', 'logo', 'go-live', 'next-item', 'previous-item'])
 const MAX_ATTEMPTS = 5
@@ -24,9 +26,11 @@ function randomPin() {
 }
 
 class PresentationServer {
-  constructor({ onControl, resolveLogo = () => null }) {
+  // distPath: the app's built pages, so /overlay can use the same lower-third designs as the livestream window.
+  constructor({ onControl, resolveLogo = () => null, distPath = null }) {
     this.onControl = onControl
     this.resolveLogo = resolveLogo
+    this.distPath = distPath
     this.logoPath = null
     this.server = null
     this.clients = new Set()
@@ -79,7 +83,18 @@ class PresentationServer {
     }
     if (request.method === 'GET' && url.pathname === '/') return send(200, 'text/html; charset=utf-8', followPage())
     if (request.method === 'GET' && url.pathname === '/remote') return send(200, 'text/html; charset=utf-8', remotePage())
-    if (request.method === 'GET' && url.pathname === '/overlay') return send(200, 'text/html; charset=utf-8', overlayPage())
+    if (request.method === 'GET' && url.pathname === '/overlay') {
+      const page = this.distPath && path.join(this.distPath, 'stream.html')
+      if (!page || !fs.existsSync(page)) return send(200, 'text/html; charset=utf-8', overlayPage())
+      return fs.readFile(page, (error, data) => error ? send(200, 'text/html; charset=utf-8', overlayPage()) : send(200, 'text/html; charset=utf-8', data))
+    }
+    if (request.method === 'GET' && url.pathname.startsWith('/assets/') && this.distPath) {
+      // Only plain file names inside dist/assets, never anything outside it.
+      const name = decodeURIComponent(url.pathname.slice('/assets/'.length))
+      const type = ASSET_TYPES[path.extname(name).toLowerCase()]
+      if (!type || !/^[\w.-]+$/.test(name)) return send(404, 'text/plain', 'Not found')
+      return fs.readFile(path.join(this.distPath, 'assets', name), (error, data) => error ? send(404, 'text/plain', 'Not found') : send(200, type, data))
+    }
     if (request.method === 'GET' && url.pathname === '/summary') return send(200, 'text/html; charset=utf-8', summaryPage(this.summary, this.feed.church, this.feed.logo))
     if (request.method === 'GET' && url.pathname === '/logo') {
       const type = this.logoPath && LOGO_TYPES[path.extname(this.logoPath).toLowerCase()]
