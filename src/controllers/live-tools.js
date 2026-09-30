@@ -37,6 +37,7 @@ export function setupLiveChips() {
     if (chip === 'sharing') app.openPhoneDialog()
     if (chip === 'stream') app.openLowerThirds()
     if (chip === 'lower-third') app.toggleLowerThird(true)
+    if (chip === 'lt-take') app.lowerThirdAction('lt-take')
     if (chip === 'name-title') {
       app.state.nameTitle = null
       app.refreshShow('live')
@@ -198,6 +199,10 @@ function renderChips() {
   if (app.state.sharing) chips.push(`<button type="button" class="chip sharing" data-chip="sharing" title="Phones and livestream">${ICONS.phone}<span>Sharing on network</span><b>Open</b></button>`)
   if (!app.state.lowerThirdVisible) chips.push(`<button type="button" class="chip alert" data-chip="lower-third" title="Show the livestream lower third again (G)">${ICONS.message}<span>Lower third hidden</span><b>Show</b></button>`)
   if (app.state.nameTitle && (!app.state.nameTitle.until || app.state.nameTitle.until > Date.now())) chips.push(`<button type="button" class="chip message" data-chip="name-title" title="Hide the name title">${ICONS.message}<span>${escapeHtml(app.state.nameTitle.name)}</span><b>Hide</b></button>`)
+  const lowerThird = app.lowerThirdStatus()
+  if (lowerThird.captionWaiting) chips.push(`<button type="button" class="chip preview" data-chip="lt-take" title="Take the new caption to the livestream (T)">${ICONS.message}<span>Caption waiting</span><b>Take</b></button>`)
+  else if (lowerThird.cued) chips.push(`<button type="button" class="chip preview" data-chip="lt-take" title="Take this graphic to the livestream (T)">${ICONS.message}<span>Next: ${escapeHtml(lowerThird.cued.name)}</span><b>Take</b></button>`)
+  if (app.state.ndi?.running) chips.push(`<button type="button" class="chip sharing" data-chip="stream" title="NDI output settings">${ICONS.screens}<span>NDI · ${app.state.ndi.connections} watching</span><b>Settings</b></button>`)
   if (app.state.streamOpen) chips.push(`<button type="button" class="chip sharing" data-chip="stream" title="Livestream window settings">${ICONS.screens}<span>Livestream window</span><b>Settings</b></button>`)
   if (app.state.loop) chips.push(`<button type="button" class="chip loop" data-chip="loop" title="Stop the pre-service loop"><span>Pre-service loop</span><b>Stop</b></button>`)
   if (app.state.stageMessage) chips.push(`<button type="button" class="chip message" data-chip="message" title="Clear the message">${ICONS.message}<span>“${escapeHtml(app.state.stageMessage.text)}”</span><b>Clear</b></button>`)
@@ -277,7 +282,7 @@ function setStageTimer(kind) {
 }
 
 async function openLoopDialog() {
-  const candidates = app.currentService().items.filter(entry => ['text', 'giving', 'points', 'media'].includes(entry.type))
+  const candidates = app.currentService().items.filter(entry => ['text', 'giving', 'connect', 'points', 'media'].includes(entry.type))
   const list = app.ui.loopDialog.querySelector('[data-loop-items]')
   list.innerHTML = candidates.length
     ? candidates.map(entry => `<label class="radio"><input type="checkbox" value="${escapeHtml(entry.id)}" ${entry.type === 'points' ? '' : 'checked'}><span>${escapeHtml(app.describeEntry(entry).title)}</span><small>${escapeHtml(entry.type)}</small></label>`).join('')

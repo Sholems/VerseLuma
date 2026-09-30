@@ -82,6 +82,37 @@
 .stage-giving-details { text-align: left; }
 .stage-qr { padding: 22px; border-radius: 18px; background: #fff; line-height: 0; box-shadow: 0 16px 50px rgba(0, 0, 0, .35); }
 .stage-qr svg { display: block; width: 420px; height: 420px; }
+/* Connect slide: the church's links */
+.stage-content.connect .stage-body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 36px; }
+.stage-connect-area { display: flex; flex-direction: column; align-items: center; gap: .3em; line-height: 1.2; }
+.stage-connect-head { text-align: center; }
+.stage-connect-head .stage-title { margin-bottom: .1em; }
+.stage-connect-note { margin: 0; font-size: 40px; opacity: .85; white-space: pre-line; }
+.stage-link-icon { display: inline-grid; place-items: center; flex: none; width: 1.25em; height: 1.25em; border-radius: 28%; background: var(--platform); color: #fff; box-shadow: 0 .06em .2em rgba(0, 0, 0, .35); }
+.stage-link-icon svg { width: 68%; height: 68%; }
+.stage-content.connect .stage-qr { padding: .14em; border-radius: .16em; }
+.stage-content.connect .stage-qr svg { width: 3.4em; height: 3.4em; }
+.stage-link-card { display: grid; justify-items: center; gap: .22em; }
+.stage-link-caption { display: flex; align-items: center; gap: .25em; font-size: .42em; }
+.stage-link-caption .stage-link-icon { font-size: 1.3em; }
+.stage-link-grid { display: grid; grid-template-columns: repeat(var(--columns), auto); gap: .5em .75em; justify-content: center; }
+.stage-link-grid.many .stage-qr svg { width: 2.5em; height: 2.5em; }
+.stage-link-list { display: grid; gap: .32em; text-align: left; }
+.stage-link-list.two { grid-template-columns: repeat(2, auto); column-gap: 1.2em; }
+.stage-link-row { display: flex; align-items: center; gap: .35em; font-size: .6em; }
+.stage-link-text { display: grid; line-height: 1.1; }
+.stage-link-text small { font-size: .5em; letter-spacing: .1em; text-transform: uppercase; opacity: .7; }
+.stage-connect-featured { display: flex; align-items: center; gap: 1.3em; }
+.stage-connect-featured .stage-qr svg { width: 4.4em; height: 4.4em; }
+.stage-connect-featured .stage-link-caption { font-size: .5em; }
+.stage-link-deck { display: grid; }
+.stage-link-deck > .stage-link-card { grid-area: 1 / 1; opacity: 0; transform: translateY(.3em) scale(.97); transition: opacity 700ms ease, transform 700ms cubic-bezier(.2, .8, .2, 1); }
+.stage-link-deck > .stage-link-card.on { opacity: 1; transform: none; }
+.stage-link-deck .stage-qr svg { width: 4.4em; height: 4.4em; }
+.stage-link-deck .stage-link-caption { font-size: .55em; }
+.stage-link-dots { display: flex; gap: .2em; }
+.stage-link-dots i { width: .16em; height: .16em; border-radius: 50%; background: currentColor; opacity: .3; transition: opacity 400ms ease; }
+.stage-link-dots i.on { opacity: 1; }
 
 /* Corner countdown */
 .stage-corner { position: absolute; right: 60px; top: 48px; display: grid; justify-items: end; gap: 4px; opacity: 0; transition: opacity 400ms ease; font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; text-shadow: 0 3px 16px rgba(0, 0, 0, .6); pointer-events: none; }

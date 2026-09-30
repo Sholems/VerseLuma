@@ -1,5 +1,7 @@
 // The church's own branding: its name, a short line under it, its logo, and whether the logo sits in a corner of
-// the projector. Saved in the browser's storage; the logo picture itself lives in the app's media folder.
+// the projector, and its social media and other links. Saved in the browser's storage; the logo picture itself lives in the app's media folder.
+import { normalizeLinks } from './social-links.js'
+
 export const BRANDING_STORAGE_KEY = 'spoken-word-branding'
 
 export const LOGO_LAYOUTS = [['logo-name', 'Logo and name'], ['logo', 'Logo only'], ['name', 'Name only']]
@@ -19,7 +21,9 @@ export function normalizeBranding(value = {}) {
     cornerSize: clamp(source.cornerSize, 4, 25, 9),
     cornerOpacity: clamp(source.cornerOpacity, 20, 100, 85),
     // A dark logo disappears on a dark background; a white card behind it keeps it visible.
-    logoCard: source.logoCard === true
+    logoCard: source.logoCard === true,
+    // Social media, website and contact links, chosen on Connect slides.
+    links: normalizeLinks(source.links)
   }
 }
 

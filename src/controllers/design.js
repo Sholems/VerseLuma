@@ -24,7 +24,8 @@ export function register(context) {
     design: { get: () => design, set: value => { design = value }, enumerable: true },
     churchName: { get: () => churchName, enumerable: true },
     setMediaBackgrounds: { get: () => setMediaBackgrounds, enumerable: true },
-    saveSettings: { get: () => saveSettings, enumerable: true }
+    saveSettings: { get: () => saveSettings, enumerable: true },
+    setBranding: { get: () => setBranding, enumerable: true }
   })
 }
 

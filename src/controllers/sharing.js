@@ -27,6 +27,10 @@ export function setupSharing() {
         sendWeb()
         app.renderChips()
       }
+      if (event.target.closest('[data-new-pin]')) {
+        renderPhoneDialog(await app.desktop.serverNewPin())
+        app.showToast('New PIN made. Phones and Stream Deck buttons need the new one.')
+      }
       if (event.target.closest('[data-copy-overlay]')) {
         await navigator.clipboard.writeText(app.ui.phoneDialog.querySelector('[data-url="overlay"]').textContent)
         app.showToast('Livestream caption address copied.')
@@ -61,7 +65,7 @@ function sendWeb() {
 
 function shareUrls(status) {
   const base = `http://${status.address}:${status.port}`
-  return { follow: `${base}/`, remote: `${base}/remote`, overlay: `${base}/overlay` }
+  return { follow: `${base}/`, remote: `${base}/remote`, overlay: `${base}/overlay`, api: `${base}/api/control` }
 }
 
 function renderPhoneDialog(status) {

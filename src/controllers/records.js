@@ -30,7 +30,7 @@ export function setupScriptureLog() {
 
 // Printing: run sheets, lyric sheets, chord charts and the usage report: runs where this section used to be in src/main.js.
 export function setupPrinting() {
-  KIND_NAMES = { scripture: 'Scripture', song: 'Song', text: 'Text', points: 'Sermon points', giving: 'Giving', media: 'Media', section: 'Section' }
+  KIND_NAMES = { scripture: 'Scripture', song: 'Song', text: 'Text', points: 'Sermon points', giving: 'Giving', connect: 'Connect', media: 'Media', section: 'Section' }
 
   app.ui.printDialog.addEventListener('click', event => {
     if (event.target.closest('[data-print-now]')) printHtml(printSheetHtml().html)

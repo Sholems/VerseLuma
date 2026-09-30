@@ -2,12 +2,13 @@
 // Split out of src/main.js; names from other parts of the operator window are reached through `app`.
 import { DEFAULT_TRANSLATION, findPassage, listTranslations, loadTranslation, translationInfo } from '../bible.js'
 import { arrangementCodes, parseArrangement, songSectionLabels } from '../songs.js'
-import { cloneService, givingEntry, moveItem, newService, pointsEntry, saveServiceTemplate, sectionEntry, serviceFromTemplate, songEntry, textEntry } from '../service.js'
+import { cloneService, connectEntry, givingEntry, moveItem, newService, pointsEntry, saveServiceTemplate, sectionEntry, serviceFromTemplate, songEntry, textEntry } from '../service.js'
 import { createServicePanel } from '../service-panel.js'
 import { escapeHtml } from '../html.js'
 import { findLook } from '../looks.js'
-import { givingItem, pointsItem, scriptureItem, textItem } from '../show-controller.js'
+import { connectItem, givingItem, pointsItem, scriptureItem, textItem } from '../show-controller.js'
 import { writeStore } from '../storage.js'
+import { platformIcon, platformInfo, linkText } from '../social-links.js'
 
 let app = null
 let arrangementIndex
@@ -90,21 +91,37 @@ export function setupEntryEditor() {
       heading: 'Giving slide', titleLabel: 'Heading', titlePlaceholder: 'Tithes & Offerings', bodyLabel: 'Account details',
       bodyPlaceholder: 'Bank: …\nAccount name: …\nAccount number: …',
       help: 'Shown with a large QR code if you add a payment link or details below.', qr: true
+    },
+    connect: {
+      heading: 'Connect slide', titleLabel: 'Heading', titlePlaceholder: 'Connect with us', bodyLabel: 'Message under the heading — optional',
+      bodyPlaceholder: 'Follow us for sermons, events and more.',
+      help: 'Shows your church links as QR codes or handles. Links are saved once in Design → Church branding, so a changed handle updates every Connect slide.', connect: true
     }
   }
 
-  ENTRY_BUILDERS = { text: textEntry, points: pointsEntry, giving: givingEntry }
+  ENTRY_BUILDERS = { text: textEntry, points: pointsEntry, giving: givingEntry, connect: connectEntry }
 
   editingEntry = { type: 'text', index: null }
+
+  // The links manager changed the saved links while this editor is open: show them, keeping the choices made.
+  document.addEventListener('verseluma:links', () => {
+    if (app.ui.textDialog.open && editingEntry.type === 'connect') renderConnectPicks(connectValues())
+  })
+  app.ui.textDialog.addEventListener('change', event => {
+    // Starring a link also puts it on the slide.
+    if (event.target.name === 'featured') event.target.closest('.connect-pick').querySelector('[name=link]').checked = true
+  })
 
   textForm = app.ui.textDialog.querySelector('form')
 
   textForm.addEventListener('submit', () => {
     const { type, index } = editingEntry
-    const values = { title: textForm.elements.title.value, body: textForm.elements.body.value, qr: textForm.elements.qr.value }
+    const values = { title: textForm.elements.title.value, body: textForm.elements.body.value, qr: textForm.elements.qr.value, ...connectValues() }
     const fresh = ENTRY_BUILDERS[type](values)
     if (index === null) return addToService(fresh)
-    updateService(service => { service.items[index] = { ...fresh, id: service.items[index].id } })
+    const id = currentService().items[index].id
+    updateService(service => { service.items[index] = { ...service.items[index], ...fresh, id } })
+    refreshServiceEntry(id)
   })
 
   app.servicePanel = createServicePanel(app.$('[data-panel="service"]'), {
@@ -278,6 +295,7 @@ async function baseItemForEntry(entry) {
   if (entry.type === 'text') return { ...textItem(entry), entry }
   if (entry.type === 'points') return { ...pointsItem(entry), entry }
   if (entry.type === 'giving') return { ...givingItem(entry), entry }
+  if (entry.type === 'connect') return { ...connectItem(entry, app.state.branding.links), entry }
   if (entry.type === 'media') return app.mediaItemForEntry(entry)
   await loadTranslation(entry.translation).catch(() => {})
   const translation = listTranslations().some(info => info.id === entry.translation) ? entry.translation : DEFAULT_TRANSLATION
@@ -352,13 +370,49 @@ function openEntryEditor(type, index = null) {
   help.hidden = !config.help
   help.textContent = config.help || ''
   app.ui.textDialog.querySelector('[data-qr-field]').hidden = !config.qr
+  app.ui.textDialog.querySelector('[data-connect-fields]').hidden = !config.connect
+  textForm.elements.body.rows = config.connect ? 3 : 8
+  if (config.connect) {
+    textForm.elements.layout.value = entry?.layout || 'grid'
+    renderConnectPicks(entry || {})
+  }
   textForm.elements.title.placeholder = config.titlePlaceholder
   textForm.elements.body.placeholder = config.bodyPlaceholder
-  textForm.elements.title.value = entry?.title || (type === 'giving' ? 'Tithes & Offerings' : '')
+  textForm.elements.title.value = entry?.title || (type === 'giving' ? 'Tithes & Offerings' : type === 'connect' ? 'Connect with us' : '')
   textForm.elements.body.value = entry?.body || ''
   textForm.elements.qr.value = entry?.qr || ''
   app.ui.textDialog.showModal()
   textForm.elements.title.focus()
+}
+
+// The saved links as ticks (on this slide or not) and stars (the big QR code).
+// An entry with no chosen links shows them all, including links added later.
+function renderConnectPicks({ linkIds = [], featuredId = '' }) {
+  const links = app.state.branding.links
+  const box = app.ui.textDialog.querySelector('[data-connect-picks]')
+  const featured = links.some(link => link.id === featuredId) ? featuredId : links[0]?.id
+  box.innerHTML = links.length
+    ? links.map(link => {
+      const info = platformInfo(link.platform)
+      const on = !linkIds.length || linkIds.includes(link.id)
+      return `<div class="connect-pick">
+        <label><input type="checkbox" name="link" value="${escapeHtml(link.id)}"${on ? ' checked' : ''}><span class="link-row-icon" style="--platform:${info.color}">${platformIcon(link.platform)}</span><span>${escapeHtml(info.name)} <small>${escapeHtml(linkText(link))}</small></span></label>
+        <label class="connect-star" title="The big QR code"><input type="radio" name="featured" value="${escapeHtml(link.id)}"${link.id === featured ? ' checked' : ''}><span>★</span></label>
+      </div>`
+    }).join('')
+    : '<p class="hint">No links saved yet. Add your social media and website with the button below.</p>'
+}
+
+function connectValues() {
+  if (editingEntry.type !== 'connect') return {}
+  const boxes = [...textForm.querySelectorAll('[data-connect-picks] [name=link]')]
+  const chosen = boxes.filter(box => box.checked).map(box => box.value)
+  return {
+    layout: textForm.elements.layout.value,
+    // Every link ticked is stored as "all", so links added later join the slide too.
+    linkIds: chosen.length === boxes.length ? [] : chosen.length ? chosen : ['none'],
+    featuredId: textForm.querySelector('[data-connect-picks] [name=featured]:checked')?.value || ''
+  }
 }
 
 function describeEntry(entry) {
@@ -383,6 +437,10 @@ function describeEntryText(entry) {
   if (entry.type === 'text') return { title: entry.title || 'Text slide', detail: entry.body.split('\n')[0] }
   if (entry.type === 'points') return { title: entry.title || 'Sermon points', detail: `${entry.body.split('\n').filter(Boolean).length} points` }
   if (entry.type === 'giving') return { title: entry.title || 'Giving', detail: entry.qr ? 'With QR code' : entry.body.split('\n')[0] }
+  if (entry.type === 'connect') {
+    const count = entry.linkIds?.length ? entry.linkIds.filter(id => app.state.branding.links.some(link => link.id === id)).length : app.state.branding.links.length
+    return { title: entry.title || 'Connect', detail: count ? `${count} link${count === 1 ? '' : 's'}` : 'No links yet' }
+  }
   if (entry.type === 'media') return { title: entry.title, detail: app.mediaDetail(entry) }
   return { title: entry.parsed.reference, detail: translationInfo(entry.translation).abbreviation }
 }

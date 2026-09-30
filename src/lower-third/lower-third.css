@@ -1,6 +1,10 @@
 /* ——— The lower third: frame, designs, motion ——— */
 .lt-root { position: relative; overflow: hidden; background: var(--key, #00b140); }
 .lt-root.transparent { background: transparent; }
+/* Key and fill: the graphic over black (premultiplied fill), and the same graphic as a white matte (the key):
+   every pixel's brightness in the key is how solid the graphic is there. */
+.lt-root.output-fill, .lt-root.output-key { background: #000; }
+.output-key .lt-frame { filter: brightness(0) invert(1); }
 .lt-frame { position: absolute; left: 0; top: 0; transform-origin: 0 0; font-family: var(--font, "Segoe UI", sans-serif); color: var(--text, #fff); }
 
 /* Caption: hidden until shown; its parts */
@@ -58,8 +62,8 @@
 [data-logo="right"].tpl-branded .lt-logo { padding: 0 0 0 calc(var(--fs) * .6); border-right: 0; border-left: 3px solid var(--accent); }
 
 /* Motion: entrances, exits and the accent drawing in first */
-.lt.on { animation: lt-fade-rise var(--anim-ms) ease both; }
-.lt.leaving { animation: lt-fade-rise var(--anim-ms) ease reverse both; }
+.lt.on { animation: lt-fade-rise var(--anim-ms) var(--ease, ease) both; }
+.lt.leaving { animation: lt-fade-rise calc(var(--anim-ms) * .7) var(--ease, ease) reverse both; }
 .anim-slide-up .lt.on { animation-name: lt-slide-up; }
 .anim-slide-up .lt.leaving { animation-name: lt-slide-up; }
 .anim-wipe .lt.on { animation-name: lt-wipe; }
@@ -70,7 +74,20 @@
 .anim-cut .lt.leaving { visibility: hidden; }
 .accent-draw .lt.on:not(.leaving) .lt-accent { animation: lt-draw var(--anim-ms) ease backwards; }
 .accent-draw .lt.on:not(.leaving) .lt-body { animation: lt-text-after calc(var(--anim-ms) * 1.4) ease backwards; }
+.accent-draw .lt.on:not(.leaving) .lt-accent { animation-timing-function: var(--ease, ease); }
 .tpl-ribbon.accent-draw .lt.on:not(.leaving) .lt-accent { animation-name: lt-draw-across; }
+/* Staggered entrance: the band first, then each part of it in turn */
+.stagger .lt.on:not(.leaving) .lt-body { animation: none; }
+.stagger .lt.on:not(.leaving) :is(.lt-tab, .lt-logo, .lt-title, .lt-text, .lt-second, .lt-ref) { animation: lt-item calc(var(--anim-ms) * .9) var(--ease, ease) backwards; }
+.stagger .lt.on:not(.leaving) .lt-tab { animation-delay: calc(var(--stagger) * 1); }
+.stagger .lt.on:not(.leaving) :is(.lt-logo, .lt-title) { animation-delay: calc(var(--stagger) * 1.5); }
+.stagger .lt.on:not(.leaving) .lt-text { animation-delay: calc(var(--stagger) * 2.2); }
+.stagger .lt.on:not(.leaving) .lt-second { animation-delay: calc(var(--stagger) * 3.2); }
+.stagger .lt.on:not(.leaving) .lt-ref { animation-delay: calc(var(--stagger) * 3.8); }
+.stagger .lt-name.on .lt-name-band > :is(strong, span) { animation: lt-item calc(var(--anim-ms) * .9) var(--ease, ease) backwards; }
+.stagger .lt-name.on .lt-name-band > strong { animation-delay: calc(var(--stagger) * 1.5); }
+.stagger .lt-name.on .lt-name-band > span { animation-delay: calc(var(--stagger) * 2.6); }
+@keyframes lt-item { from { opacity: 0; transform: translateY(.4em); } to { opacity: 1; transform: none; } }
 @keyframes lt-fade-rise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 @keyframes lt-slide-up { from { opacity: 0; transform: translateY(120%); } to { opacity: 1; transform: none; } }
 @keyframes lt-wipe { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
@@ -82,7 +99,7 @@
 /* Name titles ("Pastor Jane Doe · Senior Pastor") */
 .lt-name { position: absolute; left: var(--safe, 120px); bottom: calc(70px + var(--caption-h, 0px) + 18px); visibility: hidden; transition: bottom var(--anim-ms) ease; }
 .pos-top .lt-name { bottom: 70px; }
-.lt-name.on { visibility: visible; animation: lt-fade-rise var(--anim-ms) ease both; }
+.lt-name.on { visibility: visible; animation: lt-fade-rise var(--anim-ms) var(--ease, ease) both; }
 .anim-slide-up .lt-name.on { animation-name: lt-slide-up; }
 .anim-wipe .lt-name.on { animation-name: lt-wipe; }
 .anim-scale .lt-name.on { animation-name: lt-scale; }
@@ -92,6 +109,8 @@
 .lt-name-band strong { font: 700 calc(var(--fs) * .95) "Segoe UI Variable Display", "Segoe UI", sans-serif; }
 .lt-name-band span { color: var(--accent); font: 600 calc(var(--fs) * .55) "Segoe UI", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
 .lt-name-band span[hidden] { display: none; }
+.lt-name.message .lt-name-band span { color: var(--text); font-size: calc(var(--fs) * .7); font-weight: 400; letter-spacing: 0; text-transform: none; opacity: .9; }
+.lt-name.message .lt-name-band strong { color: var(--accent); font-size: calc(var(--fs) * .62); letter-spacing: .04em; text-transform: uppercase; }
 .tpl-minimal .lt-name-band, .tpl-concert .lt-name-band { background: transparent; text-shadow: 0 3px 12px #000; border-bottom: 4px solid var(--accent); border-radius: 0; }
 
 /* Vertical (9:16) streams: a little higher, clear of phone app buttons */

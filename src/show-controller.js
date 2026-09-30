@@ -3,6 +3,7 @@
 import { buildSlides, findSlideForVerse } from './slides.js'
 import { songSlides } from './songs.js'
 import { pointsSlides } from './points.js'
+import { resolveConnectLinks } from './social-links.js'
 
 export const SCREEN_MODES = ['content', 'clear', 'black', 'logo', 'countdown']
 // With two versions side by side each slide holds less text.
@@ -56,6 +57,14 @@ export function pointsItem(entry) {
 export function givingItem(entry) {
   const slide = { kind: 'giving', index: 0, total: 1, title: entry.title || 'Giving', body: entry.body || '', qr: entry.qr || '', label: entry.title || 'Giving' }
   return { kind: 'giving', key: `giving|${entry.id}|${entry.title}|${entry.body}|${entry.qr}`, title: entry.title || 'Giving', slides: [slide] }
+}
+
+// A Connect slide: the chosen links, resolved from the church's saved list so a changed handle shows everywhere.
+export function connectItem(entry, savedLinks = []) {
+  const links = resolveConnectLinks(entry, savedLinks)
+  const layout = entry.layout || 'grid'
+  const slide = { kind: 'connect', index: 0, total: 1, title: entry.title || 'Connect with us', body: entry.body || '', layout, links, label: entry.title || 'Connect' }
+  return { kind: 'connect', key: `connect|${entry.id}|${JSON.stringify([slide.title, slide.body, layout, links])}`, title: slide.title, slides: [slide] }
 }
 
 // The pre-service loop: the slides of several items shown in turn, round and round.

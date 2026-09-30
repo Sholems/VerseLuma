@@ -3,8 +3,8 @@ function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character])
 }
 
-const KIND_LABELS = { scripture: 'Scripture', song: 'Song', text: 'Text', points: 'Points', giving: 'Giving', media: 'Media', section: 'Section' }
-const EDITABLE = new Set(['text', 'points', 'giving'])
+const KIND_LABELS = { scripture: 'Scripture', song: 'Song', text: 'Text', points: 'Points', giving: 'Giving', connect: 'Connect', media: 'Media', section: 'Section' }
+const EDITABLE = new Set(['text', 'points', 'giving', 'connect'])
 
 export function createServicePanel(container, api) {
   container.innerHTML = `
@@ -40,6 +40,7 @@ export function createServicePanel(container, api) {
         <button type="button" class="button" data-add-type="text">+ Text</button>
         <button type="button" class="button" data-add-type="points">+ Sermon points</button>
         <button type="button" class="button" data-add-type="giving">+ Giving</button>
+        <button type="button" class="button" data-add-type="connect">+ Connect</button>
         <button type="button" class="button" data-add-section>+ Section</button>
         <button type="button" class="button" data-add-media>+ Media</button>
       </div>

@@ -26,9 +26,19 @@ export const STREAM_THEMES = {
 }
 
 export const STREAM_ANIMATIONS = [['fade-rise', 'Fade and rise'], ['slide-up', 'Slide in'], ['wipe', 'Wipe'], ['scale', 'Scale in'], ['cut', 'Cut (no animation)']]
+// Easing curves: how the motion speeds up and settles. Exits play the same curve backwards.
+export const STREAM_EASINGS = [
+  ['broadcast', 'Broadcast (fast, then settles)', 'cubic-bezier(.16, 1, .3, 1)'],
+  ['smooth', 'Smooth', 'cubic-bezier(.33, 1, .68, 1)'],
+  ['spring', 'Spring (a little overshoot)', 'cubic-bezier(.34, 1.56, .64, 1)'],
+  ['gentle', 'Gentle ease', 'ease']
+]
+export function easingCurve(id) {
+  return (STREAM_EASINGS.find(([easing]) => easing === id) || STREAM_EASINGS[0])[2]
+}
 export const REFERENCE_STYLES = [['band', 'In the band'], ['tab', 'On a tab'], ['chip', 'As a small chip'], ['hidden', 'Hidden']]
 export const LOGO_POSITIONS = [['none', 'No logo'], ['left', 'Left of the text'], ['right', 'Right of the text']]
-export const STREAM_ITEM_TYPES = [['song', 'Songs'], ['scripture', 'Scripture'], ['points', 'Sermon points'], ['text', 'Text slides'], ['giving', 'Giving']]
+export const STREAM_ITEM_TYPES = [['song', 'Songs'], ['scripture', 'Scripture'], ['points', 'Sermon points'], ['text', 'Text slides'], ['giving', 'Giving'], ['connect', 'Connect']]
 const OLD_SIZES = { small: 3.4, medium: 4.3, large: 5.4 }
 
 export const DEFAULT_STREAM_SETTINGS = {
@@ -39,7 +49,7 @@ export const DEFAULT_STREAM_SETTINGS = {
   // Text
   font: '', textHeight: 4.3, maxLines: 3, chunk: true, readingWpm: 170, referenceStyle: 'band',
   // Motion
-  animation: 'fade-rise', animationMs: 450, accentDraw: true, textOnly: true, autoHide: 0,
+  animation: 'fade-rise', animationMs: 450, easing: 'broadcast', stagger: true, staggerMs: 90, accentDraw: true, textOnly: true, autoHide: 0,
   // Logo
   logo: 'none', logoSize: 100,
   // Output
@@ -48,7 +58,9 @@ export const DEFAULT_STREAM_SETTINGS = {
   scripture: true, lyrics: true, text: true,
   // The second version for the "Two versions" design ('' uses the Design tab's second version)
   secondVersion: '',
-  byType: { song: '', scripture: '', points: '', text: '', giving: '' }
+  // 'auto': the caption follows the live slide. 'manual': a new slide waits in preview until the operator takes it.
+  captionTake: 'auto',
+  byType: { song: '', scripture: '', points: '', text: '', giving: '', connect: '' }
 }
 
 const pick = (value, options, fallback) => (options.includes(value) ? value : fallback)
@@ -82,6 +94,10 @@ export function normalizeStreamSettings(value = {}) {
     referenceStyle: pick(input.referenceStyle, ids(REFERENCE_STYLES), d.referenceStyle),
     animation: pick(input.animation, ids(STREAM_ANIMATIONS), d.animation),
     animationMs: clamp(input.animationMs, 0, 1500, d.animationMs),
+    easing: pick(input.easing, ids(STREAM_EASINGS), d.easing),
+    // The band arrives first, then the reference, text and details one after another.
+    stagger: input.stagger !== false,
+    staggerMs: clamp(input.staggerMs, 20, 250, d.staggerMs),
     accentDraw: input.accentDraw !== false,
     textOnly: input.textOnly !== false,
     autoHide: clamp(input.autoHide, 0, 60, d.autoHide),
@@ -96,6 +112,7 @@ export function normalizeStreamSettings(value = {}) {
     lyrics: input.lyrics !== false,
     text: input.text !== false,
     secondVersion: typeof input.secondVersion === 'string' ? input.secondVersion.slice(0, 60) : '',
+    captionTake: pick(input.captionTake, ['auto', 'manual'], d.captionTake),
     byType
   }
 }
@@ -153,6 +170,9 @@ export function captionParts(payload, settings = normalizeStreamSettings(payload
     const body = String(slide.body || '').trim()
     if (!body && !slide.title) return null
     return { kind: 'text', title: slide.title || '', lines: body ? body.split('\n') : [] }
+  }
+  if (slide.kind === 'connect') {
+    return { kind: 'text', title: slide.title || '', lines: [(slide.links || []).map(link => link.text).join('   ·   ')].filter(Boolean) }
   }
   if (slide.kind === 'points') {
     const lines = (slide.points || []).map((point, index) => `${index + 1}. ${point.parts.map(part => part.blank && !point.revealed ? '_____' : part.text).join('')}`)

@@ -1,4 +1,6 @@
 // The order of service: a saved list of songs, scripture passages and text slides, run in order during the service.
+import { normalizeConnect } from './social-links.js'
+
 const makeId = prefix => `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`
 
 export function newService(name = defaultServiceName(), details = {}) {
@@ -33,7 +35,7 @@ export function sectionEntry(title = 'Section') {
   return { id: makeId('item'), type: 'section', title: String(title).trim() || 'Section' }
 }
 
-export const ENTRY_TYPES = ['scripture', 'song', 'text', 'points', 'giving', 'media', 'section']
+export const ENTRY_TYPES = ['scripture', 'song', 'text', 'points', 'giving', 'connect', 'media', 'section']
 
 export function pointsEntry({ title = '', body = '' } = {}) {
   return { id: makeId('item'), type: 'points', title: String(title).trim(), body: String(body).trim() }
@@ -41,6 +43,11 @@ export function pointsEntry({ title = '', body = '' } = {}) {
 
 export function givingEntry({ title = 'Giving', body = '', qr = '' } = {}) {
   return { id: makeId('item'), type: 'giving', title: String(title).trim(), body: String(body).trim(), qr: String(qr).trim() }
+}
+
+// A Connect slide: "Follow us" with the church's saved links, as QR codes or handles.
+export function connectEntry({ title = 'Connect with us', body = '', layout, linkIds, featuredId } = {}) {
+  return { id: makeId('item'), type: 'connect', title: String(title).trim(), body: String(body).trim(), ...normalizeConnect({ layout, linkIds, featuredId }) }
 }
 
 export function moveItem(items, from, to) {

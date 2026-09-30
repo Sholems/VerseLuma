@@ -7,7 +7,10 @@ export const SHORTCUTS = [
   { keys: ['B'], action: 'black', label: 'Black screen (press again to return)' },
   { keys: ['C'], action: 'clear', label: 'Clear text, keep the background' },
   { keys: ['L'], action: 'logo', label: 'Logo screen' },
-  { keys: ['G'], action: 'lower-third', label: 'Show or hide the livestream lower third' },
+  { keys: ['G'], action: 'lower-third', label: 'Show or hide the livestream caption' },
+  { keys: ['T'], action: 'lt-take', label: 'Livestream: take the lower third waiting in Preview' },
+  { keys: ['N'], action: 'lt-next', label: 'Livestream: take the next graphic in the rundown' },
+  { keys: ['H'], action: 'lt-clear', label: 'Livestream: hide the name or message graphic' },
   { keys: ['1–9', '0'], action: 'section', label: 'Songs: jump to verse 1–9, or 0 for the chorus' },
   { keys: ['Shift + C', 'B', 'P', 'T', 'E'], action: 'section', label: 'Songs: jump to the chorus, bridge, pre-chorus, tag or ending' },
   { keys: ['Ctrl + F', '/'], action: 'search', label: 'Search for a passage' },
@@ -48,6 +51,9 @@ export function shortcutAction(event) {
     case 'c': case 'C': return 'clear'
     case 'l': case 'L': return 'logo'
     case 'g': case 'G': return 'lower-third'
+    case 't': return 'lt-take'
+    case 'n': case 'N': return 'lt-next'
+    case 'h': case 'H': return 'lt-clear'
     case '/': return 'search'
     case '?': return 'help'
     default: return null

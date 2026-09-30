@@ -10,7 +10,12 @@ const { followPage, overlayPage, remotePage, summaryPage } = require('./web-page
 // The built livestream page and its scripts, served for the transparent Browser-source overlay.
 const ASSET_TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' }
 const LOGO_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.gif': 'image/gif', '.bmp': 'image/bmp' }
-const REMOTE_ACTIONS = new Set(['ping', 'next', 'previous', 'black', 'clear', 'logo', 'go-live', 'next-item', 'previous-item'])
+const REMOTE_ACTIONS = new Set(['ping', 'next', 'previous', 'black', 'clear', 'logo', 'go-live', 'next-item', 'previous-item',
+  // Lower thirds, for Stream Deck (Bitfocus Companion) and other controllers: show or hide the caption, take what is
+  // in Preview, take the next graphic, hide the graphic, take or clear the caption.
+  'lower-third', 'lt-take', 'lt-next', 'lt-clear', 'lt-take-caption', 'lt-clear-caption'])
+// Cue graphic number N of the rundown to Preview: lt-cue-1, lt-cue-2 and so on.
+const isRemoteAction = action => REMOTE_ACTIONS.has(action) || /^lt-cue-([1-9]\d{0,2})$/.test(action)
 const MAX_ATTEMPTS = 5
 const LOCK_MS = 60_000
 
@@ -27,7 +32,9 @@ function randomPin() {
 
 class PresentationServer {
   // distPath: the app's built pages, so /overlay can use the same lower-third designs as the livestream window.
-  constructor({ onControl, resolveLogo = () => null, distPath = null }) {
+  // pinStore: { read(), write(pin) } keeps the PIN the same between sessions, so Stream Deck buttons keep working.
+  constructor({ onControl, resolveLogo = () => null, distPath = null, pinStore = null }) {
+    this.pinStore = pinStore
     this.onControl = onControl
     this.resolveLogo = resolveLogo
     this.distPath = distPath
@@ -124,7 +131,7 @@ class PresentationServer {
         const result = this.checkPin(request.socket.remoteAddress, String(message.pin || ''))
         if (result === 'locked') return send(429, 'text/plain', 'Too many attempts')
         if (result !== 'ok') return send(403, 'text/plain', 'Wrong PIN')
-        if (!REMOTE_ACTIONS.has(message.action)) return send(400, 'text/plain', 'Unknown action')
+        if (!isRemoteAction(String(message.action))) return send(400, 'text/plain', 'Unknown action')
         if (message.action !== 'ping') this.onControl(message.action)
         send(200, 'application/json', '{"ok":true}')
       })
@@ -133,9 +140,19 @@ class PresentationServer {
     send(404, 'text/plain', 'Not found')
   }
 
+  // A fresh PIN: phones and controllers using the old one must be given the new one.
+  newPin() {
+    this.pin = randomPin()
+    this.attempts.clear()
+    this.pinStore?.write(this.pin)
+    return this.status()
+  }
+
   start(port = 8420) {
     if (this.running) return Promise.resolve(this.status())
-    this.pin = randomPin()
+    const kept = String(this.pinStore?.read() || '')
+    this.pin = /^\d{4}$/.test(kept) ? kept : randomPin()
+    this.pinStore?.write(this.pin)
     this.attempts.clear()
     return new Promise((resolve, reject) => {
       const tryPort = candidate => {

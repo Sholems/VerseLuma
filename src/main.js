@@ -26,6 +26,8 @@ import * as palette from './controllers/palette.js'
 import * as records from './controllers/records.js'
 import * as recovery from './controllers/recovery.js'
 import * as sharing from './controllers/sharing.js'
+import * as links from './controllers/links.js'
+import * as midi from './controllers/midi.js'
 import * as follow from './controllers/follow.js'
 import * as media from './controllers/media.js'
 import * as voice from './controllers/voice.js'
@@ -73,6 +75,8 @@ palette.register(app)
 records.register(app)
 recovery.register(app)
 sharing.register(app)
+links.register(app)
+midi.register(app)
 follow.register(app)
 media.register(app)
 
@@ -334,6 +338,7 @@ function slideTitle(slide) {
 function slideText(slide) {
   if (slide.kind === 'lyrics') return slide.lines.map(escapeHtml).join('<br>')
   if (slide.kind === 'text' || slide.kind === 'giving') return escapeHtml(slide.body).replace(/\n/g, '<br>')
+  if (slide.kind === 'connect') return slide.links.map(link => `${escapeHtml(link.name)}: ${escapeHtml(link.text)}`).join('<br>') || 'No links yet'
   if (slide.kind === 'points') {
     return slide.points.map((point, index) => `${index + 1}. ${point.parts.map(part => part.blank && !point.revealed ? '_____' : escapeHtml(part.text)).join('')}`).join('<br>')
   }
@@ -576,7 +581,8 @@ function runAction(action) {
       else document.activeElement?.blur?.()
       break
     case 'help': ui.shortcutsDialog.showModal(); break
-    case 'lower-third': app.toggleLowerThird(); break
+    case 'lower-third': case 'lt-take': case 'lt-next': case 'lt-clear': case 'lt-take-caption': case 'lt-clear-caption': app.lowerThirdAction(action); break
+    default: if (/^lt-cue-\d+$/.test(action)) app.lowerThirdAction(action)
   }
 }
 
@@ -595,6 +601,7 @@ document.addEventListener('keydown', event => {
   runAction(action)
 })
 onOutputControl(runAction)
+app.runAction = runAction
 
 // ——— Command palette (Ctrl+K) ——— (src/controllers/palette.js)
 
@@ -623,6 +630,8 @@ recovery.setupRecovery()
 // ——— Phones and livestream (the built-in web server) ——— (src/controllers/sharing.js)
 
 sharing.setupSharing()
+links.setupLinks()
+midi.setupMidi()
 
 // ——— Auto-follow: move on as the reader reads or the congregation sings ——— (src/controllers/follow.js)
 

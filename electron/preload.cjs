@@ -9,6 +9,21 @@ contextBridge.exposeInMainWorld('spokenWordDesktop', {
   closeStage: () => ipcRenderer.invoke('presenter:close-stage'),
   openStream: () => ipcRenderer.invoke('presenter:open-stream'),
   closeStream: () => ipcRenderer.invoke('presenter:close-stream'),
+  openKeyFill: (role, displayId) => ipcRenderer.invoke('presenter:open-keyfill', role, displayId),
+  closeKeyFill: role => ipcRenderer.invoke('presenter:close-keyfill', role),
+  ndiStart: options => ipcRenderer.invoke('presenter:ndi-start', options),
+  ndiStop: () => ipcRenderer.invoke('presenter:ndi-stop'),
+  ndiStatus: () => ipcRenderer.invoke('presenter:ndi-status'),
+  onNdiState: callback => {
+    const listener = (_event, state) => callback(state)
+    ipcRenderer.on('presenter:ndi-state', listener)
+    return () => ipcRenderer.removeListener('presenter:ndi-state', listener)
+  },
+  onKeyFillState: callback => {
+    const listener = (_event, state) => callback(state)
+    ipcRenderer.on('presenter:keyfill-state', listener)
+    return () => ipcRenderer.removeListener('presenter:keyfill-state', listener)
+  },
   onStreamMessage: callback => {
     const listener = (_event, payload) => callback(payload)
     ipcRenderer.on('presenter:stream-message', listener)
@@ -49,6 +64,7 @@ contextBridge.exposeInMainWorld('spokenWordDesktop', {
   importEasyWorshipProfile: (songsDb, options) => ipcRenderer.invoke('easyworship:import-profile', songsDb, options),
   serverStart: () => ipcRenderer.invoke('server:start'),
   serverStop: () => ipcRenderer.invoke('server:stop'),
+  serverNewPin: () => ipcRenderer.invoke('server:new-pin'),
   serverStatus: () => ipcRenderer.invoke('server:status'),
   serverUpdate: (feed, summary) => ipcRenderer.send('server:update', feed, summary),
   importMedia: () => ipcRenderer.invoke('media:import'),

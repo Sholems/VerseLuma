@@ -10,7 +10,7 @@ const REGION_IDS = STAGE_REGIONS.map(([id]) => id)
 // Service item types, for choosing a layout automatically.
 export const STAGE_ITEM_TYPES = [
   ['song', 'Songs'], ['scripture', 'Scripture'], ['points', 'Sermon points'], ['text', 'Text slides'],
-  ['giving', 'Giving'], ['media', 'Media']
+  ['giving', 'Giving'], ['connect', 'Connect'], ['media', 'Media']
 ]
 
 const region = (x, y, w, h, extra = {}) => ({ x, y, w, h, visible: true, scale: 100, ...extra })
@@ -56,7 +56,7 @@ export const DEFAULT_STAGE_LAYOUTS = [
 export const DEFAULT_STAGE_SETTINGS = {
   layouts: DEFAULT_STAGE_LAYOUTS,
   defaultId: 'worship',
-  byType: { song: 'worship', scripture: 'preaching', points: 'preaching', text: 'announcements', giving: 'announcements', media: 'announcements' },
+  byType: { song: 'worship', scripture: 'preaching', points: 'preaching', text: 'announcements', giving: 'announcements', connect: 'announcements', media: 'announcements' },
   timer: DEFAULT_TIMER_WARNINGS,
   savedMessages: ['5 minutes left', '2 minutes left', 'Please wrap up', 'Time is up', 'Please speak up'],
   messageHistory: [],

@@ -2,7 +2,7 @@
 // exit, split into readable pieces), and name titles such as "Pastor Jane Doe · Senior Pastor". Used by the
 // livestream window, the transparent Browser-source overlay and the operator's preview.
 import './lower-third.css'
-import { STREAM_KEY_COLORS, STREAM_TEMPLATES, avoidOrphan, captionParts, chunkParts, normalizeStreamSettings, readingTime } from './settings.js'
+import { STREAM_KEY_COLORS, STREAM_TEMPLATES, avoidOrphan, easingCurve, captionParts, chunkParts, normalizeStreamSettings, readingTime } from './settings.js'
 
 const FRAMES = { '16:9': [1920, 1080], '9:16': [1080, 1920] }
 const TEMPLATE_IDS = STREAM_TEMPLATES.map(([id]) => id)
@@ -86,6 +86,8 @@ export function createLowerThird(root, { transparent = false } = {}) {
       '--max-lines': String(settings.maxLines),
       '--safe': `${settings.safeMargin}px`,
       '--anim-ms': `${settings.animationMs}ms`,
+      '--ease': easingCurve(settings.easing),
+      '--stagger': `${settings.staggerMs}ms`,
       '--soft-edge': `${settings.softEdge * 4}px`,
       '--logo-scale': String(settings.logoSize / 100),
       '--font': message.font || '"Segoe UI", sans-serif'
@@ -95,6 +97,7 @@ export function createLowerThird(root, { transparent = false } = {}) {
     frame.classList.toggle('pos-top', settings.position === 'top')
     frame.classList.toggle('vertical', settings.aspect === '9:16')
     frame.classList.toggle('soft', settings.softEdge > 0)
+    frame.classList.toggle('stagger', settings.stagger && settings.animation !== 'cut')
     frame.classList.toggle('accent-draw', settings.accentDraw && settings.animation !== 'cut')
     for (const [id] of [['fade-rise'], ['slide-up'], ['wipe'], ['scale'], ['cut']]) frame.classList.toggle(`anim-${id}`, settings.animation === id)
     frame.dataset.reference = settings.referenceStyle
@@ -266,7 +269,7 @@ export function createLowerThird(root, { transparent = false } = {}) {
   }
 
   function renderNameTitle(title) {
-    const key = title ? `${title.id}|${title.name}|${title.role}` : ''
+    const key = title ? `${title.id}|${title.kind}|${title.name}|${title.role}` : ''
     if (key === nameKey) return
     nameKey = key
     clearTimeout(nameTimer)
@@ -274,6 +277,8 @@ export function createLowerThird(root, { transparent = false } = {}) {
       nameTitle.classList.remove('on')
       return
     }
+    // A message ("Welcome online · Say hello in the chat") reads as a sentence; a name has its role in capitals.
+    nameTitle.classList.toggle('message', title.kind === 'message')
     nameTitle.querySelector('strong').textContent = title.name
     nameTitle.querySelector('span').textContent = title.role || ''
     nameTitle.querySelector('span').hidden = !title.role

@@ -8,6 +8,7 @@ export function slideSummary(slide, item) {
   }
   if (slide.kind === 'text') return { kind: 'text', heading: slide.title || item.title, lines: String(slide.body).split('\n') }
   if (slide.kind === 'giving') return { kind: 'text', heading: slide.title, lines: String(slide.body).split('\n') }
+  if (slide.kind === 'connect') return { kind: 'text', heading: slide.title, lines: slide.links.map(link => `${link.name}: ${link.text}`) }
   if (slide.kind === 'points') {
     return { kind: 'text', heading: `${slide.title} — ${slide.label}`, lines: slide.points.map((point, index) => `${index + 1}. ${point.parts.map(part => part.text).join('')}`) }
   }

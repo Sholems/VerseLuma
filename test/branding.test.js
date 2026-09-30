@@ -15,7 +15,7 @@ function memoryStorage(values = {}) {
 
 test('fills in sensible branding defaults and rejects bad values', () => {
   assert.deepEqual(normalizeBranding(null), {
-    name: '', line: 'Welcome', logoFile: null, layout: 'logo-name', corner: 'off', cornerSize: 9, cornerOpacity: 85, logoCard: false
+    name: '', line: 'Welcome', logoFile: null, layout: 'logo-name', corner: 'off', cornerSize: 9, cornerOpacity: 85, logoCard: false, links: []
   })
   const branding = normalizeBranding({ name: '  Grace Church  ', line: '', logoFile: '../../secret.png', layout: 'huge', corner: 'middle', cornerSize: 400, cornerOpacity: 'x' })
   assert.equal(branding.name, 'Grace Church')

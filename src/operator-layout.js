@@ -1,6 +1,7 @@
 // The operator window's layout: top bar, sidebar tabs, preview and live monitors, and every dialog.
 // It is plain markup; src/main.js and the controllers attach behaviour to it after it is in the page.
 import { SHORTCUTS } from './shortcuts.js'
+import { CONNECT_LAYOUTS } from './social-links.js'
 
 const icon = paths => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`
 export const ICONS = {
@@ -191,6 +192,11 @@ export function operatorLayout({ desktop, topbarLogo }) {
         <label class="field"><span class="field-label" data-title-label>Heading</span><input name="title" maxlength="80" autocomplete="off"></label>
         <label class="field"><span class="field-label" data-body-label>Text</span><textarea name="body" rows="8"></textarea></label>
         <label class="field" data-qr-field hidden><span class="field-label">QR code (payment link or details to scan) — optional</span><input name="qr" maxlength="300" autocomplete="off" placeholder="https://…"></label>
+        <div data-connect-fields hidden>
+          <label class="field"><span class="field-label">Layout</span><select name="layout">${CONNECT_LAYOUTS.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select></label>
+          <div class="field"><span class="field-label">Links on this slide <small>(★ = the big QR code in the "One big QR code" layout)</small></span><div class="connect-picks" data-connect-picks></div></div>
+          <button type="button" class="button" data-open-links>Edit church links…</button>
+        </div>
       </div>
       <footer class="dialog-foot">
         <span class="spacer"></span>
@@ -254,7 +260,11 @@ export function operatorLayout({ desktop, topbarLogo }) {
           <p>For an usher or the pastor: next, back, black, clear, logo and the next service item.</p>
           <div class="share-qr" data-qr="remote"></div>
           <code data-url="remote"></code>
-          <p class="share-pin">PIN <b id="remotePin">––––</b></p>
+          <p class="share-pin">PIN <b id="remotePin">––––</b> <button type="button" class="link-button" data-new-pin>New PIN</button></p>
+          <details class="share-api"><summary>Stream Deck and other controllers</summary>
+            <p class="hint">Send an HTTP POST to <code data-url="api"></code> with the body <code>{"action": "lt-take", "pin": "PIN"}</code> (in Bitfocus Companion: Generic HTTP, POST, JSON body). The PIN stays the same until you press New PIN.</p>
+            <p class="hint">Actions: <code>next</code> <code>previous</code> <code>go-live</code> <code>black</code> <code>clear</code> <code>logo</code> <code>next-item</code> <code>previous-item</code> <code>lower-third</code> (caption on or off) <code>lt-take</code> <code>lt-next</code> <code>lt-clear</code> (hide the graphic) <code>lt-take-caption</code> <code>lt-clear-caption</code> <code>lt-cue-1</code>, <code>lt-cue-2</code>… (cue rundown graphic 1, 2…)</p>
+          </details>
         </section>
         <section class="share-card">
           <h3>Livestream caption</h3>

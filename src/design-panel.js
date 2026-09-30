@@ -175,6 +175,8 @@ export function createDesignPanel(container, { canImport, canUploadLogo, onStyle
       <label class="field range-field" data-corner-only><span class="field-label">Corner logo size</span><input type="range" min="4" max="25" step="1" data-brand="cornerSize"><output data-for="cornerSize"></output></label>
       <label class="field range-field" data-corner-only><span class="field-label">Corner logo strength</span><input type="range" min="20" max="100" step="5" data-brand="cornerOpacity"><output data-for="cornerOpacity"></output></label>
       <p class="hint" data-role="brandHint"></p>` : ''}
+      <div class="panel-actions compact"><button type="button" class="button" data-open-links>Social media &amp; links…</button></div>
+      <p class="hint">Saved once, shown on Connect slides as QR codes or handles.</p>
     </section>`
 
   const grid = container.querySelector('[data-role="backgrounds"]')

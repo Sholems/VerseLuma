@@ -10,6 +10,7 @@ const { SqliteStore } = require('./sqlite-store.cjs')
 const { describeDisplays, pickDisplay } = require('./screens.cjs')
 const { collectResourceFiles } = require('./easyworship-migration.cjs')
 const { PresentationServer } = require('./web-server.cjs')
+const { NdiOutput } = require('./ndi-output.cjs')
 const { MediaStore, exportPowerPoint, importKind, IMAGE_EXTENSIONS: MEDIA_IMAGE_EXTENSIONS, VIDEO_EXTENSIONS: MEDIA_VIDEO_EXTENSIONS } = require('./media-store.cjs')
 const { OfflineSpeechService } = require('./offline-speech.cjs')
 const { AppLogger } = require('./app-logger.cjs')
@@ -76,6 +77,8 @@ let operatorWindow = null
 let outputWindow = null
 let stageWindow = null
 let streamWindow = null
+// Key and fill: the lower third over black (fill) and its white-on-black matte (key), for hardware switchers.
+const keyFillWindows = { fill: null, key: null }
 let currentPayload = null
 let stagePayload = null
 let speechService = null
@@ -86,6 +89,7 @@ let easyWorshipWorker = null
 let webServer = null
 let mediaStore = null
 let logger = { info() {}, error() {} }
+let ndiOutput = null
 // Set when the app did not quit normally last time (a power cut or crash), so the operator window can recover.
 let wasRunning = false
 
@@ -106,12 +110,15 @@ function isTrustedRendererUrl(value) {
 function configurePermissions() {
   session.defaultSession.setPermissionCheckHandler((webContents, permission, requestingOrigin, details) => {
     const requestingUrl = details.requestingUrl || webContents?.getURL() || requestingOrigin
+    // The microphone, and MIDI controllers (without system-exclusive messages) for running the service.
+    if (permission === 'midi') return isTrustedRendererUrl(requestingUrl)
     return permission === 'media' && details.mediaType === 'audio' && isTrustedRendererUrl(requestingUrl)
   })
 
   session.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
     const requestingUrl = details.requestingUrl || webContents.getURL()
     const audioOnly = details.mediaTypes?.length === 1 && details.mediaTypes[0] === 'audio'
+    if (permission === 'midi') return callback(isTrustedRendererUrl(requestingUrl))
     callback(permission === 'media' && audioOnly && isTrustedRendererUrl(requestingUrl))
   })
 }
@@ -263,7 +270,38 @@ function registerBackgroundHandlers() {
   webServer = new PresentationServer({
     onControl: action => operatorWindow?.webContents.send('presenter:control', action),
     resolveLogo: file => mediaStore.resolve(file),
-    distPath: DIST_PATH
+    distPath: DIST_PATH,
+    pinStore: {
+      read: () => { try { return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'remote-pin.json'), 'utf8')).pin } catch { return null } },
+      write: pin => { try { fs.writeFileSync(path.join(app.getPath('userData'), 'remote-pin.json'), JSON.stringify({ pin })) } catch {} }
+    }
+  })
+  // NDI: the lower third with transparency as a network source (see ndi-output.cjs).
+  ndiOutput = new NdiOutput({
+    createWindowOptions: secureWindowOptions,
+    loadPage: window => {
+      window.webContents.on('did-finish-load', () => { if (currentPayload) window.webContents.send('presenter:stream-message', currentPayload) })
+      loadPage(window, 'stream.html', { output: 'ndi' })
+    },
+    logger,
+    onState: state => operatorWindow?.webContents.send('presenter:ndi-state', state)
+  })
+  app.on('before-quit', () => ndiOutput.stop())
+  ipcMain.handle('presenter:ndi-start', (event, options) => {
+    if (!fromOperator(event)) throw new Error('NDI output is managed from the operator window.')
+    return ndiOutput.start({ ...options, aspect: currentPayload?.lowerThird?.stream?.aspect })
+  })
+  ipcMain.handle('presenter:ndi-stop', event => {
+    if (!fromOperator(event)) throw new Error('NDI output is managed from the operator window.')
+    return ndiOutput.stop()
+  })
+  ipcMain.handle('presenter:ndi-status', event => {
+    if (!fromOperator(event)) throw new Error('NDI output is managed from the operator window.')
+    return ndiOutput.status()
+  })
+  ipcMain.handle('server:new-pin', event => {
+    if (!fromOperator(event)) throw new Error('Sharing is managed from the operator window.')
+    return webServer.newPin()
   })
   app.on('before-quit', () => webServer.stop())
   ipcMain.handle('server:start', event => {
@@ -461,7 +499,8 @@ function registerBackgroundHandlers() {
   })
   // Lets the operator keep control with the keyboard even when the projector or stage window has focus.
   ipcMain.on('presenter:control', (event, action) => {
-    const fromDisplay = event.sender === outputWindow?.webContents || event.sender === stageWindow?.webContents || event.sender === streamWindow?.webContents
+    const fromDisplay = event.sender === outputWindow?.webContents || event.sender === stageWindow?.webContents || event.sender === streamWindow?.webContents ||
+      Object.values(keyFillWindows).some(window => window && !window.isDestroyed() && event.sender === window.webContents)
     if (!fromDisplay || !OUTPUT_CONTROL_ACTIONS.has(action)) return
     operatorWindow?.webContents.send('presenter:control', action)
   })
@@ -476,13 +515,15 @@ function registerBackgroundHandlers() {
   })
 }
 
-function loadPage(window, page) {
+function loadPage(window, page, query = {}) {
   if (DEV_SERVER_URL) {
     const base = DEV_SERVER_URL.endsWith('/') ? DEV_SERVER_URL : `${DEV_SERVER_URL}/`
-    return window.loadURL(new URL(page, base).toString())
+    const url = new URL(page, base)
+    for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value)
+    return window.loadURL(url.toString())
   }
 
-  return window.loadFile(path.join(__dirname, '..', 'dist', page))
+  return window.loadFile(path.join(__dirname, '..', 'dist', page), { query })
 }
 
 function secureWindowOptions(overrides = {}) {
@@ -630,6 +671,55 @@ function openStreamWindow() {
   return { opened: true }
 }
 
+function keyFillState() {
+  const open = role => Boolean(keyFillWindows[role] && !keyFillWindows[role].isDestroyed())
+  return { fill: open('fill'), key: open('key') }
+}
+
+// The fill or key output: full screen on the chosen screen (a switcher input through HDMI or SDI), or a window.
+function openKeyFillWindow(role, displayId) {
+  if (role !== 'fill' && role !== 'key') throw new Error('Unknown key and fill output.')
+  const display = displayId ? screen.getAllDisplays().find(item => String(item.id) === String(displayId)) : null
+  const existing = keyFillWindows[role]
+  if (existing && !existing.isDestroyed()) {
+    if (display) {
+      existing.setFullScreen(false)
+      existing.setBounds(display.bounds)
+      existing.setFullScreen(true)
+    }
+    existing.show()
+    return keyFillState()
+  }
+  const bounds = display?.bounds
+  const window = new BrowserWindow(secureWindowOptions({
+    title: role === 'fill' ? 'VerseLuma Fill' : 'VerseLuma Key',
+    x: bounds?.x,
+    y: bounds?.y,
+    width: bounds?.width || 960,
+    height: bounds?.height || 540,
+    useContentSize: !display,
+    minWidth: 480,
+    minHeight: 270,
+    fullscreen: Boolean(display),
+    backgroundColor: '#000000',
+    webPreferences: { ...secureWindowOptions().webPreferences, backgroundThrottling: false }
+  }))
+  keyFillWindows[role] = window
+  window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+  monitorWindow(window, role)
+  window.once('ready-to-show', () => window.show())
+  window.webContents.on('did-finish-load', () => {
+    if (currentPayload) window.webContents.send('presenter:stream-message', currentPayload)
+    operatorWindow?.webContents.send('presenter:keyfill-state', keyFillState())
+  })
+  window.on('closed', () => {
+    keyFillWindows[role] = null
+    operatorWindow?.webContents.send('presenter:keyfill-state', keyFillState())
+  })
+  loadPage(window, 'stream.html', { output: role })
+  return keyFillState()
+}
+
 // Flashes each screen's number on it for a few seconds, so the operator can tell which is which.
 function identifyDisplays() {
   screen.getAllDisplays().forEach((display, index) => {
@@ -727,6 +817,21 @@ app.whenReady().then(() => {
       outputWindow.webContents.send('presenter:output-message', payload)
     }
     if (streamWindow && !streamWindow.isDestroyed()) streamWindow.webContents.send('presenter:stream-message', payload)
+    for (const window of Object.values(keyFillWindows)) if (window && !window.isDestroyed()) window.webContents.send('presenter:stream-message', payload)
+    if (ndiOutput?.running) {
+      ndiOutput.setAspect(payload?.lowerThird?.stream?.aspect)
+      ndiOutput.send('presenter:stream-message', payload)
+    }
+  })
+  ipcMain.handle('presenter:open-keyfill', (event, role, displayId) => {
+    if (event.sender !== operatorWindow?.webContents) throw new Error('Only the operator window can open key and fill outputs.')
+    return openKeyFillWindow(role, displayId)
+  })
+  ipcMain.handle('presenter:close-keyfill', (event, role) => {
+    if (event.sender !== operatorWindow?.webContents) throw new Error('Only the operator window can close key and fill outputs.')
+    const window = keyFillWindows[role]
+    if (window && !window.isDestroyed()) window.close()
+    return keyFillState()
   })
   ipcMain.handle('presenter:toggle-fullscreen', event => {
     const window = BrowserWindow.fromWebContents(event.sender)

@@ -120,7 +120,7 @@ class LibraryIndex {
           addItem.run(service.id, position, text(item.id), text(item.type), title, text(item.songId || item.files?.[0] || ''), Number.isFinite(Number(item.plannedMinutes)) ? Number(item.plannedMinutes) : null)
           titles.push(title)
           // Text slides, points, giving and media can be found on their own, and open in their service.
-          if (!isTemplate && ['text', 'points', 'giving', 'media'].includes(item.type) && item.id) {
+          if (!isTemplate && ['text', 'points', 'giving', 'connect', 'media'].includes(item.type) && item.id) {
             addSearch.run('item', item.id, service.id, title || text(item.type), `${text(item.body)} ${text(service.name)} ${item.type === 'media' ? 'media picture video' : ''}`)
           }
         })

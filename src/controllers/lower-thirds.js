@@ -1,9 +1,11 @@
 // Lower thirds for the livestream: what the livestream window and the Browser-source overlay show, and the
 // Lower thirds dialog — live preview, designs, themes, text, motion, logo, output, per-type designs, name titles,
 // saved sets, and showing or hiding the lower third without touching the projector.
+// Broadcast workflow: a rundown of graphics (names and messages) that are cued to Preview and taken to Program,
+// and a caption that can either follow the live slide or wait in Preview until it is taken.
 import { createLowerThird } from '../lower-third/render.js'
 import {
-  LOGO_POSITIONS, REFERENCE_STYLES, STREAM_ANIMATIONS, STREAM_ITEM_TYPES, STREAM_KEY_COLORS, STREAM_TEMPLATES, STREAM_THEMES,
+  LOGO_POSITIONS, REFERENCE_STYLES, STREAM_ANIMATIONS, STREAM_EASINGS, STREAM_ITEM_TYPES, STREAM_KEY_COLORS, STREAM_TEMPLATES, STREAM_THEMES,
   applyStreamTheme, keyConflicts, normalizeStreamSettings, templateFor
 } from '../lower-third/settings.js'
 import { FONT_OPTIONS, fontStack } from '../look.js'
@@ -19,6 +21,9 @@ let app = null
 let dialog = null
 let preview = null
 let nameTimer = null
+let cueMonitor = null
+// The rundown graphic taken most recently, so Next knows where it is.
+let lastTakenId = null
 
 export function register(context) {
   app = context
@@ -28,7 +33,9 @@ export function register(context) {
     toggleLowerThird: { get: () => toggleLowerThird, enumerable: true },
     openLowerThirds: { get: () => openLowerThirds, enumerable: true },
     setStreamSettings: { get: () => setStreamSettings, enumerable: true },
-    setLowerThirdLibrary: { get: () => setLibrary, enumerable: true }
+    setLowerThirdLibrary: { get: () => setLibrary, enumerable: true },
+    lowerThirdAction: { get: () => lowerThirdAction, enumerable: true },
+    lowerThirdStatus: { get: () => () => ({ captionWaiting: captionWaiting(), cued: cuedGraphic() }), enumerable: true }
   })
 }
 
@@ -46,7 +53,13 @@ export function normalizeLibrary(value) {
     .filter(entry => entry && String(entry.name || '').trim())
     .slice(0, 50)
     .map(entry => ({ id: String(entry.id || makeId('set')), name: String(entry.name).trim().slice(0, 50), settings: normalizeStreamSettings(entry.settings) }))
-  return { names, sets, nameSeconds: Math.min(120, Math.max(0, Number(input.nameSeconds ?? 8) || 0)) }
+  // The rundown: graphics in running order. A name ("Pastor Jane Doe" · "Senior Pastor") or a message
+  // ("Welcome online" · "Say hello in the chat").
+  const rundown = (Array.isArray(input.rundown) ? input.rundown : [])
+    .filter(entry => entry && String(entry.name || '').trim())
+    .slice(0, 100)
+    .map(entry => ({ id: String(entry.id || makeId('cue')), kind: entry.kind === 'message' ? 'message' : 'name', name: String(entry.name).trim().slice(0, 60), role: String(entry.role || '').trim().slice(0, 120) }))
+  return { names, sets, rundown, nameSeconds: Math.min(120, Math.max(0, Number(input.nameSeconds ?? 8) || 0)) }
 }
 
 export function readStoredLibrary() {
@@ -65,8 +78,8 @@ function activeNameTitle() {
   return title
 }
 
-// What the livestream renderer needs. For the web overlay the logo is served by the web server.
-function lowerThirdMessage({ web = false } = {}) {
+// The caption the live slide would show now, and its design.
+function pendingCaption() {
   const live = app.show.live
   const hidden = app.isPrivateLive()
   const content = app.show.mode === 'content' && live && !hidden
@@ -78,16 +91,98 @@ function lowerThirdMessage({ web = false } = {}) {
     const verses = getChapter(live.parsed.book, live.parsed.chapter, second).filter(verse => numbers.includes(verse.number))
     if (verses.length) slide = { ...slide, parallel: { abbreviation: translationInfo(second).abbreviation, verses } }
   }
+  return { mode: content ? 'content' : 'clear', slide, template: templateFor(app.state.stream, { entry: live?.entry, kind: live?.kind }) }
+}
+
+function isManualCaption() {
+  return app.state.stream.captionTake === 'manual'
+}
+
+// What the livestream renderer needs. For the web overlay the logo is served by the web server.
+// With manual captions, Program keeps the caption last taken until the operator takes the next one.
+function lowerThirdMessage({ web = false } = {}) {
+  const caption = isManualCaption() ? (app.state.captionProgram || { mode: 'clear', slide: null, template: app.state.stream.template }) : pendingCaption()
   const file = app.state.branding.logoFile
   return {
-    mode: content ? 'content' : 'clear',
-    slide,
+    mode: caption.mode,
+    slide: caption.slide,
     stream: app.state.stream,
     font: fontStack(app.state.stream.font || app.state.style.font),
     logoUrl: web ? (file ? `/logo?v=${encodeURIComponent(file)}` : null) : logoUrl(app.state.branding),
     visible: app.state.lowerThirdVisible,
-    template: templateFor(app.state.stream, { entry: live?.entry, kind: live?.kind }),
+    template: caption.template,
     nameTitle: activeNameTitle()
+  }
+}
+
+// ——— Rundown, Preview and Program ———
+
+function cuedGraphic() {
+  return app.state.lowerThirdLibrary.rundown.find(entry => entry.id === app.state.graphicCue) || null
+}
+
+function captionWaiting() {
+  if (!isManualCaption()) return false
+  const program = app.state.captionProgram
+  const pending = pendingCaption()
+  return JSON.stringify([pending.slide, pending.template]) !== JSON.stringify([program?.slide || null, program?.template || pending.template])
+}
+
+function cueGraphic(id) {
+  app.state.graphicCue = app.state.lowerThirdLibrary.rundown.some(entry => entry.id === id) ? id : null
+  refresh()
+}
+
+// Take: the cued graphic goes on air and the one after it is cued, ready for the next Take.
+function takeGraphic() {
+  const rundown = app.state.lowerThirdLibrary.rundown
+  const cue = cuedGraphic()
+  if (!cue) return false
+  lastTakenId = cue.id
+  const index = rundown.indexOf(cue)
+  app.state.graphicCue = rundown[index + 1]?.id || null
+  showNameTitle(cue)
+  return true
+}
+
+// Next: takes the cued graphic, or the one after the last taken when nothing is cued.
+function nextGraphic() {
+  const rundown = app.state.lowerThirdLibrary.rundown
+  if (!rundown.length) return app.showToast('The graphics rundown is empty. Add names or messages in Lower thirds.')
+  if (!cuedGraphic()) {
+    const index = rundown.findIndex(entry => entry.id === lastTakenId)
+    app.state.graphicCue = (rundown[index + 1] || rundown[0]).id
+  }
+  takeGraphic()
+}
+
+function takeCaption() {
+  app.state.captionProgram = pendingCaption()
+  refresh()
+}
+
+// T: takes whatever is waiting in Preview (a cued graphic first, then a waiting caption).
+function take() {
+  if (takeGraphic()) return
+  if (captionWaiting()) return takeCaption()
+  app.showToast('Nothing is waiting in the lower-third Preview.', { duration: 2000 })
+}
+
+// Actions from the keyboard, the remote API, MIDI and Stream Deck.
+function lowerThirdAction(action) {
+  if (action === 'lower-third') return toggleLowerThird()
+  if (action === 'lt-take') return take()
+  if (action === 'lt-next') return nextGraphic()
+  if (action === 'lt-clear') return showNameTitle(null)
+  if (action === 'lt-take-caption') return takeCaption()
+  if (action === 'lt-clear-caption') {
+    app.state.captionProgram = null
+    return refresh()
+  }
+  const cue = /^lt-cue-(d{1,3})$/.exec(action)
+  if (cue) {
+    const entry = app.state.lowerThirdLibrary.rundown[Number(cue[1]) - 1]
+    if (entry) cueGraphic(entry.id)
   }
 }
 
@@ -128,7 +223,7 @@ function toggleLowerThird(visible = !app.state.lowerThirdVisible) {
 
 function showNameTitle(entry, seconds = app.state.lowerThirdLibrary.nameSeconds) {
   clearTimeout(nameTimer)
-  app.state.nameTitle = entry ? { id: `${entry.id}-${Date.now()}`, name: entry.name, role: entry.role, until: seconds ? Date.now() + seconds * 1000 : 0 } : null
+  app.state.nameTitle = entry ? { id: `${entry.id}-${Date.now()}`, kind: entry.kind || 'name', name: entry.name, role: entry.role, until: seconds ? Date.now() + seconds * 1000 : 0 } : null
   if (entry && seconds) nameTimer = setTimeout(() => { app.state.nameTitle = null; refresh() }, seconds * 1000 + 50)
   refresh()
 }
@@ -150,10 +245,52 @@ const SAMPLE = {
   }
 }
 
+// Program: exactly what is on air (a sample verse when nothing is, so the design can still be judged).
 function previewMessage() {
   const message = lowerThirdMessage()
-  if (message.mode === 'content' && message.slide) return { ...message, visible: true }
+  if (message.mode === 'content' && message.slide) return message
+  if (message.nameTitle) return message
   return { ...message, ...SAMPLE, visible: true, template: app.state.stream.template }
+}
+
+// Preview: what the next Take would put on air: the cued graphic, and the caption waiting to be taken.
+function cueMessage() {
+  const message = lowerThirdMessage()
+  const cue = cuedGraphic()
+  const pending = isManualCaption() ? pendingCaption() : null
+  return {
+    ...message,
+    ...(pending ? { mode: pending.mode, slide: pending.slide, template: pending.template } : {}),
+    nameTitle: cue ? { id: `cue-${cue.id}`, kind: cue.kind, name: cue.name, role: cue.role } : null
+  }
+}
+
+function rundownMarkup() {
+  const library = app.state.lowerThirdLibrary
+  const onAir = activeNameTitle()
+  const rows = library.rundown.map((entry, index) => {
+    const cued = entry.id === app.state.graphicCue
+    const live = Boolean(onAir?.id.startsWith(`${entry.id}-`))
+    return `<div class="lt-cue${cued ? ' cued' : ''}${live ? ' on-air' : ''}" data-cue-row="${escapeHtml(entry.id)}">
+      <span class="lt-cue-number">${index + 1}</span>
+      <span class="lt-cue-text"><small>${entry.kind === 'message' ? 'Message' : 'Name'}</small><strong>${escapeHtml(entry.name)}</strong>${entry.role ? ` · ${escapeHtml(entry.role)}` : ''}</span>
+      ${live ? '<b class="lt-cue-state">ON AIR</b>' : cued ? '<b class="lt-cue-state">PREVIEW</b>' : ''}
+      <button type="button" class="button" data-cue="${escapeHtml(entry.id)}">Cue</button>
+      <button type="button" class="button" data-take-now="${escapeHtml(entry.id)}">Take</button>
+      <span class="lt-cue-tools">
+        <button type="button" class="icon-button small" data-cue-move="-1" aria-label="Move up"${index ? '' : ' disabled'}>↑</button>
+        <button type="button" class="icon-button small" data-cue-move="1" aria-label="Move down"${index < library.rundown.length - 1 ? '' : ' disabled'}>↓</button>
+        <button type="button" class="icon-button small" data-cue-edit aria-label="Edit">✎</button>
+        <button type="button" class="icon-button small" data-cue-delete aria-label="Remove">×</button>
+      </span>
+    </div>`
+  }).join('')
+  return `<section class="lt-section"><h3 class="dialog-section">Graphics rundown</h3>
+      <p class="hint first">Cue a graphic to Preview, then Take it to Program (on air). T takes, N takes the next one, H hides it. Phones, Stream Deck (HTTP) and MIDI can do the same.</p>
+      <div class="lt-rundown">${rows || '<p class="hint">No graphics yet. Add names and messages below, in the order you will use them.</p>'}</div>
+      <div class="row lt-name-add"><select data-cue-kind aria-label="Kind"><option value="name">Name</option><option value="message">Message</option></select><input data-cue-line1 placeholder="Name, or message heading" maxlength="60"><input data-cue-line2 placeholder="Role, or the message" maxlength="120"><button type="button" class="button" data-add-cue>Add</button></div>
+      <div class="lt-grid">${selectControl('captionTake', 'Scripture and lyric captions', [['auto', 'Follow the live slide automatically'], ['manual', 'Wait in Preview until taken (T)']], app.state.stream.captionTake)}</div>
+    </section>`
 }
 
 function renderDialog() {
@@ -164,6 +301,7 @@ function renderDialog() {
   const body = dialog.querySelector('[data-lt-body]')
   const scroll = body.scrollTop
   body.innerHTML = `
+    ${rundownMarkup()}
     <section class="lt-section"><h3 class="dialog-section">Design</h3>
       <div class="lt-tiles">${STREAM_TEMPLATES.map(([id, label]) => `<button type="button" class="lt-tile${s.template === id ? ' active' : ''}" data-template="${id}"><span class="lt-tile-art tile-${id}"><i></i></span>${escapeHtml(label)}</button>`).join('')}</div>
       <h3 class="dialog-section">Theme</h3>
@@ -193,9 +331,11 @@ function renderDialog() {
       <div class="lt-grid">
         ${selectControl('animation', 'Entrance and exit', STREAM_ANIMATIONS, s.animation)}
         ${rangeControl('animationMs', 'Speed', 0, 1500, 50, s.animationMs, ' ms')}
+        ${selectControl('easing', 'Motion curve', STREAM_EASINGS.map(([id, label]) => [id, label]), s.easing)}
+        ${rangeControl('staggerMs', 'Gap between parts arriving', 20, 250, 10, s.staggerMs, ' ms')}
         ${rangeControl('autoHide', 'Hide after (seconds, 0 = stay)', 0, 60, 1, s.autoHide, ' s')}
       </div>
-      <div class="switches">${checkControl('accentDraw', 'Draw the accent in before the words', s.accentDraw)}${checkControl('textOnly', 'Between slides, change only the words', s.textOnly)}</div>
+      <div class="switches">${checkControl('stagger', 'Staggered entrance (band, then title, words and reference)', s.stagger)}${checkControl('accentDraw', 'Draw the accent in before the words', s.accentDraw)}${checkControl('textOnly', 'Between slides, change only the words', s.textOnly)}</div>
     </section>
     <section class="lt-section"><h3 class="dialog-section">Logo</h3>
       <div class="lt-grid">
@@ -214,6 +354,13 @@ function renderDialog() {
       </div>
       <div class="lt-warnings">${keyConflicts(s).map(text => `<p class="lt-warning">${escapeHtml(text)}</p>`).join('')}</div>
       <div class="switches">${checkControl('scripture', 'Scripture', s.scripture)}${checkControl('lyrics', 'Song lyrics', s.lyrics)}${checkControl('text', 'Text, points and giving slides', s.text)}</div>
+      <h3 class="dialog-section">NDI (network video with transparency)</h3>
+      <p class="hint first">Sends the lower third as an NDI source with a see-through background: add it in vMix, OBS (with DistroAV), TriCaster or NDI Studio Monitor. No key colour needed. The computer receiving it must be on the same network. NDI® is a registered trademark of Vizrt NDI AB (ndi.video).</p>
+      <div class="row lt-ndi"><input data-ndi-name value="${escapeHtml(app.state.ndiName || 'VerseLuma Lower Third')}" maxlength="60" aria-label="NDI source name"${app.state.ndi?.running ? ' disabled' : ''}><button type="button" class="button${app.state.ndi?.running ? '' : ' accent'}" data-ndi-toggle>${app.state.ndi?.running ? 'Stop NDI' : 'Start NDI'}</button></div>
+      <p class="hint" data-ndi-status>${escapeHtml(ndiStatusText())}</p>
+      <h3 class="dialog-section">Key and fill (hardware switchers)</h3>
+      <p class="hint first">For an ATEM, Roland or similar: the fill (the graphic over black) and the key (its white matte) each go full screen on an output of this computer, into two switcher inputs. On an ATEM, use a downstream key with the key input as its key source, and turn on "Pre multiplied key".</p>
+      <div class="lt-keyfill">${['fill', 'key'].map(role => `<label class="field"><span class="field-label">${role === 'fill' ? 'Fill' : 'Key'} output</span><span class="row"><select data-keyfill-screen="${role}"><option value="">A window</option></select><button type="button" class="button" data-keyfill="${role}">${app.state.keyFill?.[role] ? 'Close' : 'Open'}</button></span></label>`).join('')}</div>
       <p class="hint" data-overlay-address>${app.state.sharing ? 'Browser source address: loading…' : 'For a transparent Browser source in OBS or vMix, switch on sharing in Phones; the address appears here.'}</p>
     </section>
     <section class="lt-section"><h3 class="dialog-section">Design for each kind of item</h3>
@@ -221,7 +368,7 @@ function renderDialog() {
       <p class="hint">A service item can also choose its own design in its options (◐ in the Service tab).</p>
     </section>
     <section class="lt-section"><h3 class="dialog-section">Name titles</h3>
-      <div class="lt-names">${library.names.map(entry => `<div class="lt-name-row"><span><strong>${escapeHtml(entry.name)}</strong>${entry.role ? ` · ${escapeHtml(entry.role)}` : ''}</span><button type="button" class="button" data-show-name="${escapeHtml(entry.id)}">Show</button><button type="button" class="link-button" data-edit-name="${escapeHtml(entry.id)}">Edit</button><button type="button" class="link-button danger" data-delete-name="${escapeHtml(entry.id)}">Delete</button></div>`).join('') || '<p class="hint">No names saved yet.</p>'}</div>
+      <div class="lt-names">${library.names.map(entry => `<div class="lt-name-row"><span><strong>${escapeHtml(entry.name)}</strong>${entry.role ? ` · ${escapeHtml(entry.role)}` : ''}</span><button type="button" class="button" data-show-name="${escapeHtml(entry.id)}">Show now</button><button type="button" class="link-button" data-add-to-rundown="${escapeHtml(entry.id)}">+ Rundown</button><button type="button" class="link-button" data-edit-name="${escapeHtml(entry.id)}">Edit</button><button type="button" class="link-button danger" data-delete-name="${escapeHtml(entry.id)}">Delete</button></div>`).join('') || '<p class="hint">No names saved yet.</p>'}</div>
       <div class="row lt-name-add"><input data-new-name placeholder="Name, e.g. Pastor Jane Doe" maxlength="60"><input data-new-role placeholder="Role, e.g. Senior Pastor" maxlength="80"><button type="button" class="button" data-add-name>Add</button></div>
       <div class="lt-grid">${rangeControl('nameSeconds', 'Show a name for (seconds, 0 = until hidden)', 0, 60, 1, library.nameSeconds, ' s')}</div>
       ${activeNameTitle() ? '<button type="button" class="link-button danger" data-hide-name>Hide the name title</button>' : ''}
@@ -229,9 +376,15 @@ function renderDialog() {
     <section class="lt-section"><h3 class="dialog-section">Saved sets</h3>
       <div class="lt-sets">${library.sets.map(set => `<span class="template-chip"><button type="button" class="template" data-apply-set="${escapeHtml(set.id)}">${escapeHtml(set.name)}</button><button type="button" class="template-remove" data-delete-set="${escapeHtml(set.id)}" aria-label="Delete ${escapeHtml(set.name)}">×</button></span>`).join('') || '<p class="hint">Save the current design, theme and settings to switch back to them later.</p>'}</div>
       <button type="button" class="button" data-save-set>Save current settings as a set…</button>
-    </section>`
+    </section>
+    ${app.midiSection()}`
   body.scrollTop = scroll
-  dialog.querySelector('[data-lt-visible]').textContent = app.state.lowerThirdVisible ? 'Hide lower third (G)' : 'Show lower third (G)'
+  dialog.querySelector('[data-lt-visible]').textContent = app.state.lowerThirdVisible ? 'Hide caption (G)' : 'Show caption (G)'
+  dialog.querySelector('[data-lt-take-caption]').hidden = !isManualCaption()
+  dialog.querySelector('[data-lt-take-caption]').disabled = !captionWaiting()
+  dialog.querySelector('[data-lt-hide-graphic]').disabled = !activeNameTitle()
+  cueMonitor.render(cueMessage())
+  fillScreenChoices()
   dialog.querySelector('[data-lt-window]').textContent = app.state.streamOpen ? 'Close livestream window' : 'Open livestream window'
   preview.render(previewMessage())
   if (app.state.sharing) {
@@ -242,7 +395,26 @@ function renderDialog() {
   }
 }
 
+function ndiStatusText() {
+  const state = app.state.ndi
+  if (state?.error) return `NDI could not start: ${state.error}`
+  if (!state?.running) return 'NDI is off.'
+  const receivers = state.connections === 1 ? '1 receiver connected' : `${state.connections} receivers connected`
+  return `Sending as "${state.source || state.name}". ${receivers}.`
+}
+
+let screenList = null
+async function fillScreenChoices() {
+  if (!app.desktop?.listDisplays) return
+  screenList ||= await app.desktop.listDisplays().catch(() => [])
+  for (const select of dialog.querySelectorAll('[data-keyfill-screen]')) {
+    const chosen = app.state.keyFillScreens?.[select.dataset.keyfillScreen] || ''
+    select.innerHTML = '<option value="">A window</option>' + screenList.map(display => option(String(display.id), display.label, chosen)).join('')
+  }
+}
+
 function openLowerThirds() {
+  screenList = null
   dialog.showModal()
   renderDialog()
 }
@@ -260,14 +432,35 @@ export function setupLowerThirds() {
     <header><h2>Lower thirds</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></header>
     <div class="lt-layout">
       <div class="lt-preview-column">
-        <div class="lt-preview" data-lt-preview></div>
-        <p class="hint">Preview of the livestream over a sample picture. It shows what is live, or a sample verse.</p>
-        <div class="panel-actions compact"><button type="button" class="button accent" data-lt-visible></button><button type="button" class="button" data-lt-window></button></div>
+        <div class="lt-monitors">
+          <div><p class="lt-monitor-label preview">Preview <small>what T takes next</small></p><div class="lt-preview" data-lt-cue></div></div>
+          <div><p class="lt-monitor-label program">Program <small>on air</small></p><div class="lt-preview" data-lt-preview></div></div>
+        </div>
+        <div class="panel-actions compact lt-take-row"><button type="button" class="button accent" data-lt-take>Take (T)</button><button type="button" class="button" data-lt-next>Next (N)</button><button type="button" class="button" data-lt-hide-graphic>Hide graphic (H)</button><button type="button" class="button" data-lt-take-caption>Take caption</button></div>
+        <p class="hint">Program shows a sample verse when nothing is on air, so the design can still be judged.</p>
+        <div class="panel-actions compact"><button type="button" class="button" data-lt-visible></button><button type="button" class="button" data-lt-window></button></div>
       </div>
       <div class="lt-controls" data-lt-body></div>
     </div>`
   document.body.append(dialog)
   preview = createLowerThird(dialog.querySelector('[data-lt-preview]'), { transparent: true })
+  cueMonitor = createLowerThird(dialog.querySelector('[data-lt-cue]'), { transparent: true })
+  app.bindMidiSection(dialog, () => renderDialog())
+  // T, N, H and G work while this dialog is open too (not while typing).
+  dialog.addEventListener('keydown', event => {
+    if (event.ctrlKey || event.metaKey || event.altKey || event.target.closest('input, select, textarea')) return
+    const action = { t: 'lt-take', n: 'lt-next', h: 'lt-clear', g: 'lower-third' }[event.key.toLowerCase()]
+    if (!action) return
+    event.preventDefault()
+    lowerThirdAction(action)
+  })
+  dialog.addEventListener('change', event => {
+    const role = event.target.dataset.keyfillScreen
+    if (!role) return
+    app.state.keyFillScreens = { ...app.state.keyFillScreens, [role]: event.target.value }
+    try { localStorage.setItem('spoken-word-keyfill', JSON.stringify(app.state.keyFillScreens)) } catch {}
+    if (app.state.keyFill?.[role]) app.desktop.openKeyFill(role, event.target.value || null)
+  })
 
   dialog.addEventListener('input', event => {
     const key = event.target.dataset.lt
@@ -300,6 +493,68 @@ export function setupLowerThirds() {
       if (app.state.streamOpen) await app.desktop.closeStream()
       else await app.desktop.openStream()
       return
+    }
+    if (target.dataset.ltTake !== undefined) return take()
+    if (target.dataset.ltNext !== undefined) return nextGraphic()
+    if (target.dataset.ltHideGraphic !== undefined) return showNameTitle(null)
+    if (target.dataset.ltTakeCaption !== undefined) return takeCaption()
+    if (target.dataset.ndiToggle !== undefined) {
+      target.disabled = true
+      if (app.state.ndi?.running) app.state.ndi = await app.desktop.ndiStop()
+      else {
+        app.state.ndiName = dialog.querySelector('[data-ndi-name]').value.trim() || 'VerseLuma Lower Third'
+        try { localStorage.setItem('spoken-word-ndi-name', app.state.ndiName) } catch {}
+        app.state.ndi = await app.desktop.ndiStart({ name: app.state.ndiName })
+        // The new window needs the current lower third straight away.
+        app.refreshShow('live')
+      }
+      return renderDialog()
+    }
+    if (target.dataset.keyfill) {
+      const role = target.dataset.keyfill
+      app.state.keyFill = app.state.keyFill?.[role] ? await app.desktop.closeKeyFill(role) : await app.desktop.openKeyFill(role, app.state.keyFillScreens?.[role] || null)
+      return renderDialog()
+    }
+    if (target.dataset.addCue !== undefined) {
+      const name = dialog.querySelector('[data-cue-line1]').value.trim()
+      if (!name) return
+      const kind = dialog.querySelector('[data-cue-kind]').value
+      return setLibrary({ ...library, rundown: [...library.rundown, { id: makeId('cue'), kind, name, role: dialog.querySelector('[data-cue-line2]').value.trim() }] })
+    }
+    if (target.dataset.cue) return cueGraphic(target.dataset.cue)
+    if (target.dataset.takeNow) {
+      app.state.graphicCue = target.dataset.takeNow
+      return takeGraphic()
+    }
+    if (target.dataset.addToRundown) {
+      const person = library.names.find(item => item.id === target.dataset.addToRundown)
+      if (person) setLibrary({ ...library, rundown: [...library.rundown, { id: makeId('cue'), kind: 'name', name: person.name, role: person.role }] })
+      return
+    }
+    const cueRow = target.closest('[data-cue-row]')
+    if (cueRow) {
+      const rundown = [...library.rundown]
+      const index = rundown.findIndex(item => item.id === cueRow.dataset.cueRow)
+      if (target.dataset.cueMove) {
+        const to = index + Number(target.dataset.cueMove)
+        if (to < 0 || to >= rundown.length) return
+        ;[rundown[index], rundown[to]] = [rundown[to], rundown[index]]
+        return setLibrary({ ...library, rundown })
+      }
+      if (target.dataset.cueDelete !== undefined) {
+        if (app.state.graphicCue === rundown[index].id) app.state.graphicCue = null
+        rundown.splice(index, 1)
+        return setLibrary({ ...library, rundown })
+      }
+      if (target.dataset.cueEdit !== undefined) {
+        const current = rundown[index]
+        const name = await app.askText({ title: 'Edit graphic', label: current.kind === 'message' ? 'Heading' : 'Name', value: current.name, confirm: 'Next' })
+        if (!name?.trim()) return
+        const role = await app.askText({ title: 'Edit graphic', label: current.kind === 'message' ? 'Message' : 'Role (optional)', value: current.role, confirm: 'Save', required: false })
+        if (role === null) return
+        rundown[index] = { ...current, name: name.trim(), role: role.trim() }
+        return setLibrary({ ...library, rundown })
+      }
     }
     if (target.dataset.addName !== undefined) {
       const name = dialog.querySelector('[data-new-name]').value.trim()
@@ -334,9 +589,34 @@ export function setupLowerThirds() {
   app.$('#lowerThirdsButton')?.addEventListener('click', openLowerThirds)
   app.$('[data-open-lower-thirds]')?.addEventListener('click', openLowerThirds)
   app.desktop?.onStreamState?.(() => renderDialog())
+  app.desktop?.onKeyFillState?.(state => {
+    app.state.keyFill = state
+    renderDialog()
+  })
+  try { app.state.keyFillScreens = JSON.parse(localStorage.getItem('spoken-word-keyfill')) || {} } catch { app.state.keyFillScreens = {} }
+  try { app.state.ndiName = localStorage.getItem('spoken-word-ndi-name') || '' } catch {}
+  app.desktop?.onNdiState?.(state => {
+    app.state.ndi = state
+    app.renderChips()
+    renderDialog()
+  })
+  // How many receivers are watching changes by itself; check every few seconds while NDI runs.
+  setInterval(async () => {
+    if (!app.state.ndi?.running) return
+    const state = await app.desktop.ndiStatus().catch(() => null)
+    if (!state || state.connections === app.state.ndi.connections) return
+    app.state.ndi = state
+    const text = dialog.querySelector('[data-ndi-status]')
+    if (text) text.textContent = ndiStatusText()
+    app.renderChips()
+  }, 3000)
 }
 
 // The operator's preview follows what is live while the dialog is open.
 export function refreshLowerThirdPreview() {
-  if (dialog?.open) preview.render(previewMessage())
+  if (!dialog?.open) return
+  preview.render(previewMessage())
+  cueMonitor.render(cueMessage())
+  const waiting = dialog.querySelector('[data-lt-take-caption]')
+  if (waiting) waiting.disabled = !captionWaiting()
 }

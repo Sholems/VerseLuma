@@ -4,6 +4,7 @@ import './stage.css'
 import { fontStack, resolveStyleColor, resolveTextColor, textEffectVariables } from './look.js'
 import { ALERT_SPEED, formatDuration, remaining } from './timers.js'
 import { qrSvg } from './qr.js'
+import { platformIcon } from './social-links.js'
 import { coverRegion, cssColors, hexToRgb, measureColors, measurePixels, readabilityPlan } from './readability.js'
 
 export const STAGE_WIDTH = 1920
@@ -161,6 +162,92 @@ function buildGiving(slide) {
     columns.append(code)
   }
   body.append(columns)
+  content.append(body)
+  return content
+}
+
+// A Connect slide: the church's links as QR codes and/or handles, in one of four layouts.
+function linkBadge(link) {
+  const badge = element('span', 'stage-link-icon')
+  badge.style.setProperty('--platform', link.color)
+  badge.innerHTML = platformIcon(link.platform)
+  return badge
+}
+
+function linkCode(link) {
+  const code = element('div', 'stage-qr')
+  code.innerHTML = qrSvg(link.url, { size: 420 })
+  return code
+}
+
+function linkRow(link) {
+  const row = element('div', 'stage-link-row')
+  const text = element('span', 'stage-link-text')
+  text.append(element('small', null, link.name), element('strong', null, link.text))
+  row.append(linkBadge(link), text)
+  return row
+}
+
+function linkCard(link) {
+  const card = element('div', 'stage-link-card')
+  const caption = element('div', 'stage-link-caption')
+  caption.append(linkBadge(link), element('strong', null, link.text))
+  card.append(linkCode(link), caption)
+  return card
+}
+
+function buildConnect(slide) {
+  const content = element('div', `stage-content connect layout-${slide.layout}`)
+  const body = element('div', 'stage-body')
+  const heading = element('div', 'stage-connect-head')
+  heading.append(element('p', 'stage-title', slide.title))
+  if (slide.body) heading.append(element('p', 'stage-connect-note', slide.body))
+  body.append(heading)
+  // The links sit in a .stage-verses box, so the stage sizes them to fit like any text (everything inside is in em).
+  const area = element('div', 'stage-verses stage-connect-area')
+  body.append(area)
+  const links = slide.links || []
+  if (!links.length) {
+    area.append(element('p', 'stage-connect-note', 'Add your links in Design → Church branding.'))
+  } else if (slide.layout === 'featured') {
+    const featured = links.find(link => link.featured) || links[0]
+    const columns = element('div', 'stage-connect-featured')
+    const list = element('div', 'stage-link-list')
+    for (const link of links) if (link !== featured) list.append(linkRow(link))
+    if (list.childElementCount) columns.append(list)
+    columns.append(linkCard(featured))
+    area.append(columns)
+  } else if (slide.layout === 'handles') {
+    const list = element('div', `stage-link-list${links.length > 5 ? ' two' : ''}`)
+    for (const link of links) list.append(linkRow(link))
+    area.append(list)
+  } else if (slide.layout === 'rotate') {
+    // One link at a time; the slide keeps turning while it is on screen.
+    const deck = element('div', 'stage-link-deck')
+    links.forEach((link, index) => {
+      const card = linkCard(link)
+      card.classList.toggle('on', index === 0)
+      deck.append(card)
+    })
+    const dots = element('div', 'stage-link-dots')
+    links.forEach((_, index) => dots.append(element('i', index === 0 ? 'on' : '')))
+    area.append(deck, dots)
+    if (links.length > 1) {
+      let index = 0
+      const timer = setInterval(() => {
+        if (!content.isConnected) return clearInterval(timer)
+        index = (index + 1) % links.length
+        deck.querySelectorAll('.stage-link-card').forEach((card, at) => card.classList.toggle('on', at === index))
+        dots.querySelectorAll('i').forEach((dot, at) => dot.classList.toggle('on', at === index))
+      }, 6000)
+    }
+  } else {
+    const grid = element('div', 'stage-link-grid')
+    grid.style.setProperty('--columns', String(links.length <= 4 ? links.length : links.length <= 6 ? 3 : 4))
+    grid.classList.toggle('many', links.length > 4)
+    for (const link of links) grid.append(linkCard(link))
+    area.append(grid)
+  }
   content.append(body)
   return content
 }
@@ -498,7 +585,7 @@ export function createStage(host, { aspect = null, playVideo = true, onReadabili
 
     let content = element('div', 'stage-content empty')
     if (mode === 'content' && slide) {
-      const builders = { lyrics: buildLyrics, text: buildText, points: buildPoints, giving: buildGiving, image: buildImage, video: current => buildVideo(current, playVideo) }
+      const builders = { lyrics: buildLyrics, text: buildText, points: buildPoints, giving: buildGiving, connect: buildConnect, image: buildImage, video: current => buildVideo(current, playVideo) }
       content = builders[slide.kind] ? builders[slide.kind](slide) : buildScripture(slide, style)
     }
     if (mode === 'logo') content = buildLogo(payload.branding)

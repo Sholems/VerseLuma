@@ -1,6 +1,6 @@
 {
   "name": "verseluma",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "Voice-assisted Bible scripture presentation for live church services",
   "author": "VerseLuma",
@@ -76,6 +76,13 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true
-    }
+    },
+    "asarUnpack": [
+      "node_modules/grandi/**",
+      "node_modules/@grandi/**"
+    ]
+  },
+  "dependencies": {
+    "grandi": "2.0.2"
   }
 }
