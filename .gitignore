@@ -10,3 +10,4 @@ vendor/whisper/whisper-server.exe
 vendor/vosk/vosk-model-small-en-in-0.4/
 vendor/vosk/vosk-model-small-en-in-0.4.tar.gz
 vendor/vosk/vosk-model-small-en-us-0.15/
+vendor/sdk-buildtools/

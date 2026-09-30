@@ -15,7 +15,9 @@
     "test": "node --test",
     "test:desktop": "node scripts/desktop-smoke.mjs",
     "brand": "electron scripts/build-brand.cjs",
-    "bibles": "node scripts/build-bibles.mjs"
+    "bibles": "node scripts/build-bibles.mjs",
+    "build:store": "node scripts/build-store.mjs",
+    "build:store-assets": "electron scripts/build-store-assets.cjs"
   },
   "devDependencies": {
     "electron": "^44.4.5",
@@ -80,7 +82,28 @@
     "asarUnpack": [
       "node_modules/grandi/**",
       "node_modules/@grandi/**"
-    ]
+    ],
+    "appx": {
+      "identityName": "VerseLuma.VerseLuma",
+      "publisher": "CN=VerseLuma-Placeholder",
+      "publisherDisplayName": "VerseLuma",
+      "displayName": "VerseLuma",
+      "applicationId": "VerseLuma",
+      "backgroundColor": "#FFFFFF",
+      "languages": [
+        "en-US"
+      ],
+      "capabilities": [
+        "runFullTrust",
+        "microphone",
+        "internetClient",
+        "internetClientServer",
+        "privateNetworkClientServer"
+      ],
+      "artifactName": "VerseLuma-${version}-Store.${ext}",
+      "minVersion": "10.0.17763.0",
+      "maxVersionTested": "10.0.26100.0"
+    }
   },
   "dependencies": {
     "grandi": "2.0.2"
