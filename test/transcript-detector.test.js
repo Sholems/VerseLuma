@@ -14,6 +14,11 @@ test('detects a reference split across two audio chunks', () => {
   assert.equal(detector.push('three verse sixteen.')?.reference, 'John 3:16')
 })
 
+test('keeps the complete heard phrase for speech confidence scoring', () => {
+  const found = new TranscriptDetector().pushDetailed('Please read John chapter three verse sixteen today')
+  assert.equal(found.heardReference, 'john chapter three verse sixteen')
+})
+
 test('waits for the verse when a chunk ends after the chapter', () => {
   const detector = new TranscriptDetector()
   assert.equal(detector.push('Romans chapter eight'), null)

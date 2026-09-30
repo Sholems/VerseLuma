@@ -1,7 +1,7 @@
 // Draws what the congregation sees. The projector window and the operator's preview and live monitors all
 // use this, on a 1920-pixel-wide stage scaled to fit, so the monitors match the projector exactly.
 import './stage.css'
-import { fontStack, resolveStyleColor, resolveTextColor } from './look.js'
+import { fontStack, resolveStyleColor, resolveTextColor, textEffectVariables } from './look.js'
 import { ALERT_SPEED, formatDuration, remaining } from './timers.js'
 import { qrSvg } from './qr.js'
 import { coverRegion, cssColors, hexToRgb, measureColors, measurePixels, readabilityPlan } from './readability.js'
@@ -330,12 +330,12 @@ export function createStage(host, { aspect = null, playVideo = true, onReadabili
     content.style.setProperty('--reference-color', resolveStyleColor(style.referenceColor, background))
     content.style.setProperty('--verse-number-color', resolveStyleColor(style.verseNumberColor, background))
     content.style.setProperty('--title-color', resolveStyleColor(style.titleColor, background))
-    const radians = style.shadowAngle * Math.PI / 180
-    content.style.setProperty('--outline-size', `${style.outlineSize}px`)
+    const effects = textEffectVariables(style, BASE_FONT_SIZE)
+    content.style.setProperty('--outline-size', effects.outlineSize)
     content.style.setProperty('--outline-color', rgba(style.outlineColor, style.outlineOpacity))
-    content.style.setProperty('--shadow-blur', `${style.shadowBlur}px`)
-    content.style.setProperty('--shadow-x', `${Math.round(Math.cos(radians) * style.shadowDistance)}px`)
-    content.style.setProperty('--shadow-y', `${Math.round(Math.sin(radians) * style.shadowDistance)}px`)
+    content.style.setProperty('--shadow-blur', effects.shadowBlur)
+    content.style.setProperty('--shadow-x', effects.shadowX)
+    content.style.setProperty('--shadow-y', effects.shadowY)
     content.style.setProperty('--shadow-color', rgba(style.shadowColor, style.shadowOpacity))
     content.style.textAlign = style.align
     content.style.fontWeight = style.bold ? '700' : '400'
@@ -446,7 +446,7 @@ export function createStage(host, { aspect = null, playVideo = true, onReadabili
       if (style.titleColor === 'auto') content.style.setProperty('--title-color', plan.color)
       if (style.parallelColor === 'auto') content.style.setProperty('--parallel-color', rgba(plan.color, style.parallelOpacity))
     }
-    content.style.setProperty('--adaptive-outline', `${plan.extraOutline}px`)
+    content.style.setProperty('--adaptive-outline', `${Math.round((plan.extraOutline / BASE_FONT_SIZE) * 10_000) / 10_000}em`)
     content.style.setProperty('--adaptive-outline-color', plan.outlineColor)
     content.classList.toggle('adaptive-outline', plan.extraOutline > 0)
     if (plan.scrim > 0 && box) {

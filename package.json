@@ -32,7 +32,7 @@
     }
   },
   "build": {
-    "appId": "org.spokenword.presenter",
+    "appId": "org.verseluma.desktop",
     "productName": "VerseLuma",
     "electronDist": "node_modules/electron/dist",
     "directories": {
@@ -41,6 +41,7 @@
     "files": [
       "dist/**/*",
       "electron/**/*",
+      "build/icon.png",
       "package.json"
     ],
     "extraResources": [

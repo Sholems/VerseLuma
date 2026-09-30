@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { DEFAULT_STYLE, normalizeStyle } from '../src/look.js'
+import { DEFAULT_STYLE, normalizeStyle, textEffectVariables } from '../src/look.js'
 import { TEXT_PRESETS, applyTextPreset, presetStillApplies } from '../src/text-presets.js'
 import { contrastBetween, coverRegion, cssColors, luminance, measureColors, measurePixels, readabilityPlan } from '../src/readability.js'
 import { ShowController, scriptureItem, songItem } from '../src/show-controller.js'
@@ -24,6 +24,16 @@ test('bounds the new text controls and keeps old "panel" designs working', () =>
   const old = normalizeStyle({ effect: 'panel' })
   assert.equal(old.effect, 'shadow')
   assert.equal(old.textPanel, true)
+})
+
+test('expresses projector text effects relative to the fitted font size', () => {
+  const effects = textEffectVariables(style({ outlineSize: 6, shadowBlur: 24, shadowDistance: 8, shadowAngle: 0 }), 80)
+  assert.deepEqual(effects, {
+    outlineSize: '0.075em',
+    shadowBlur: '0.3em',
+    shadowX: '0.1em',
+    shadowY: '0em'
+  })
 })
 
 test('applies Quick presets without touching fonts, colours or the background', () => {

@@ -68,7 +68,7 @@ async function handleDetection(found, { source, words = null, text = '' }) {
     return false
   }
   let { reference } = found
-  const { meta = {}, correction = false, relative = false } = found
+  const { meta = {}, correction = false, relative = false, heardReference = '' } = found
   const context = { books: contextBooks() }
   let resolvedBook = null
   if (meta.candidates?.length > 1) {
@@ -81,7 +81,7 @@ async function handleDetection(found, { source, words = null, text = '' }) {
   // Partial speech repeats itself many times; only a finished phrase that repeats counts as "heard twice".
   const repeated = source === 'final' && log.some(entry => entry.key === key && entry.source === 'final' && Date.now() - entry.time < REPEAT_MS)
   if (!correction && key === app.previewReference()) return false
-  const confidence = scoreDetection({ reference: parsed, meta, source, wordConfidence: averageWordConfidence(words, meta.heard), context, correction, repeated, relative, resolvedBook })
+  const confidence = scoreDetection({ reference: parsed, meta, source, wordConfidence: averageWordConfidence(words, heardReference || meta.heard), context, correction, repeated, relative, resolvedBook })
   const base = { heard: text, reference: parsed.reference, parsed, key, book: parsed.book, confidence, source }
 
   if (!passage.length) {

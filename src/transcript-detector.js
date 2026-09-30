@@ -21,7 +21,13 @@ function withoutPosition({ start, end, meta, ...reference }) {
 
 // A detection with the details needed to judge it: how the book was heard, and whether it was a correction.
 function detection(match, tokens, extra = {}) {
-  return { reference: withoutPosition(match), meta: match.meta || {}, correction: isCorrection(tokens, match.start), ...extra }
+  return {
+    reference: withoutPosition(match),
+    meta: match.meta || {},
+    heardReference: tokens.slice(match.start, match.end).join(' '),
+    correction: isCorrection(tokens, match.start),
+    ...extra
+  }
 }
 
 // Finds a chapter-and-verse reference in speech that is still being recognised. It must be followed by a word

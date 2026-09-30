@@ -69,6 +69,7 @@ app.on('second-instance', () => {
 
 const PRELOAD_PATH = path.join(__dirname, 'preload.cjs')
 const DIST_PATH = path.resolve(__dirname, '..', 'dist')
+const APP_ICON_PATH = path.resolve(__dirname, '..', 'build', 'icon.png')
 const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL
 
 let operatorWindow = null
@@ -486,6 +487,7 @@ function loadPage(window, page) {
 function secureWindowOptions(overrides = {}) {
   return {
     show: false,
+    icon: APP_ICON_PATH,
     autoHideMenuBar: true,
     backgroundColor: '#07111f',
     webPreferences: {
@@ -653,6 +655,7 @@ function identifyDisplays() {
 
 app.whenReady().then(() => {
   if (!isFirstInstance) return
+  app.setAppUserModelId('org.verseluma.desktop')
   try { logger = new AppLogger(path.join(app.getPath('userData'), 'logs')) } catch {}
   logger.info('app.start', { version: app.getVersion(), packaged: app.isPackaged })
   configurePermissions()

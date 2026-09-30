@@ -194,3 +194,16 @@ export function resolveStyleColor(value, background) {
   if (/^#[0-9a-f]{6}$/i.test(String(value))) return String(value).toLowerCase()
   return TEXT_COLORS.find(color => color.id === value)?.value || background.text
 }
+
+// Text effects are configured in projector pixels at the normal body size. Express them as em values when
+// rendering so automatic text fitting scales the outline and shadow with the words instead of overpowering them.
+export function textEffectVariables(style, baseFontSize = 86) {
+  const em = pixels => `${Math.round((pixels / baseFontSize) * 10_000) / 10_000}em`
+  const radians = style.shadowAngle * Math.PI / 180
+  return {
+    outlineSize: em(style.outlineSize),
+    shadowBlur: em(style.shadowBlur),
+    shadowX: em(Math.cos(radians) * style.shadowDistance),
+    shadowY: em(Math.sin(radians) * style.shadowDistance)
+  }
+}

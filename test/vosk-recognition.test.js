@@ -22,6 +22,8 @@ test('sound-alike spellings from the speech model map back to book names', () =>
   assert.equal(parseReference('first this lonnie ins five verse seventeen')?.reference, '1 Thessalonians 5:17')
   assert.equal(parseReference('first thessaloniki ins five verse seventeen')?.reference, '1 Thessalonians 5:17')
   assert.equal(parseReference('first tessa lonnie ins five verse seventeen')?.reference, '1 Thessalonians 5:17')
+  assert.equal(parseReference('first tess salon ions five verse seventeen')?.reference, '1 Thessalonians 5:17')
+  assert.equal(parseReference('first the salon ions five verse seventeen')?.reference, '1 Thessalonians 5:17')
   assert.equal(parseReference('kalash ans three sixteen')?.reference, 'Colossians 3:16')
   assert.equal(parseReference('co lotions three sixteen')?.reference, 'Colossians 3:16')
   assert.equal(parseReference('ha back cook two four')?.reference, 'Habakkuk 2:4')

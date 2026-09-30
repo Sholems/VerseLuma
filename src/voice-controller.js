@@ -12,6 +12,17 @@ const escapeHtml = value => String(value).replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
 })[character])
 
+// Recognition engines can report partial, settled and final forms almost together. Keep the asynchronous
+// passage lookup ordered so each result sees the preview change made by the result before it.
+export function createSerialDetectionHandler(handler) {
+  let pending = Promise.resolve()
+  return (...arguments_) => {
+    const current = pending.then(() => handler(...arguments_))
+    pending = current.catch(() => {})
+    return current
+  }
+}
+
 export function createVoiceController({
   desktop,
   ui,
@@ -25,6 +36,7 @@ export function createVoiceController({
   storage = globalThis.localStorage,
   mediaDevices = globalThis.navigator?.mediaDevices
 }) {
+  const submitDetection = createSerialDetectionHandler(onDetection)
   const state = {
     listening: false,
     starting: false,
@@ -47,13 +59,13 @@ export function createVoiceController({
   }
 
   function showPartialReference(found, text, source) {
-    if (found?.reference && normalizeReference(found.reference) !== getPreviewReference()) onDetection(found, { source, text })
+    if (found?.reference && normalizeReference(found.reference) !== getPreviewReference()) submitDetection(found, { source, text })
   }
 
   function detect(text, words = null) {
     const found = state.detector.pushDetailed(text, getCurrentPassage())
     if (!found) return false
-    return onDetection(found, { source: 'final', words, text })
+    return submitDetection(found, { source: 'final', words, text })
   }
 
   function setupBrowserRecognition() {
