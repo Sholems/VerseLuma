@@ -69,7 +69,7 @@ easyworship alternative, sermon slides
 Productivity  (subcategory, if offered: Presentation)
 
 ## Privacy policy URL
-(the privacy policy page on the VerseLuma website, e.g. https://verseluma.<your-domain>/privacy)
+https://verseluma.sholemsreal.workers.dev/privacy
 
 ## Support contact
 sholemsreal@gmail.com

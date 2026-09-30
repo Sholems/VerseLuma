@@ -84,9 +84,9 @@
       "node_modules/@grandi/**"
     ],
     "appx": {
-      "identityName": "VerseLuma.VerseLuma",
-      "publisher": "CN=VerseLuma-Placeholder",
-      "publisherDisplayName": "VerseLuma",
+      "identityName": "DigitalTricksMarketingHub.VerseLuma",
+      "publisher": "CN=8004A477-80FC-4AD7-A1C9-A10478FA9472",
+      "publisherDisplayName": "DigitalTricks Marketing Hub",
       "displayName": "VerseLuma",
       "applicationId": "VerseLuma",
       "backgroundColor": "#FFFFFF",
