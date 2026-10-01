@@ -1,0 +1,147 @@
+{
+  "updated": "2026-10-01",
+  "counts": {
+    "still": 28,
+    "motion": 15
+  },
+  "previews": [
+    {
+      "src": "img/previews/preview-1.jpg",
+      "name": "Abstract background 2"
+    },
+    {
+      "src": "img/previews/preview-2.jpg",
+      "name": "Abstract background"
+    },
+    {
+      "src": "img/previews/preview-3.jpg",
+      "name": "Abstract geometric worship"
+    },
+    {
+      "src": "img/previews/preview-4.jpg",
+      "name": "Bible rests in light rays"
+    },
+    {
+      "src": "img/previews/preview-5.jpg",
+      "name": "Cherry blossoms at dawn"
+    },
+    {
+      "src": "img/previews/preview-6.jpg",
+      "name": "Crystalline textures abstract"
+    },
+    {
+      "src": "img/previews/preview-7.jpg",
+      "name": "Dark green worship background"
+    },
+    {
+      "src": "img/previews/preview-8.jpg",
+      "name": "Indigo nebula with starlight"
+    },
+    {
+      "src": "img/previews/preview-9.jpg",
+      "name": "Lake reflecting twilight sky"
+    },
+    {
+      "src": "img/previews/preview-10.jpg",
+      "name": "Lavender blooming in field"
+    },
+    {
+      "src": "img/previews/preview-11.jpg",
+      "name": "Minimalist backgrounds"
+    },
+    {
+      "src": "img/previews/preview-12.jpg",
+      "name": "Mountain lake at dawn 2"
+    },
+    {
+      "src": "img/previews/preview-13.jpg",
+      "name": "Mountain lake at dawn"
+    },
+    {
+      "src": "img/previews/preview-14.jpg",
+      "name": "Ocean waves lapping shore"
+    },
+    {
+      "src": "img/previews/preview-15.jpg",
+      "name": "Open Bible and candle"
+    },
+    {
+      "src": "img/previews/preview-16.jpg",
+      "name": "Open Bible with parchment pages"
+    },
+    {
+      "src": "img/previews/preview-17.jpg",
+      "name": "Path leading through tranquil"
+    },
+    {
+      "src": "img/previews/preview-18.jpg",
+      "name": "Sunflowers silhouetted"
+    },
+    {
+      "src": "img/previews/preview-19.jpg",
+      "name": "Sunlight filtering"
+    },
+    {
+      "src": "img/previews/preview-20.jpg",
+      "name": "Sunlight hitting mountain"
+    },
+    {
+      "src": "img/previews/preview-21.jpg",
+      "name": "Sunlight on mountain range peaks"
+    },
+    {
+      "src": "img/previews/preview-22.jpg",
+      "name": "Teal wave patterns in navy"
+    },
+    {
+      "src": "img/previews/preview-23.jpg",
+      "name": "Violet smoke on dark gradient"
+    },
+    {
+      "src": "img/previews/preview-24.jpg",
+      "name": "Waterfall in tropical jungle"
+    },
+    {
+      "src": "img/previews/preview-25.jpg",
+      "name": "White dove ascending"
+    },
+    {
+      "src": "img/previews/preview-26.jpg",
+      "name": "White dove in flight"
+    },
+    {
+      "src": "img/previews/preview-27.jpg",
+      "name": "White dove on olive branch"
+    },
+    {
+      "src": "img/previews/preview-28.jpg",
+      "name": "White lily against moss"
+    }
+  ],
+  "packs": [
+    {
+      "title": "Still backgrounds",
+      "text": "28 pictures. High-resolution pictures for Scripture, songs and announcements.",
+      "file": "verseluma-still-backgrounds.zip",
+      "size": "16.2 MB"
+    },
+    {
+      "title": "Motion backgrounds — part 1 of 3",
+      "text": "6 videos. Looping videos that play silently behind the words.",
+      "file": "verseluma-motion-backgrounds-1.zip",
+      "size": "20.6 MB"
+    },
+    {
+      "title": "Motion backgrounds — part 2 of 3",
+      "text": "5 videos. Looping videos that play silently behind the words.",
+      "file": "verseluma-motion-backgrounds-2.zip",
+      "size": "22.1 MB"
+    },
+    {
+      "title": "Motion backgrounds — part 3 of 3",
+      "text": "4 videos. Looping videos that play silently behind the words.",
+      "file": "verseluma-motion-backgrounds-3.zip",
+      "size": "15.9 MB"
+    }
+  ]
+}

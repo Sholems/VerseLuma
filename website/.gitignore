@@ -1,3 +1,4 @@
 .wrangler/
 registrations.csv
 .dev.vars
+public/packs/

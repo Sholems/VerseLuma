@@ -16,12 +16,11 @@ const STORE_URL = 'https://apps.microsoft.com/detail/9NXCSGKCRZJT'
 // Set to true once the app is live in the Microsoft Store.
 const STORE_LIVE = false
 const PAYSTACK_URL = 'https://paystack.shop/pay/verseluma'
-// Extras for registered churches: [title, description, file in public/packs/, size]. The Worker only serves
+// Extras for registered churches, made by build-packs.mjs from the master backgrounds ZIP. The Worker only serves
 // /packs/ to signed-in churches.
-const PACKS = [
-  ['Still backgrounds', 'High-resolution pictures for Scripture, songs and announcements.', 'verseluma-still-backgrounds.zip', ''],
-  ['Motion backgrounds', 'Looping videos that play silently behind the words.', 'verseluma-motion-backgrounds.zip', '']
-]
+const PACK_DATA = fs.existsSync(path.join(ROOT, 'packs.json'))
+  ? JSON.parse(fs.readFileSync(path.join(ROOT, 'packs.json'), 'utf8'))
+  : { counts: { still: 0, motion: 0 }, previews: [], packs: [] }
 
 // The user manual, in reading order: [file in src/docs, short title for the sidebar]
 const MANUAL = [
@@ -43,6 +42,13 @@ const MANUAL = [
   ['import-backup', 'Moving in and backups'],
   ['troubleshooting', 'Troubleshooting']
 ]
+
+// Twelve previews spread across the whole collection, skipping mock-ups and plain abstracts.
+function previewSelection() {
+  const good = PACK_DATA.previews.filter(preview => !/minimalist|^abstract background/i.test(preview.name))
+  if (good.length <= 12) return good
+  return Array.from({ length: 12 }, (_, index) => good[Math.floor(index * good.length / 12)])
+}
 
 function read(file) {
   const text = fs.readFileSync(file, 'utf8')
@@ -120,7 +126,10 @@ const fill = text => text
   .replaceAll('{{store}}', storeButton())
   .replaceAll('{{email}}', EMAIL)
   .replaceAll('{{paystack}}', PAYSTACK_URL)
-  .replaceAll('{{packs}}', PACKS.map(([title, text, file, size]) => `<a class="pack" href="packs/${file}" download><span class="pack-icon" aria-hidden="true">⬇</span><span><b>${title}</b><small>${text}</small></span><span class="pack-size">${size || 'ZIP'}</span></a>`).join(''))
+  .replaceAll('{{still-count}}', PACK_DATA.counts.still)
+  .replaceAll('{{motion-count}}', PACK_DATA.counts.motion)
+  .replaceAll('{{previews}}', `<div class="previews">${previewSelection().map(preview => `<figure><img src="${preview.src}" alt="${preview.name}" loading="lazy" width="480" height="270"><figcaption>${preview.name}</figcaption></figure>`).join('')}</div>`)
+  .replaceAll('{{packs}}', PACK_DATA.packs.map(({ title, text, file, size }) => `<a class="pack" href="packs/${file}" download><span class="pack-icon" aria-hidden="true">⬇</span><span><b>${title}</b><small>${text}</small></span><span class="pack-size">${size}</span></a>`).join(''))
 
 // Top-level pages
 for (const [name, active, wide] of [['index', 'home', true], ['support', 'support'], ['changelog', 'changelog'], ['privacy', ''], ['register', 'register'], ['members', 'members'], ['donate', 'donate']]) {

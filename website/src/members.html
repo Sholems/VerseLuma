@@ -1,7 +1,7 @@
 <!-- title: Downloads for registered churches | description: Free still and motion backgrounds and other extras for churches registered with VerseLuma. -->
 <div class="page members">
   <h1>Downloads for registered churches</h1>
-  <p class="lead">Free extras for your services — still and motion backgrounds made for VerseLuma, with more on the way.</p>
+  <p class="lead">Free extras for your services — {{still-count}} still and {{motion-count}} motion backgrounds made for VerseLuma, with more on the way.</p>
 
   <div id="memberLoading" class="fine">Checking your registration…</div>
 
@@ -18,10 +18,11 @@
 
   <div id="memberLocked" hidden>
     <div class="perks">
-      <div class="perk"><b>Still backgrounds</b><span>Beautiful pictures for Scripture and songs.</span></div>
-      <div class="perk"><b>Motion backgrounds</b><span>Gentle looping videos that bring worship to life.</span></div>
+      <div class="perk"><b>{{still-count}} still backgrounds</b><span>Beautiful pictures for Scripture and songs.</span></div>
+      <div class="perk"><b>{{motion-count}} motion backgrounds</b><span>Gentle looping videos that bring worship to life.</span></div>
       <div class="perk"><b>More to come</b><span>New packs and extra public-domain Bible versions.</span></div>
     </div>
+    {{previews}}
     <p>These downloads are free for registered churches.</p>
     <div class="actions" style="justify-content:flex-start"><a class="button" href="register.html">Register your church — it is free</a></div>
     <h2>Already registered?</h2>
