@@ -462,6 +462,14 @@ function renderVoiceConfidence() {
   badge.title = [`How sure VerseLuma is that this is what was said: ${confidence.score}% (${confidence.level}).`, ...confidence.reasons].join('\n')
 }
 
+// A short pulse around the Live monitor, so the operator sees at a glance that the projector changed.
+function flashLive() {
+  const screen = $('#liveScreen')
+  screen.classList.remove('just-live')
+  void screen.offsetWidth
+  screen.classList.add('just-live')
+}
+
 function goLive(index) {
   app.cancelCountdown()
   state.liveOrigin = Date.now()
@@ -473,6 +481,7 @@ function goLive(index) {
     return
   }
   if (show.live.kind === 'scripture') app.rememberRecent(show.live.parsed, show.live.translation)
+  flashLive()
   servicePanel.render()
   songsPanel.render()
 }
@@ -568,6 +577,15 @@ function runAction(action) {
     case 'go-live': if (show.preview) goLive(); break
     case 'next-item': app.stepService(1); break
     case 'previous-item': app.stepService(-1); break
+    case 'undo-live':
+      if (show.undoLive()) {
+        state.liveEntryId = show.live?.entry?.id ?? null
+        flashLive()
+        servicePanel.render()
+        songsPanel.render()
+        app.showToast(show.live ? `Back to ${itemHeading(show.live)}` : 'Back to the background', { duration: 2000 })
+      } else app.showToast('Nothing to undo.', { duration: 1500 })
+      break
     case 'next': show.step(1); break
     case 'previous': show.step(-1); break
     case 'black': case 'clear': case 'logo': show.toggleMode(action); break

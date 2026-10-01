@@ -96,7 +96,49 @@ async function handleDetection(found, { source, words = null, text = '' }) {
   const result = app.showVoiceDetection(parsed, { confidence, correction, sinceAutoLive: Date.now() - lastAutoLive })
   if (result.live && app.state.autoMode === 'automatic') lastAutoLive = Date.now()
   record({ ...base, outcome: result.live ? 'live' : result.held ? 'held' : 'preview', why: result.why })
+  if (!result.live) showHeardCard(parsed.reference, confidence)
   return true
+}
+
+// The "Heard" card over the Preview monitor: what voice detection put on preview, waiting for the operator.
+// It goes away by itself once that passage is live or something else is on preview.
+let heardReference = ''
+function showHeardCard(reference, confidence) {
+  const card = app.$('#heardCard')
+  if (!card) return
+  heardReference = reference
+  card.querySelector('[data-heard-ref]').textContent = reference
+  const score = card.querySelector('[data-heard-score]')
+  score.textContent = `${confidence.score}% sure`
+  score.className = `confidence ${confidence.level}`
+  card.hidden = false
+  card.classList.remove('arrive')
+  void card.offsetWidth
+  card.classList.add('arrive')
+}
+
+function hideHeardCard() {
+  const card = app.$('#heardCard')
+  if (card) card.hidden = true
+  heardReference = ''
+}
+
+function watchHeardCard() {
+  const card = app.$('#heardCard')
+  if (!card) return
+  card.addEventListener('click', event => {
+    if (event.target.closest('[data-heard-live]')) app.goLive()
+    if (event.target.closest('[data-heard-live], [data-heard-dismiss]')) hideHeardCard()
+  })
+  // Watch the monitor headings: the card stays only while its passage is on preview and not yet live.
+  const check = () => {
+    if (!heardReference) return
+    const preview = app.$('#detectedReference').textContent
+    const live = app.$('#liveReference').textContent
+    if (!preview.startsWith(heardReference) || live.startsWith(heardReference)) hideHeardCard()
+  }
+  const observer = new MutationObserver(check)
+  for (const id of ['#detectedReference', '#liveReference']) observer.observe(app.$(id), { childList: true, characterData: true, subtree: true })
 }
 
 function translationName() {
@@ -122,6 +164,7 @@ function openLogDialog() {
 }
 
 export function setupVoice() {
+  watchHeardCard()
   voice = createVoiceController({
     desktop: app.desktop,
     ui: app.ui,

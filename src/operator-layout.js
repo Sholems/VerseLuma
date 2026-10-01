@@ -91,7 +91,15 @@ export function operatorLayout({ desktop, topbarLogo }) {
             <span class="readability-badge" id="previewReadability" hidden></span>
             <button type="button" class="icon-button small sim-toggle" id="projectorSim" aria-pressed="false" title="See the monitors as a washed-out projector in a bright room would show them">☀</button>
           </header>
-          <div class="screen" id="previewScreen"></div>
+          <div class="screen-wrap">
+            <div class="screen" id="previewScreen"></div>
+            <div class="heard-card" id="heardCard" hidden role="status" aria-live="polite">
+              <span class="heard-mic" aria-hidden="true">🎙</span>
+              <span class="heard-text"><small>Heard</small><strong data-heard-ref></strong><span class="confidence" data-heard-score></span></span>
+              <button type="button" class="button live-button" data-heard-live>Go live <kbd>Enter</kbd></button>
+              <button type="button" class="icon-button small" data-heard-dismiss aria-label="Hide">×</button>
+            </div>
+          </div>
           <footer class="monitor-foot">
             <div id="countdown" class="countdown" hidden></div>
             <button id="addToService" class="button ghost-button" type="button" disabled title="Add this to the order of service">+ Service</button>

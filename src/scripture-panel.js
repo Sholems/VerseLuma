@@ -44,7 +44,8 @@ export function createScripturePanel(container, api) {
       </div>
       <div id="finderResults" class="finder-results" role="listbox" hidden></div>
       <div class="version-chips" role="group" aria-label="Bible version"></div>
-      <p class="hint finder-hint">Try “jo”, “jn316”, “ps 23” or words like “lord is my shepherd”. <kbd>Enter</kbd> previews, <kbd>Enter</kbd> again goes live, <kbd>Shift</kbd><kbd>Enter</kbd> goes straight to live. <button type="button" class="link-button" data-open-notes>Paste sermon notes…</button></p>
+      <p class="hint finder-hint">Try “jo”, “jn316”, “ps 23” or words like “lord is my shepherd”. <span data-hint-normal><kbd>Enter</kbd> previews, <kbd>Enter</kbd> again goes live, <kbd>Shift</kbd><kbd>Enter</kbd> goes straight to live.</span><span data-hint-instant hidden><b>Instant:</b> <kbd>Enter</kbd> or a click sends the passage straight to the projector.</span> Press <kbd>/</kbd> from anywhere to search. <button type="button" class="link-button" data-open-notes>Paste sermon notes…</button></p>
+      <label class="switch instant-switch" title="When on, a passage you pick goes straight to the projector, without stopping on Preview"><input type="checkbox" data-instant><span></span>Instant — skip Preview</label>
     </div>
     <dialog class="dialog notes-dialog" aria-labelledby="notesTitle">
       <header><h2 id="notesTitle">Scriptures from sermon notes</h2><button type="button" class="icon-button" data-close-notes aria-label="Close">×</button></header>
@@ -80,6 +81,27 @@ export function createScripturePanel(container, api) {
   let browse = { testament: 'old', book: null, chapter: null }
   // What the search box last sent to preview, so pressing Enter again sends it live.
   let lastPicked = null
+  // Instant mode: a passage picked here goes straight to the projector. Remembered on this computer.
+  const INSTANT_KEY = 'spoken-word-scripture-instant'
+  let instant = false
+  try { instant = localStorage.getItem(INSTANT_KEY) === '1' } catch {}
+  const instantBox = container.querySelector('[data-instant]')
+  function setInstant(value) {
+    instant = value
+    instantBox.checked = value
+    container.querySelector('[data-hint-normal]').hidden = value
+    container.querySelector('[data-hint-instant]').hidden = !value
+    container.querySelector('.instant-switch').classList.toggle('on', value)
+    try { localStorage.setItem(INSTANT_KEY, value ? '1' : '0') } catch {}
+  }
+  instantBox.addEventListener('change', () => setInstant(instantBox.checked))
+  setInstant(instant)
+  // Puts a passage on Preview, and straight on the projector in instant mode.
+  function show(parsed) {
+    const shown = api.pick(parsed)
+    if (shown && instant) api.goLive()
+    return shown
+  }
   // The verse clicked first in the verse grid; Shift-clicking another selects everything between.
   let anchorVerse = null
 
@@ -121,7 +143,7 @@ export function createScripturePanel(container, api) {
   }
 
   function pick(parsed) {
-    const shown = api.pick(parsed)
+    const shown = show(parsed)
     lastPicked = shown ? input.value : null
     return shown
   }
@@ -156,7 +178,7 @@ export function createScripturePanel(container, api) {
         shown = choose(items[0])
       }
     }
-    if (live && shown && lastPicked !== null) api.goLive()
+    if (live && !instant && shown && lastPicked !== null) api.goLive()
     return shown
   }
 
@@ -249,7 +271,7 @@ export function createScripturePanel(container, api) {
       browse = { ...browse, chapter }
       anchorVerse = null
       renderBrowse()
-      return api.pick({ book: browse.book, chapter, startVerse: 1, endVerse: null, reference: `${browse.book} ${chapter}` })
+      return show({ book: browse.book, chapter, startVerse: 1, endVerse: null, reference: `${browse.book} ${chapter}` })
     }
     const action = event.target.closest('[data-crumb]')?.dataset.crumb
     if (action === 'books') browse = { ...browse, book: null, chapter: null }
@@ -267,10 +289,10 @@ export function createScripturePanel(container, api) {
       browse = { ...browse, chapter: Number(target.dataset.chapter) }
       anchorVerse = null
       renderBrowse()
-      return api.pick({ book: browse.book, chapter: browse.chapter, startVerse: 1, endVerse: null, reference: `${browse.book} ${browse.chapter}` })
+      return show({ book: browse.book, chapter: browse.chapter, startVerse: 1, endVerse: null, reference: `${browse.book} ${browse.chapter}` })
     }
     const reference = `${browse.book} ${browse.chapter}`
-    if (target.dataset.whole !== undefined) return api.pick({ book: browse.book, chapter: browse.chapter, startVerse: 1, endVerse: null, reference })
+    if (target.dataset.whole !== undefined) return show({ book: browse.book, chapter: browse.chapter, startVerse: 1, endVerse: null, reference })
     if (target.dataset.verse) {
       const verse = Number(target.dataset.verse)
       const [first, last] = event.shiftKey && anchorVerse ? [Math.min(anchorVerse, verse), Math.max(anchorVerse, verse)] : [verse, verse]
@@ -279,7 +301,7 @@ export function createScripturePanel(container, api) {
         const number = Number(tile.dataset.verse)
         tile.classList.toggle('active', number >= first && number <= last)
       }
-      api.pick({ book: browse.book, chapter: browse.chapter, startVerse: first, endVerse: last, reference: first === last ? `${reference}:${first}` : `${reference}:${first}–${last}` })
+      show({ book: browse.book, chapter: browse.chapter, startVerse: first, endVerse: last, reference: first === last ? `${reference}:${first}` : `${reference}:${first}–${last}` })
     }
   })
 

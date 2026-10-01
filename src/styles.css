@@ -738,3 +738,24 @@ input[type="range"]:disabled { opacity: .35; }
 .lt-monitors { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .lt-monitors .lt-monitor-label { margin-top: 0; }
 @media (max-width: 900px) { .lt-monitors { grid-template-columns: 1fr; } }
+
+/* Scripture: instant mode (picks go straight to the projector) */
+.instant-switch { margin-top: 8px; width: fit-content; padding: 5px 10px 5px 6px; border-radius: 8px; }
+.instant-switch.on { background: rgba(229, 72, 77, .14); color: #ff8a8d; font-weight: 600; }
+
+/* A pulse around the Live monitor when something new goes live */
+.screen.just-live { animation: just-live 900ms ease-out; }
+@keyframes just-live { 0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, .95), 0 0 30px rgba(239, 68, 68, .6); } 100% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0), 0 0 0 rgba(239, 68, 68, 0); } }
+@media (prefers-reduced-motion: reduce) { .screen.just-live { animation: none; } }
+
+/* Voice detection: the "Heard" card over the Preview monitor */
+.screen-wrap { position: relative; }
+.heard-card { position: absolute; left: 22px; right: 22px; bottom: 10px; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; background: rgba(12, 18, 32, .94); border: 1px solid rgba(45, 189, 110, .7); box-shadow: 0 10px 30px rgba(0, 0, 0, .5); }
+.heard-card.arrive { animation: heard-in 260ms ease-out; }
+@keyframes heard-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.heard-mic { font-size: 22px; }
+.heard-text { display: grid; flex: 1; min-width: 0; line-height: 1.2; }
+.heard-text small { color: var(--muted); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; }
+.heard-text strong { font-size: 18px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.heard-text .confidence { justify-self: start; margin-top: 2px; }
+.heard-card .live-button { white-space: nowrap; }

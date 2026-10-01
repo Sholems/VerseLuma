@@ -95,6 +95,8 @@ export class ShowController {
     this.preview = null
     this.live = null
     this.mode = 'clear'
+    // What was on the projector before each Go live, newest last, so a mistake can be undone (Ctrl+Z).
+    this.history = []
   }
 
   setPreview(item, { index = 0 } = {}) {
@@ -118,8 +120,20 @@ export class ShowController {
   goLive(index = this.preview?.index ?? 0) {
     if (!this.preview) return false
     this.preview.index = Math.min(Math.max(0, index), this.preview.slides.length - 1)
+    this.history.push({ live: this.live, mode: this.mode })
+    if (this.history.length > 20) this.history.shift()
     this.live = { ...this.preview }
     this.mode = 'content'
+    this.onChange('live')
+    return true
+  }
+
+  // Puts back what was on the projector before the last Go live. Returns false when there is nothing to undo.
+  undoLive() {
+    const previous = this.history.pop()
+    if (!previous) return false
+    this.live = previous.live
+    this.mode = previous.live ? previous.mode : 'clear'
     this.onChange('live')
     return true
   }
