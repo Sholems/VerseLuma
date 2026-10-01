@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Register your church — VerseLuma</title>
+  <meta name="description" content="Register your church with VerseLuma for extra Bible versions and backgrounds, setup help and news about updates.">
+  <meta property="og:title" content="Register your church">
+  <meta property="og:description" content="Register your church with VerseLuma for extra Bible versions and backgrounds, setup help and news about updates.">
+  <meta property="og:image" content="img/hero-scripture.jpg">
+  <link rel="icon" href="assets/favicon.png">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="./"><img class="logo-light" src="assets/logo.png" alt="VerseLuma" width="160" height="34"><img class="logo-dark" src="assets/logo-dark.png" alt="VerseLuma" width="160" height="34"></a>
+      <input type="checkbox" id="menu" class="menu-toggle" aria-label="Menu">
+      <label for="menu" class="menu-button" aria-hidden="true"><span></span></label>
+      <nav aria-label="Main">
+        <a href="./">Home</a><a href="docs/">User manual</a><a href="support.html">Support</a><a href="changelog.html">What's new</a><a href="register.html" aria-current="page">Register</a>
+        
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="page register">
+  <h1>Register your church</h1>
+  <p class="lead">VerseLuma is free for every church. Registering lets us send you the extras for registered churches — additional public-domain Bible versions and background packs — plus setup help and news about updates.</p>
+
+  <form id="registerForm" class="form" novalidate>
+    <div class="form-grid">
+      <label class="form-field wide"><span>Church or ministry name *</span><input name="church" maxlength="120" required autocomplete="organization"><small class="error" data-error="church"></small></label>
+      <label class="form-field"><span>Your name *</span><input name="contact_name" maxlength="80" required autocomplete="name"><small class="error" data-error="contact_name"></small></label>
+      <label class="form-field"><span>Email *</span><input name="email" type="email" maxlength="160" required autocomplete="email"><small class="error" data-error="email"></small></label>
+      <label class="form-field"><span>Phone or WhatsApp</span><input name="phone" type="tel" maxlength="40" autocomplete="tel"></label>
+      <label class="form-field"><span>Country *</span><input name="country" maxlength="60" required list="countries" autocomplete="country-name"><small class="error" data-error="country"></small></label>
+      <label class="form-field"><span>City or town</span><input name="city" maxlength="80" autocomplete="address-level2"></label>
+      <label class="form-field"><span>Church size (Sunday attendance)</span>
+        <select name="size"><option value="">Choose…</option><option>Under 50</option><option>50–200</option><option>200–500</option><option>500–1,000</option><option>Over 1,000</option></select>
+      </label>
+      <label class="form-field wide"><span>How did you hear about VerseLuma?</span><input name="heard_from" maxlength="120" placeholder="A friend, the Microsoft Store, social media…"></label>
+      <label class="trap" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+    </div>
+    <label class="check"><input type="checkbox" name="wants_news"> Send me occasional news about VerseLuma updates (you can stop any time).</label>
+    <p class="fine">We use these details only to send what you registered for and to reply to you. See our <a href="privacy.html">privacy policy</a>. To change or delete your details, email <a href="mailto:sholemsreal@gmail.com">sholemsreal@gmail.com</a>.</p>
+    <p class="form-status" id="formStatus" role="status"></p>
+    <button class="button" type="submit" id="submitButton">Register my church</button>
+  </form>
+
+  <div class="thanks" id="thanks" hidden>
+    <h2>Thank you — your church is registered!</h2>
+    <p>We will email <b data-thanks-email></b> when the extra Bible versions and background packs for registered churches are ready, and with news if you asked for it.</p>
+    <p>In the meantime:</p>
+    <div class="actions" style="justify-content:flex-start">
+      <a class="button" href="docs/getting-started.html">Read the getting-started guide</a>
+      <a class="button secondary" href="./">Back to the home page</a>
+    </div>
+  </div>
+
+  <datalist id="countries">
+    <option>Nigeria</option><option>Ghana</option><option>Kenya</option><option>South Africa</option><option>Uganda</option><option>Tanzania</option><option>Zambia</option><option>Zimbabwe</option><option>Cameroon</option><option>Rwanda</option><option>Malawi</option><option>Ethiopia</option><option>Côte d'Ivoire</option><option>Sierra Leone</option><option>Liberia</option><option>Botswana</option><option>Namibia</option><option>Democratic Republic of the Congo</option>
+    <option>United Kingdom</option><option>Ireland</option><option>United States</option><option>Canada</option><option>Jamaica</option><option>Trinidad and Tobago</option><option>Brazil</option><option>Mexico</option>
+    <option>Germany</option><option>Netherlands</option><option>France</option><option>Italy</option><option>Spain</option>
+    <option>India</option><option>Philippines</option><option>Singapore</option><option>Malaysia</option><option>Indonesia</option><option>South Korea</option><option>Australia</option><option>New Zealand</option><option>United Arab Emirates</option>
+  </datalist>
+</div>
+
+<script>
+(() => {
+  const form = document.getElementById('registerForm')
+  const status = document.getElementById('formStatus')
+  const button = document.getElementById('submitButton')
+  const opened = Date.now()
+  form.addEventListener('submit', async event => {
+    event.preventDefault()
+    form.querySelectorAll('[data-error]').forEach(node => { node.textContent = '' })
+    status.textContent = ''
+    const data = Object.fromEntries(new FormData(form))
+    data.wants_news = form.elements.wants_news.checked
+    data.elapsed = Date.now() - opened
+    button.disabled = true
+    button.textContent = 'Registering…'
+    try {
+      const response = await fetch('/api/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) })
+      const result = await response.json().catch(() => ({}))
+      if (response.ok && result.ok) {
+        form.hidden = true
+        document.querySelector('[data-thanks-email]').textContent = data.email
+        document.getElementById('thanks').hidden = false
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        return
+      }
+      if (result.errors) {
+        for (const [field, message] of Object.entries(result.errors)) {
+          const slot = form.querySelector(`[data-error="${field}"]`)
+          if (slot) slot.textContent = message
+        }
+        form.querySelector(`[name="${Object.keys(result.errors)[0]}"]`)?.focus()
+        status.textContent = 'Please check the highlighted fields.'
+      } else {
+        status.textContent = result.error || 'Something went wrong. Please try again.'
+      }
+    } catch {
+      status.textContent = 'Could not reach the server. Check your internet connection and try again.'
+    } finally {
+      button.disabled = false
+      button.textContent = 'Register my church'
+    }
+  })
+})()
+</script>
+
+  </main>
+  <footer class="site">
+    <div class="wrap">
+      <div>
+        <img class="logo-light" src="assets/logo.png" alt="VerseLuma" width="130" height="28"><img class="logo-dark" src="assets/logo-dark.png" alt="VerseLuma" width="130" height="28">
+        <p>Church presentation software that listens for Scripture.<br>Made for churches, works offline.</p>
+      </div>
+      <div><h4>Product</h4><a href="#features">Features</a><a href="#livestream">Livestream</a><a href="changelog.html">What's new</a></div>
+      <div><h4>Help</h4><a href="docs/">User manual</a><a href="docs/getting-started.html">Getting started</a><a href="support.html">Support</a></div>
+      <div><h4>About</h4><a href="register.html">Register your church</a><a href="privacy.html">Privacy policy</a><a href="mailto:sholemsreal@gmail.com">sholemsreal@gmail.com</a></div>
+    </div>
+    <p class="wrap legal">© 2026 DigitalTricks Marketing Hub. NDI® is a registered trademark of Vizrt NDI AB. Other names are trademarks of their owners.</p>
+  </footer>
+</body>
+</html>

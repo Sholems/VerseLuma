@@ -54,7 +54,7 @@ const storeButton = (label = 'Get it from Microsoft') => STORE_LIVE
 
 function layout({ title, description, body, depth, active, wide = false }) {
   const up = '../'.repeat(depth)
-  const nav = [['', 'Home', 'home'], ['docs/', 'User manual', 'docs'], ['support.html', 'Support', 'support'], ['changelog.html', "What's new", 'changelog']]
+  const nav = [['', 'Home', 'home'], ['docs/', 'User manual', 'docs'], ['support.html', 'Support', 'support'], ['changelog.html', "What's new", 'changelog'], ['register.html', 'Register', 'register']]
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -92,7 +92,7 @@ ${body}
       </div>
       <div><h4>Product</h4><a href="${up}#features">Features</a><a href="${up}#livestream">Livestream</a><a href="${up}changelog.html">What's new</a></div>
       <div><h4>Help</h4><a href="${up}docs/">User manual</a><a href="${up}docs/getting-started.html">Getting started</a><a href="${up}support.html">Support</a></div>
-      <div><h4>About</h4><a href="${up}privacy.html">Privacy policy</a><a href="mailto:${EMAIL}">${EMAIL}</a></div>
+      <div><h4>About</h4><a href="${up}register.html">Register your church</a><a href="${up}privacy.html">Privacy policy</a><a href="mailto:${EMAIL}">${EMAIL}</a></div>
     </div>
     <p class="wrap legal">© ${new Date().getFullYear()} DigitalTricks Marketing Hub. NDI® is a registered trademark of Vizrt NDI AB. Other names are trademarks of their owners.</p>
   </footer>
@@ -113,7 +113,7 @@ const fill = text => text
   .replaceAll('{{email}}', EMAIL)
 
 // Top-level pages
-for (const [name, active, wide] of [['index', 'home', true], ['support', 'support'], ['changelog', 'changelog'], ['privacy', '']]) {
+for (const [name, active, wide] of [['index', 'home', true], ['support', 'support'], ['changelog', 'changelog'], ['privacy', ''], ['register', 'register']]) {
   const { meta, body } = read(path.join(SRC, `${name}.html`))
   write(`${name}.html`, layout({ title: meta.title, description: meta.description, body: fill(body), depth: 0, active, wide }))
 }

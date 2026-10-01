@@ -205,3 +205,23 @@ main.wide + footer.site { margin-top: 0; }
 .specs th { background: var(--soft); }
 pre { padding: 14px 16px; border-radius: 10px; background: var(--code); overflow-x: auto; }
 pre code { padding: 0; background: none; }
+
+/* Registration form */
+.form { margin-top: 10px; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 18px; }
+.form-field { display: grid; gap: 6px; font-size: 15px; font-weight: 600; }
+.form-field.wide { grid-column: 1 / -1; }
+.form-field input, .form-field select { width: 100%; padding: 11px 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--card); color: var(--ink); font: inherit; font-weight: 400; }
+.form-field input:focus, .form-field select:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: transparent; }
+.form-field .error { color: var(--red); font-weight: 500; min-height: 0; }
+.form-field .error:empty { display: none; }
+.trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.check { display: flex; gap: 10px; align-items: flex-start; margin: 20px 0 8px; }
+.check input { margin-top: 5px; width: 18px; height: 18px; accent-color: var(--accent); }
+.fine { color: var(--muted); font-size: 14.5px; }
+.form-status { min-height: 1.4em; color: var(--red); font-weight: 600; }
+.form .button { margin-top: 4px; }
+.form .button:disabled { opacity: .6; cursor: progress; }
+.thanks { padding: 28px; border: 1px solid var(--line); border-radius: 16px; background: var(--soft); }
+.thanks h2 { margin-top: 0; }
+@media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
