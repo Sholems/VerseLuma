@@ -14,7 +14,7 @@ const SITE = 'VerseLuma'
 const EMAIL = 'sholemsreal@gmail.com'
 const STORE_URL = 'https://apps.microsoft.com/detail/9NXCSGKCRZJT'
 // Set to true once the app is live in the Microsoft Store.
-const STORE_LIVE = false
+const STORE_LIVE = true
 const PAYSTACK_URL = 'https://paystack.shop/pay/verseluma'
 // Extras for registered churches, made by build-packs.mjs from the master backgrounds ZIP. The Worker only serves
 // /packs/ to signed-in churches.
@@ -90,6 +90,7 @@ function layout({ title, description, body, depth, active, wide = false }) {
       <label for="menu" class="menu-button" aria-hidden="true"><span></span></label>
       <nav aria-label="Main">
         ${nav.map(([href, label, id]) => `<a href="${up}${href || './'}"${active === id ? ' aria-current="page"' : ''}>${label}</a>`).join('')}
+        ${STORE_LIVE ? `<a href="${STORE_URL}" rel="noopener">Download</a>` : ''}
         <a class="nav-cta" href="${up}register.html"${active === 'register' ? ' aria-current="page"' : ''}>Register free</a>
       </nav>
     </div>
