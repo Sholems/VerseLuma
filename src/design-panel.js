@@ -9,7 +9,7 @@ const SEGMENTS = {
   verticalPosition: [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']],
   align: [['left', 'Left'], ['center', 'Centre'], ['right', 'Right']],
   versesPerSlide: [['auto', 'Auto'], ['1', '1'], ['2', '2'], ['3', '3']],
-  referencePosition: [['below', 'Below'], ['top', 'Top'], ['bottom', 'Bottom'], ['hidden', 'Hidden']]
+  referencePosition: [['above', 'Above'], ['below', 'Below'], ['top', 'Top edge'], ['bottom', 'Bottom edge'], ['hidden', 'Hidden']]
 }
 
 function segmented(setting, label) {
@@ -154,6 +154,7 @@ export function createDesignPanel(container, { canImport, canUploadLogo, onStyle
       ${segmented('versesPerSlide', 'Verses per slide')}
       <label class="field"><span class="field-label">Second version beside it</span><select data-setting="secondVersion"><option value="">None</option></select></label>
       ${segmented('referencePosition', 'Reference')}
+      ${rangeControl('referenceGap', 'Space between passage and reference (Above / Below)', 0, 300, 10, '%')}
       ${rangeControl('maxLines', 'Max lines per slide', 0, 12, 1)}
       <p class="hint">"Auto" lets VerseLuma decide. Fewer lines means bigger text and more slides.</p>
     </section>

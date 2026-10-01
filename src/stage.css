@@ -18,7 +18,8 @@
 .stage-verses { margin: 0; line-height: var(--line-spacing, 1.32); letter-spacing: var(--letter-spacing, 0); text-wrap: pretty; }
 .stage-verse sup { margin-right: .22em; color: var(--verse-number-color, currentColor); font-size: var(--verse-number-size, .42em); font-weight: 700; opacity: var(--verse-number-opacity, .85); vertical-align: .95em; font-family: var(--verse-number-font, var(--heading-font, "Segoe UI Variable Text", "Segoe UI", sans-serif)); letter-spacing: 0; }
 .stage-reference { margin: 0; color: var(--reference-color, currentColor); font-size: var(--reference-size, 40px); font-family: var(--reference-font, var(--heading-font, "Segoe UI Variable Display", "Segoe UI", sans-serif)); font-weight: 600; letter-spacing: .04em; opacity: .95; }
-.stage-body .stage-reference { margin-top: .9em; }
+.stage-body .stage-reference { margin-top: var(--reference-gap, .9em); }
+.stage-body .stage-reference.above { margin-top: 0; margin-bottom: var(--reference-gap, .9em); }
 .stage-reference.corner { flex: none; }
 .stage-reference.corner.top { margin-bottom: 28px; }
 .stage-reference.corner.bottom { margin-top: 28px; }

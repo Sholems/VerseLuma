@@ -30,3 +30,12 @@ test('Ctrl+Z is the undo shortcut, but not while typing in a box', () => {
   assert.equal(shortcutAction(key('Z', { shiftKey: true })), null)
   assert.equal(shortcutAction(key('z', { target: { tagName: 'INPUT', ownerDocument: { activeElement: null } } })), null)
 })
+
+test('the reference can sit just above the passage, with an adjustable gap', async () => {
+  const { normalizeStyle } = await import('../src/look.js')
+  const style = normalizeStyle({ referencePosition: 'above', referenceGap: 40 })
+  assert.equal(style.referencePosition, 'above')
+  assert.equal(style.referenceGap, 40)
+  assert.equal(normalizeStyle({}).referenceGap, 90, 'the gap stays as before for existing designs')
+  assert.equal(normalizeStyle({ referenceGap: 999 }).referenceGap, 300)
+})

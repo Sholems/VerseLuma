@@ -71,6 +71,8 @@ export const DEFAULT_STYLE = {
   // Each kind of text ('' uses the main or heading font)
   referenceFont: '',
   referenceSize: 100,
+  // Space between the passage and its reference when the reference sits just above or below it (% of the reference size).
+  referenceGap: 90,
   verseNumberFont: '',
   verseNumberSize: 42,
   verseNumberOpacity: 85,
@@ -98,7 +100,7 @@ export const DEFAULT_STYLE = {
 
 const EFFECTS = ['none', 'shadow', 'strong-shadow', 'outline', 'glow', 'panel']
 const ALIGNMENTS = ['left', 'center', 'right']
-const REFERENCE_POSITIONS = ['below', 'top', 'bottom', 'hidden']
+const REFERENCE_POSITIONS = ['above', 'below', 'top', 'bottom', 'hidden']
 const LEGACY_THEMES = { midnight: 'midnight', warm: 'parchment', royal: 'royal' }
 
 const VERTICAL_POSITIONS = ['top', 'middle', 'bottom']
@@ -146,6 +148,7 @@ export function normalizeStyle(value = {}, { legacyTheme } = {}) {
     panelOpacity: clamp(input.panelOpacity, 10, 95, DEFAULT_STYLE.panelOpacity),
     referenceFont: optionalFont(input.referenceFont),
     referenceSize: clamp(input.referenceSize, 50, 160, DEFAULT_STYLE.referenceSize),
+    referenceGap: clamp(input.referenceGap, 0, 300, DEFAULT_STYLE.referenceGap),
     verseNumberFont: optionalFont(input.verseNumberFont),
     verseNumberSize: clamp(input.verseNumberSize, 20, 80, DEFAULT_STYLE.verseNumberSize),
     verseNumberOpacity: clamp(input.verseNumberOpacity, 20, 100, DEFAULT_STYLE.verseNumberOpacity),

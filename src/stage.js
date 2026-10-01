@@ -72,6 +72,8 @@ function buildScripture(slide, style) {
     body.append(buildVerses(slide.verses, style))
   }
   const label = slide.parallel ? slide.reference : referenceLabel(slide)
+  // Above and Below keep the reference right next to the passage; Top and Bottom pin it to the edge of the slide.
+  if (style.referencePosition === 'above') body.prepend(element('p', 'stage-reference above', label))
   if (style.referencePosition === 'below') body.append(element('p', 'stage-reference', label))
   if (style.referencePosition === 'top') content.append(element('div', 'stage-reference corner top', label))
   content.append(body)
@@ -428,6 +430,7 @@ export function createStage(host, { aspect = null, playVideo = true, onReadabili
     content.style.fontWeight = style.bold ? '700' : '400'
     const referenceSize = Math.round(BASE_FONT_SIZE * 0.46 * style.size / 100)
     content.style.setProperty('--reference-size', `${Math.round(referenceSize * style.referenceSize / 100)}px`)
+    content.style.setProperty('--reference-gap', `${style.referenceGap / 100}em`)
     content.style.setProperty('--title-size', `${Math.round(referenceSize * 1.5 * style.titleSize / 100)}px`)
     // Spacing
     content.style.setProperty('--line-spacing', String(style.lineSpacing / 100))
