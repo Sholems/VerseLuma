@@ -1,2 +1,3 @@
 .wrangler/
 registrations.csv
+.dev.vars

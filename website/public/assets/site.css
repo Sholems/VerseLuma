@@ -225,3 +225,26 @@ pre code { padding: 0; background: none; }
 .thanks { padding: 28px; border: 1px solid var(--line); border-radius: 16px; background: var(--soft); }
 .thanks h2 { margin-top: 0; }
 @media (max-width: 640px) { .form-grid { grid-template-columns: 1fr; } }
+
+/* Registration perks, downloads and giving */
+.perks { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 10px 0 18px; }
+.perk { display: grid; gap: 4px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); box-shadow: var(--shadow); }
+.perk span { color: var(--muted); font-size: 15px; }
+.packs { display: grid; gap: 12px; margin: 10px 0 30px; }
+.pack { display: flex; align-items: center; gap: 16px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--ink); text-decoration: none; box-shadow: var(--shadow); }
+.pack:hover { border-color: var(--accent); }
+.pack > span:nth-child(2) { display: grid; flex: 1; }
+.pack small { color: var(--muted); font-size: 15px; }
+.pack-icon { display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: var(--accent); color: #fff; font-size: 22px; }
+.pack-size { color: var(--muted); font-size: 14px; white-space: nowrap; }
+.access-form { display: flex; gap: 10px; flex-wrap: wrap; }
+.access-form input { flex: 1; min-width: 220px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); font: inherit; }
+.donate-card { padding: 28px; border-radius: 18px; background: linear-gradient(135deg, var(--accent-soft), var(--soft)); border: 1px solid var(--line); }
+.donate-card h2 { margin-top: 0; }
+.donate-card .button { margin-top: 8px; font-size: 17px; padding: 14px 26px; }
+footer.site .wrap:first-child { grid-template-columns: 1.6fr 1fr 1fr 1fr 1fr; }
+@media (max-width: 900px) { footer.site .wrap:first-child { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 720px) { footer.site .wrap:first-child { grid-template-columns: 1fr; } .nav-cta { text-align: center; margin-top: 8px; } }
+.register .perks { grid-template-columns: repeat(2, 1fr); }
+.donate .grid { grid-template-columns: repeat(3, 1fr); }
+@media (max-width: 720px) { .register .perks, .donate .grid { grid-template-columns: 1fr; } }

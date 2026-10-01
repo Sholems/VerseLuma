@@ -4,8 +4,8 @@
   "main": "worker/index.js",
   "compatibility_date": "2026-09-30",
   "observability": { "enabled": true },
-  // The pages in public/ are served as they are; only /api/ requests run the Worker.
-  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  // The pages in public/ are served as they are; /api/ requests and the members-only /packs/ downloads run the Worker.
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/packs/*"] },
   "d1_databases": [
     {
       "binding": "DB",

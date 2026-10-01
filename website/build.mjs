@@ -15,6 +15,13 @@ const EMAIL = 'sholemsreal@gmail.com'
 const STORE_URL = 'https://apps.microsoft.com/detail/9NXCSGKCRZJT'
 // Set to true once the app is live in the Microsoft Store.
 const STORE_LIVE = false
+const PAYSTACK_URL = 'https://paystack.shop/pay/verseluma'
+// Extras for registered churches: [title, description, file in public/packs/, size]. The Worker only serves
+// /packs/ to signed-in churches.
+const PACKS = [
+  ['Still backgrounds', 'High-resolution pictures for Scripture, songs and announcements.', 'verseluma-still-backgrounds.zip', ''],
+  ['Motion backgrounds', 'Looping videos that play silently behind the words.', 'verseluma-motion-backgrounds.zip', '']
+]
 
 // The user manual, in reading order: [file in src/docs, short title for the sidebar]
 const MANUAL = [
@@ -54,7 +61,7 @@ const storeButton = (label = 'Get it from Microsoft') => STORE_LIVE
 
 function layout({ title, description, body, depth, active, wide = false }) {
   const up = '../'.repeat(depth)
-  const nav = [['', 'Home', 'home'], ['docs/', 'User manual', 'docs'], ['support.html', 'Support', 'support'], ['changelog.html', "What's new", 'changelog'], ['register.html', 'Register', 'register']]
+  const nav = [['', 'Home', 'home'], ['docs/', 'User manual', 'docs'], ['support.html', 'Support', 'support'], ['changelog.html', "What's new", 'changelog'], ['members.html', 'Downloads', 'members'], ['donate.html', 'Give', 'donate']]
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -77,7 +84,7 @@ function layout({ title, description, body, depth, active, wide = false }) {
       <label for="menu" class="menu-button" aria-hidden="true"><span></span></label>
       <nav aria-label="Main">
         ${nav.map(([href, label, id]) => `<a href="${up}${href || './'}"${active === id ? ' aria-current="page"' : ''}>${label}</a>`).join('')}
-        ${STORE_LIVE ? `<a class="nav-cta" href="${STORE_URL}" rel="noopener">Download</a>` : ''}
+        <a class="nav-cta" href="${up}register.html"${active === 'register' ? ' aria-current="page"' : ''}>Register free</a>
       </nav>
     </div>
   </header>
@@ -92,7 +99,8 @@ ${body}
       </div>
       <div><h4>Product</h4><a href="${up}#features">Features</a><a href="${up}#livestream">Livestream</a><a href="${up}changelog.html">What's new</a></div>
       <div><h4>Help</h4><a href="${up}docs/">User manual</a><a href="${up}docs/getting-started.html">Getting started</a><a href="${up}support.html">Support</a></div>
-      <div><h4>About</h4><a href="${up}register.html">Register your church</a><a href="${up}privacy.html">Privacy policy</a><a href="mailto:${EMAIL}">${EMAIL}</a></div>
+      <div><h4>Church</h4><a href="${up}register.html">Register your church</a><a href="${up}members.html">Downloads</a><a href="${up}donate.html">Support VerseLuma</a></div>
+      <div><h4>About</h4><a href="${up}privacy.html">Privacy policy</a><a href="mailto:${EMAIL}">${EMAIL}</a></div>
     </div>
     <p class="wrap legal">© ${new Date().getFullYear()} DigitalTricks Marketing Hub. NDI® is a registered trademark of Vizrt NDI AB. Other names are trademarks of their owners.</p>
   </footer>
@@ -111,9 +119,11 @@ function write(relative, html) {
 const fill = text => text
   .replaceAll('{{store}}', storeButton())
   .replaceAll('{{email}}', EMAIL)
+  .replaceAll('{{paystack}}', PAYSTACK_URL)
+  .replaceAll('{{packs}}', PACKS.map(([title, text, file, size]) => `<a class="pack" href="packs/${file}" download><span class="pack-icon" aria-hidden="true">⬇</span><span><b>${title}</b><small>${text}</small></span><span class="pack-size">${size || 'ZIP'}</span></a>`).join(''))
 
 // Top-level pages
-for (const [name, active, wide] of [['index', 'home', true], ['support', 'support'], ['changelog', 'changelog'], ['privacy', ''], ['register', 'register']]) {
+for (const [name, active, wide] of [['index', 'home', true], ['support', 'support'], ['changelog', 'changelog'], ['privacy', ''], ['register', 'register'], ['members', 'members'], ['donate', 'donate']]) {
   const { meta, body } = read(path.join(SRC, `${name}.html`))
   write(`${name}.html`, layout({ title: meta.title, description: meta.description, body: fill(body), depth: 0, active, wide }))
 }

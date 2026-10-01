@@ -1,5 +1,8 @@
 // The VerseLuma website's small API. Everything else is static pages from public/.
-//   POST /api/register   a church registers (form fields as JSON)
+//   POST /api/register   a church registers (form fields as JSON) and is signed in to the downloads
+//   POST /api/access     a church that registered before signs in again with its email
+//   GET  /api/me         whether this browser is signed in
+//   GET  /packs/...      background packs and other extras: only for signed-in churches
 // Registrations are kept in D1 (binding DB). Spam is held back by a hidden field that people never fill in,
 // a minimum time on the page, and a limit of a few sign-ups per visitor per hour.
 
@@ -7,8 +10,30 @@ const MAX = { church: 120, contact_name: 80, email: 160, phone: 40, country: 60,
 const SIZES = ['', 'Under 50', '50–200', '200–500', '500–1,000', 'Over 1,000']
 const PER_HOUR = 5
 
-function json(status, body) {
-  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } })
+function json(status, body, headers = {}) {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } })
+}
+
+// The sign-in cookie: the email and a signature made with MEMBER_SECRET, so it cannot be forged.
+const COOKIE = 'vl_member'
+const YEAR = 60 * 60 * 24 * 365
+async function signature(email, secret) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign'])
+  const bytes = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(email))
+  return [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('')
+}
+async function memberCookie(email, env) {
+  const value = encodeURIComponent(email) + '.' + await signature(email, env.MEMBER_SECRET)
+  return `${COOKIE}=${value}; Path=/; Max-Age=${2 * YEAR}; HttpOnly; Secure; SameSite=Lax`
+}
+async function signedInEmail(request, env) {
+  const cookie = (request.headers.get('cookie') || '').split(/;\s*/).find(part => part.startsWith(COOKIE + '='))
+  if (!cookie) return null
+  const value = cookie.slice(COOKIE.length + 1)
+  const dot = value.lastIndexOf('.')
+  const email = decodeURIComponent(value.slice(0, dot))
+  const expected = await signature(email, env.MEMBER_SECRET)
+  return value.slice(dot + 1) === expected ? email : null
 }
 
 const clean = (value, max) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max)
@@ -52,11 +77,21 @@ async function register(request, env) {
     // Registering again simply updates the details.
     await env.DB.prepare('UPDATE registrations SET church = ?, contact_name = ?, phone = ?, country = ?, city = ?, size = ?, heard_from = ?, wants_news = ? WHERE id = ?')
       .bind(form.church, form.contact_name, form.phone, form.country, form.city, form.size, form.heard_from, form.wants_news, existing.id).run()
-    return json(200, { ok: true, updated: true })
+    return json(200, { ok: true, updated: true }, { 'set-cookie': await memberCookie(form.email, env) })
   }
   await env.DB.prepare('INSERT INTO registrations (church, contact_name, email, phone, country, city, size, heard_from, wants_news, client_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(form.church, form.contact_name, form.email, form.phone, form.country, form.city, form.size, form.heard_from, form.wants_news, hash).run()
-  return json(200, { ok: true })
+  return json(200, { ok: true }, { 'set-cookie': await memberCookie(form.email, env) })
+}
+
+// A church that registered before (on another browser or computer) signs in again with its email.
+async function access(request, env) {
+  let input
+  try { input = await request.json() } catch { return json(400, { error: 'Something went wrong. Please try again.' }) }
+  const email = clean(input.email, MAX.email).toLowerCase()
+  const found = await env.DB.prepare('SELECT church FROM registrations WHERE email = ?').bind(email).first()
+  if (!found) return json(404, { error: 'We could not find that email. Please register your church first.' })
+  return json(200, { ok: true, church: found.church }, { 'set-cookie': await memberCookie(email, env) })
 }
 
 export default {
@@ -71,7 +106,17 @@ export default {
         return json(500, { error: 'We could not save your registration just now. Please try again in a few minutes.' })
       }
     }
+    if (url.pathname === '/api/access' && request.method === 'POST') return access(request, env)
+    if (url.pathname === '/api/me') return json(200, { member: Boolean(await signedInEmail(request, env)) })
     if (url.pathname.startsWith('/api/')) return json(404, { error: 'Not found.' })
+    // The extras: only for churches that registered.
+    if (url.pathname.startsWith('/packs/')) {
+      if (!await signedInEmail(request, env)) return Response.redirect(new URL('/members', url), 302)
+      const response = await env.ASSETS.fetch(request)
+      const headers = new Headers(response.headers)
+      headers.set('cache-control', 'private, no-store')
+      return new Response(response.body, { status: response.status, headers })
+    }
     return env.ASSETS.fetch(request)
   }
 }

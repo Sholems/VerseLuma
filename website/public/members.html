@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Downloads for registered churches — VerseLuma</title>
+  <meta name="description" content="Free still and motion backgrounds and other extras for churches registered with VerseLuma.">
+  <meta property="og:title" content="Downloads for registered churches">
+  <meta property="og:description" content="Free still and motion backgrounds and other extras for churches registered with VerseLuma.">
+  <meta property="og:image" content="img/hero-scripture.jpg">
+  <link rel="icon" href="assets/favicon.png">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="./"><img class="logo-light" src="assets/logo.png" alt="VerseLuma" width="160" height="34"><img class="logo-dark" src="assets/logo-dark.png" alt="VerseLuma" width="160" height="34"></a>
+      <input type="checkbox" id="menu" class="menu-toggle" aria-label="Menu">
+      <label for="menu" class="menu-button" aria-hidden="true"><span></span></label>
+      <nav aria-label="Main">
+        <a href="./">Home</a><a href="docs/">User manual</a><a href="support.html">Support</a><a href="changelog.html">What's new</a><a href="members.html" aria-current="page">Downloads</a><a href="donate.html">Give</a>
+        <a class="nav-cta" href="register.html">Register free</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="page members">
+  <h1>Downloads for registered churches</h1>
+  <p class="lead">Free extras for your services — still and motion backgrounds made for VerseLuma, with more on the way.</p>
+
+  <div id="memberLoading" class="fine">Checking your registration…</div>
+
+  <div id="memberDownloads" hidden>
+    <div class="packs"><a class="pack" href="packs/verseluma-still-backgrounds.zip" download><span class="pack-icon" aria-hidden="true">⬇</span><span><b>Still backgrounds</b><small>High-resolution pictures for Scripture, songs and announcements.</small></span><span class="pack-size">ZIP</span></a><a class="pack" href="packs/verseluma-motion-backgrounds.zip" download><span class="pack-icon" aria-hidden="true">⬇</span><span><b>Motion backgrounds</b><small>Looping videos that play silently behind the words.</small></span><span class="pack-size">ZIP</span></a></div>
+    <h2>Using the backgrounds in VerseLuma</h2>
+    <ol>
+      <li>Download a pack and open the ZIP file (right-click → <b>Extract All…</b>).</li>
+      <li>In VerseLuma, go to <b>Design → Background → + Add picture or video</b>.</li>
+      <li>Select all the files you want and click <b>Open</b>. They appear with the other backgrounds, ready to use or to save in a <a href="docs/design.html#looks">Look</a>.</li>
+    </ol>
+    <p class="fine">Motion backgrounds loop smoothly and play silently behind the words. These backgrounds are for use in your church's services and livestreams; please do not resell or share the packs publicly.</p>
+  </div>
+
+  <div id="memberLocked" hidden>
+    <div class="perks">
+      <div class="perk"><b>Still backgrounds</b><span>Beautiful pictures for Scripture and songs.</span></div>
+      <div class="perk"><b>Motion backgrounds</b><span>Gentle looping videos that bring worship to life.</span></div>
+      <div class="perk"><b>More to come</b><span>New packs and extra public-domain Bible versions.</span></div>
+    </div>
+    <p>These downloads are free for registered churches.</p>
+    <div class="actions" style="justify-content:flex-start"><a class="button" href="register.html">Register your church — it is free</a></div>
+    <h2>Already registered?</h2>
+    <p>Enter the email you registered with to see your downloads on this computer.</p>
+    <form id="accessForm" class="access-form">
+      <input name="email" type="email" required placeholder="you@yourchurch.org" autocomplete="email" aria-label="Email">
+      <button class="button" type="submit">Show my downloads</button>
+    </form>
+    <p class="form-status" id="accessStatus" role="status"></p>
+  </div>
+</div>
+
+<script>
+(() => {
+  const show = member => {
+    document.getElementById('memberLoading').hidden = true
+    document.getElementById('memberDownloads').hidden = !member
+    document.getElementById('memberLocked').hidden = member
+  }
+  fetch('/api/me').then(r => r.json()).then(r => show(r.member)).catch(() => show(false))
+  document.getElementById('accessForm').addEventListener('submit', async event => {
+    event.preventDefault()
+    const status = document.getElementById('accessStatus')
+    status.textContent = ''
+    const email = event.target.elements.email.value
+    try {
+      const response = await fetch('/api/access', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email }) })
+      const result = await response.json().catch(() => ({}))
+      if (response.ok) return show(true)
+      status.textContent = result.error || 'Something went wrong. Please try again.'
+    } catch {
+      status.textContent = 'Could not reach the server. Check your internet connection.'
+    }
+  })
+})()
+</script>
+
+  </main>
+  <footer class="site">
+    <div class="wrap">
+      <div>
+        <img class="logo-light" src="assets/logo.png" alt="VerseLuma" width="130" height="28"><img class="logo-dark" src="assets/logo-dark.png" alt="VerseLuma" width="130" height="28">
+        <p>Church presentation software that listens for Scripture.<br>Made for churches, works offline.</p>
+      </div>
+      <div><h4>Product</h4><a href="#features">Features</a><a href="#livestream">Livestream</a><a href="changelog.html">What's new</a></div>
+      <div><h4>Help</h4><a href="docs/">User manual</a><a href="docs/getting-started.html">Getting started</a><a href="support.html">Support</a></div>
+      <div><h4>Church</h4><a href="register.html">Register your church</a><a href="members.html">Downloads</a><a href="donate.html">Support VerseLuma</a></div>
+      <div><h4>About</h4><a href="privacy.html">Privacy policy</a><a href="mailto:sholemsreal@gmail.com">sholemsreal@gmail.com</a></div>
+    </div>
+    <p class="wrap legal">© 2026 DigitalTricks Marketing Hub. NDI® is a registered trademark of Vizrt NDI AB. Other names are trademarks of their owners.</p>
+  </footer>
+</body>
+</html>
