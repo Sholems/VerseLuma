@@ -61,9 +61,9 @@ Stream Deck and MIDI control, and Connect slides with QR codes.
 14. CCLI song usage report
 15. Automatic backups and crash recovery
 
-## Search terms (up to 7)
+## Search terms (up to 7; avoid other products' names)
 church presentation, worship software, bible projection, lyrics projector, livestream lower thirds,
-easyworship alternative, sermon slides
+church projection, sermon slides
 
 ## Category
 Productivity  (subcategory, if offered: Presentation)
