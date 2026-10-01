@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Keyboard, Stream Deck and MIDI — VerseLuma</title>
+  <meta name="description" content="Every keyboard shortcut, plus how to control VerseLuma from a Stream Deck, Bitfocus Companion or a MIDI controller.">
+  <meta property="og:title" content="Keyboard, Stream Deck and MIDI">
+  <meta property="og:description" content="Every keyboard shortcut, plus how to control VerseLuma from a Stream Deck, Bitfocus Companion or a MIDI controller.">
+  <meta property="og:image" content="../img/hero-scripture.jpg">
+  <link rel="icon" href="../assets/favicon.png">
+  <link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="../"><img class="logo-light" src="../assets/logo.png" alt="VerseLuma" width="160" height="34"><img class="logo-dark" src="../assets/logo-dark.png" alt="VerseLuma" width="160" height="34"></a>
+      <input type="checkbox" id="menu" class="menu-toggle" aria-label="Menu">
+      <label for="menu" class="menu-button" aria-hidden="true"><span></span></label>
+      <nav aria-label="Main">
+        <a href=".././">Home</a><a href="../docs/" aria-current="page">User manual</a><a href="../support.html">Support</a><a href="../changelog.html">What's new</a>
+        
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="docs wrap"><nav class="docs-nav" aria-label="User manual">
+  <a class="docs-home" href="./">User manual</a>
+  <ol><li><a href="getting-started.html">Getting started</a></li><li><a href="screens.html">Projector and screens</a></li><li><a href="scripture.html">Scripture</a></li><li><a href="voice.html">Voice detection</a></li><li><a href="songs.html">Songs</a></li><li><a href="service.html">Order of service</a></li><li><a href="slides.html">Slides, giving and Connect</a></li><li><a href="media.html">Pictures, videos and PowerPoint</a></li><li><a href="design.html">Design, Looks and branding</a></li><li><a href="live.html">Running the service</a></li><li><a href="stage-display.html">Stage display</a></li><li><a href="phones.html">Phones and remote</a></li><li><a href="livestream.html">Livestream and lower thirds</a></li><li><a href="controllers.html" aria-current="page">Keyboard, Stream Deck and MIDI</a></li><li><a href="printing.html">Printing and reports</a></li><li><a href="import-backup.html">Moving in and backups</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ol>
+</nav><article class="doc">
+    <p class="crumbs"><a href="./">User manual</a> › Chapter 14</p>
+    <h1>Keyboard, Stream Deck and MIDI</h1>
+    <p class="lead">Every keyboard shortcut, plus how to control VerseLuma from a Stream Deck, Bitfocus Companion or a MIDI controller.</p>
+<h2 id="keyboard">Keyboard shortcuts</h2>
+<p>Press <kbd>?</kbd> in VerseLuma to see this list at any time. Shortcuts do not fire while you are typing in a box.</p>
+<table>
+  <tr><th>Key</th><th>Action</th></tr>
+  <tr><td><kbd>Enter</kbd></td><td>Send the preview to the projector</td></tr>
+  <tr><td><kbd>→</kbd> <kbd>↓</kbd> <kbd>Space</kbd> <kbd>Page Down</kbd></td><td>Next slide on the projector</td></tr>
+  <tr><td><kbd>←</kbd> <kbd>↑</kbd> <kbd>Page Up</kbd></td><td>Previous slide on the projector</td></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>↓</kbd> / <kbd>Ctrl</kbd> + <kbd>↑</kbd></td><td>Preview the next or previous item in the service</td></tr>
+  <tr><td><kbd>B</kbd></td><td>Black screen (press again to return)</td></tr>
+  <tr><td><kbd>C</kbd></td><td>Clear text, keep the background</td></tr>
+  <tr><td><kbd>L</kbd></td><td>Logo screen</td></tr>
+  <tr><td><kbd>G</kbd></td><td>Show or hide the livestream caption</td></tr>
+  <tr><td><kbd>T</kbd></td><td>Livestream: take the lower third waiting in Preview</td></tr>
+  <tr><td><kbd>N</kbd></td><td>Livestream: take the next graphic in the rundown</td></tr>
+  <tr><td><kbd>H</kbd></td><td>Livestream: hide the name or message graphic</td></tr>
+  <tr><td><kbd>1</kbd>–<kbd>9</kbd>, <kbd>0</kbd></td><td>Songs: jump to verse 1–9, or 0 for the chorus</td></tr>
+  <tr><td><kbd>Shift</kbd> + <kbd>C</kbd> <kbd>B</kbd> <kbd>P</kbd> <kbd>T</kbd> <kbd>E</kbd></td><td>Songs: chorus, bridge, pre-chorus, tag or ending</td></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>F</kbd> or <kbd>/</kbd></td><td>Search for a passage</td></tr>
+  <tr><td><kbd>Ctrl</kbd> + <kbd>K</kbd></td><td>Search everything: Scripture, songs, services, slides and announcements</td></tr>
+  <tr><td><kbd>Esc</kbd></td><td>Cancel the countdown or close this panel</td></tr>
+  <tr><td><kbd>?</kbd></td><td>Show keyboard shortcuts</td></tr>
+</table>
+<div class="callout tip"><p><b>Presentation clickers</b>Most wireless clickers send <kbd>Page Down</kbd> / <kbd>Page Up</kbd> or arrow keys, so they work out of the box for next and previous slide.</p></div>
+
+<h2 id="stream-deck">Stream Deck and Bitfocus Companion</h2>
+<p>VerseLuma accepts commands over your local network, so a Stream Deck (through Bitfocus Companion), a tablet or any controller that can send a web request can run the service.</p>
+<ol>
+  <li>Turn on sharing in <a href="phones.html">Phones &amp; livestream</a> and note the address and <b>PIN</b>.</li>
+  <li>In Companion, add a <b>Generic HTTP</b> connection and, for each button, a <b>POST</b> action to the address shown under <b>Stream Deck and other controllers</b> (it ends in <code>/api/control</code>).</li>
+  <li>Set the body to JSON, for example: <code>{"action": "lt-take", "pin": "1234"}</code></li>
+</ol>
+<table>
+  <tr><th>Action</th><th>Does</th></tr>
+  <tr><td><code>next</code> / <code>previous</code></td><td>Next or previous slide</td></tr>
+  <tr><td><code>go-live</code></td><td>Send Preview live</td></tr>
+  <tr><td><code>next-item</code> / <code>previous-item</code></td><td>Preview the next or previous service item</td></tr>
+  <tr><td><code>black</code> / <code>clear</code> / <code>logo</code></td><td>Black, clear or logo screen</td></tr>
+  <tr><td><code>lower-third</code></td><td>Livestream caption on or off</td></tr>
+  <tr><td><code>lt-take</code></td><td>Take what is in the lower-third Preview</td></tr>
+  <tr><td><code>lt-next</code></td><td>Take the next graphic in the rundown</td></tr>
+  <tr><td><code>lt-clear</code></td><td>Hide the name or message graphic</td></tr>
+  <tr><td><code>lt-take-caption</code> / <code>lt-clear-caption</code></td><td>Take or clear the Scripture/lyric caption</td></tr>
+  <tr><td><code>lt-cue-1</code>, <code>lt-cue-2</code>…</td><td>Cue rundown graphic 1, 2… to Preview</td></tr>
+</table>
+<p>The PIN stays the same between sessions. If you press <b>New PIN</b>, update it in Companion too.</p>
+
+<h2 id="midi">MIDI controllers</h2>
+<p>Use a MIDI pad controller, a keyboard or a MIDI Stream Deck profile.</p>
+<ol>
+  <li>Plug in the controller. Open <b>Lower thirds</b> and scroll to <b>MIDI controller</b>; it lists the connected devices.</li>
+  <li>Click <b>Learn</b> beside an action (go live, next slide, black, Take…), then press the pad or key you want to use.</li>
+  <li>Repeat for each action. Click × to forget one. Each button can only do one action.</li>
+</ol>
+<p>Notes and controller buttons (CC) both work. VerseLuma reacts when a pad is pressed, not when it is released.</p>
+
+    <nav class="pager" aria-label="Chapters">
+    <a class="prev" href="livestream.html"><small>Previous</small>Livestream and lower thirds</a>
+    <a class="next" href="printing.html"><small>Next</small>Printing and reports</a>
+  </nav>
+  </article></div>
+  </main>
+  <footer class="site">
+    <div class="wrap">
+      <div>
+        <img class="logo-light" src="../assets/logo.png" alt="VerseLuma" width="130" height="28"><img class="logo-dark" src="../assets/logo-dark.png" alt="VerseLuma" width="130" height="28">
+        <p>Church presentation software that listens for Scripture.<br>Made for churches, works offline.</p>
+      </div>
+      <div><h4>Product</h4><a href="../#features">Features</a><a href="../#livestream">Livestream</a><a href="../changelog.html">What's new</a></div>
+      <div><h4>Help</h4><a href="../docs/">User manual</a><a href="../docs/getting-started.html">Getting started</a><a href="../support.html">Support</a></div>
+      <div><h4>About</h4><a href="../privacy.html">Privacy policy</a><a href="mailto:sholemsreal@gmail.com">sholemsreal@gmail.com</a></div>
+    </div>
+    <p class="wrap legal">© 2026 DigitalTricks Marketing Hub. NDI® is a registered trademark of Vizrt NDI AB. Other names are trademarks of their owners.</p>
+  </footer>
+</body>
+</html>

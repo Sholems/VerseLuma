@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Livestream and lower thirds — VerseLuma</title>
+  <meta name="description" content="Put Scripture, lyrics, names and messages on your livestream as professional lower thirds — in OBS, vMix, an ATEM or any NDI system.">
+  <meta property="og:title" content="Livestream and lower thirds">
+  <meta property="og:description" content="Put Scripture, lyrics, names and messages on your livestream as professional lower thirds — in OBS, vMix, an ATEM or any NDI system.">
+  <meta property="og:image" content="../img/hero-scripture.jpg">
+  <link rel="icon" href="../assets/favicon.png">
+  <link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="../"><img class="logo-light" src="../assets/logo.png" alt="VerseLuma" width="160" height="34"><img class="logo-dark" src="../assets/logo-dark.png" alt="VerseLuma" width="160" height="34"></a>
+      <input type="checkbox" id="menu" class="menu-toggle" aria-label="Menu">
+      <label for="menu" class="menu-button" aria-hidden="true"><span></span></label>
+      <nav aria-label="Main">
+        <a href=".././">Home</a><a href="../docs/" aria-current="page">User manual</a><a href="../support.html">Support</a><a href="../changelog.html">What's new</a>
+        
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="docs wrap"><nav class="docs-nav" aria-label="User manual">
+  <a class="docs-home" href="./">User manual</a>
+  <ol><li><a href="getting-started.html">Getting started</a></li><li><a href="screens.html">Projector and screens</a></li><li><a href="scripture.html">Scripture</a></li><li><a href="voice.html">Voice detection</a></li><li><a href="songs.html">Songs</a></li><li><a href="service.html">Order of service</a></li><li><a href="slides.html">Slides, giving and Connect</a></li><li><a href="media.html">Pictures, videos and PowerPoint</a></li><li><a href="design.html">Design, Looks and branding</a></li><li><a href="live.html">Running the service</a></li><li><a href="stage-display.html">Stage display</a></li><li><a href="phones.html">Phones and remote</a></li><li><a href="livestream.html" aria-current="page">Livestream and lower thirds</a></li><li><a href="controllers.html">Keyboard, Stream Deck and MIDI</a></li><li><a href="printing.html">Printing and reports</a></li><li><a href="import-backup.html">Moving in and backups</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ol>
+</nav><article class="doc">
+    <p class="crumbs"><a href="./">User manual</a> › Chapter 13</p>
+    <h1>Livestream and lower thirds</h1>
+    <p class="lead">Put Scripture, lyrics, names and messages on your livestream as professional lower thirds — in OBS, vMix, an ATEM or any NDI system.</p>
+<p>The projector shows full-screen slides for the room. Your livestream needs something different: a caption along the bottom of the camera picture — a <b>lower third</b>. VerseLuma makes these automatically from what is live, and adds names and messages from a rundown.</p>
+<figure><img src="../img/docs-rundown.jpg" alt="The Lower thirds dialog with Preview, Program and the graphics rundown" loading="lazy"><figcaption>Lower thirds: Preview and Program monitors, and the graphics rundown.</figcaption></figure>
+
+<h2 id="open">Open Lower thirds</h2>
+<p>Click the <b>Lower thirds</b> button in the top bar (the second speech-bubble icon). The dialog has a <b>Preview</b> monitor (green — what the next Take puts on air) and a <b>Program</b> monitor (red — what is on air now).</p>
+
+<h2 id="connect">Connect your streaming software</h2>
+<p>Choose the method that suits your setup. You can use several at once.</p>
+<table>
+  <tr><th>Method</th><th>Best for</th><th>Transparency</th></tr>
+  <tr><td><b>NDI</b></td><td>vMix, OBS with DistroAV, TriCaster, any NDI system — even on another computer</td><td>Real transparency</td></tr>
+  <tr><td><b>Browser source</b></td><td>OBS or vMix on the same network</td><td>Real transparency</td></tr>
+  <tr><td><b>Key and fill</b></td><td>ATEM, Roland and other hardware switchers</td><td>Through the switcher's key</td></tr>
+  <tr><td><b>Livestream window</b></td><td>Any software that can capture a window</td><td>Needs a chroma key</td></tr>
+</table>
+
+<h3 id="ndi">NDI (recommended)</h3>
+<ol>
+  <li>Install the free <b>NDI Runtime</b> from ndi.video (once per computer).</li>
+  <li>In <b>Lower thirds → Output → NDI</b>, type a source name (or keep “VerseLuma Lower Third”) and click <b>Start NDI</b>.</li>
+  <li>In <b>vMix</b>: Add Input → NDI → choose <i>YOUR-PC (VerseLuma Lower Third)</i>. In <b>OBS</b>: install the DistroAV plugin, add an <b>NDI Source</b> and choose it. Put it above your camera.</li>
+</ol>
+<p>The status line shows how many receivers are connected. The picture is 1920 × 1080 at 30 frames a second (1080 × 1920 for vertical streams).</p>
+<figure><img src="../img/docs-ndi.jpg" alt="NDI and key and fill settings in the Lower thirds dialog" loading="lazy"><figcaption>Output settings: NDI, and key and fill.</figcaption></figure>
+
+<h3 id="browser-source">Browser source (OBS and vMix)</h3>
+<ol>
+  <li>Turn on sharing in <a href="phones.html">Phones &amp; livestream</a>.</li>
+  <li>Copy the <b>Livestream caption</b> address (it ends in <code>/overlay</code>).</li>
+  <li>In OBS add a <b>Browser</b> source with that address, width 1920, height 1080. In vMix: Add Input → Web Browser.</li>
+</ol>
+
+<h3 id="key-fill">Key and fill (hardware switchers)</h3>
+<ol>
+  <li>Connect two outputs of this computer to two inputs of the switcher.</li>
+  <li>In <b>Lower thirds → Output → Key and fill</b>, choose the screen for <b>Fill</b> and for <b>Key</b>, and click <b>Open</b> for each.</li>
+  <li>On an ATEM, set up a downstream key with the fill input as the fill source and the key input as the key source, and turn on <b>Pre multiplied key</b>.</li>
+</ol>
+
+<h3 id="window">Livestream window (chroma key)</h3>
+<p>Click <b>Open livestream window</b>. It shows the lower third over a key colour (green by default; blue, magenta or black for a luma key). In OBS add a <b>Window Capture</b> of “VerseLuma Livestream” and a <b>Chroma Key</b> filter; in vMix use Desktop Capture and Colour Key.</p>
+<figure><img src="../img/docs-livestream-window.jpg" alt="The livestream window with a lower third over green" loading="lazy"><figcaption>The livestream window, ready to be keyed.</figcaption></figure>
+
+<h2 id="captions">Scripture and lyric captions</h2>
+<p>Whatever is live on the projector becomes a caption automatically — passages with their reference, and song lyrics. Long passages are split into readable pieces that move on at your chosen reading speed.</p>
+<ul>
+  <li><b>Follow the live slide automatically</b> — the caption changes with the projector.</li>
+  <li><b>Wait in Preview until taken (T)</b> — a new caption waits in Preview, with a green “Caption waiting · Take” chip in the top bar, until you press <kbd>T</kbd>. Ideal when the stream director wants full control.</li>
+  <li><kbd>G</kbd> shows or hides the caption at any time.</li>
+  <li>Choose which kinds of slide appear (Scripture, songs, other slides) under <b>Output</b>, and give an item <b>Livestream only</b> in Item options to show it on the stream but not the projector.</li>
+</ul>
+
+<h2 id="rundown">Names and messages: the graphics rundown</h2>
+<ol>
+  <li>Under <b>Graphics rundown</b>, add <b>Names</b> (“Pastor Jane Doe · Senior Pastor”) and <b>Messages</b> (“Welcome online · Say hello in the chat”) in the order you will use them.</li>
+  <li>Click <b>Cue</b> to put one in <b>Preview</b>.</li>
+  <li>Press <kbd>T</kbd> (or <b>Take</b>) to put it on air. The next one is cued automatically.</li>
+  <li>Press <kbd>N</kbd> to take the next graphic in one step, and <kbd>H</kbd> to hide it.</li>
+</ol>
+<p>Rows are marked <b>PREVIEW</b> (green) and <b>ON AIR</b> (red). Names saved under <b>Name titles</b> can be added with <b>+ Rundown</b>, or shown at once with <b>Show now</b>. Set how long a graphic stays up, or 0 to keep it until hidden.</p>
+
+<h2 id="design">Designs, themes and motion</h2>
+<figure><img src="../img/docs-lower-third-designs.jpg" alt="Lower-third design tiles" loading="lazy"><figcaption>Ten lower-third designs.</figcaption></figure>
+<ul>
+  <li><b>Design</b> — Classic band, Broadcast accent, Minimal line, Soft glass, Split label, Full-width ribbon, Corner card, Concert lyrics, Two versions and Church-branded.</li>
+  <li><b>Theme</b> — Navy &amp; Gold, Charcoal &amp; Red, White &amp; Blue, Purple &amp; Gold, Black &amp; White, or your own colours.</li>
+  <li><b>Text</b> — font, size, most lines at once, reading speed, and where the reference sits.</li>
+  <li><b>Motion</b> — entrance (fade and rise, slide, wipe, scale or cut), speed, motion curve (Broadcast, Smooth, Spring, Gentle), and a staggered entrance where the band arrives first, then the words.</li>
+  <li><b>Logo</b> — your church logo left or right of the text.</li>
+  <li><b>Output</b> — caption at the top or bottom, landscape or vertical (phone streams), side margin and soft edges.</li>
+  <li><b>Design for each kind of item</b> — for example Concert lyrics for songs and Broadcast accent for Scripture.</li>
+  <li><b>Saved sets</b> — save all these settings and switch back later.</li>
+</ul>
+
+    <nav class="pager" aria-label="Chapters">
+    <a class="prev" href="phones.html"><small>Previous</small>Phones and remote</a>
+    <a class="next" href="controllers.html"><small>Next</small>Keyboard, Stream Deck and MIDI</a>
+  </nav>
+  </article></div>
+  </main>
+  <footer class="site">
+    <div class="wrap">
+      <div>
+        <img class="logo-light" src="../assets/logo.png" alt="VerseLuma" width="130" height="28"><img class="logo-dark" src="../assets/logo-dark.png" alt="VerseLuma" width="130" height="28">
+        <p>Church presentation software that listens for Scripture.<br>Made for churches, works offline.</p>
+      </div>
+      <div><h4>Product</h4><a href="../#features">Features</a><a href="../#livestream">Livestream</a><a href="../changelog.html">What's new</a></div>
+      <div><h4>Help</h4><a href="../docs/">User manual</a><a href="../docs/getting-started.html">Getting started</a><a href="../support.html">Support</a></div>
+      <div><h4>About</h4><a href="../privacy.html">Privacy policy</a><a href="mailto:sholemsreal@gmail.com">sholemsreal@gmail.com</a></div>
+    </div>
+    <p class="wrap legal">© 2026 DigitalTricks Marketing Hub. NDI® is a registered trademark of Vizrt NDI AB. Other names are trademarks of their owners.</p>
+  </footer>
+</body>
+</html>

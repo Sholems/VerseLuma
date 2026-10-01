@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Voice detection — VerseLuma</title>
+  <meta name="description" content="Let VerseLuma listen to the preacher and prepare each passage as it is mentioned — set up the microphone, choose how it goes live, and handle corrections.">
+  <meta property="og:title" content="Voice detection">
+  <meta property="og:description" content="Let VerseLuma listen to the preacher and prepare each passage as it is mentioned — set up the microphone, choose how it goes live, and handle corrections.">
+  <meta property="og:image" content="../img/hero-scripture.jpg">
+  <link rel="icon" href="../assets/favicon.png">
+  <link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="../"><img class="logo-light" src="../assets/logo.png" alt="VerseLuma" width="160" height="34"><img class="logo-dark" src="../assets/logo-dark.png" alt="VerseLuma" width="160" height="34"></a>
+      <input type="checkbox" id="menu" class="menu-toggle" aria-label="Menu">
+      <label for="menu" class="menu-button" aria-hidden="true"><span></span></label>
+      <nav aria-label="Main">
+        <a href=".././">Home</a><a href="../docs/" aria-current="page">User manual</a><a href="../support.html">Support</a><a href="../changelog.html">What's new</a>
+        
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="docs wrap"><nav class="docs-nav" aria-label="User manual">
+  <a class="docs-home" href="./">User manual</a>
+  <ol><li><a href="getting-started.html">Getting started</a></li><li><a href="screens.html">Projector and screens</a></li><li><a href="scripture.html">Scripture</a></li><li><a href="voice.html" aria-current="page">Voice detection</a></li><li><a href="songs.html">Songs</a></li><li><a href="service.html">Order of service</a></li><li><a href="slides.html">Slides, giving and Connect</a></li><li><a href="media.html">Pictures, videos and PowerPoint</a></li><li><a href="design.html">Design, Looks and branding</a></li><li><a href="live.html">Running the service</a></li><li><a href="stage-display.html">Stage display</a></li><li><a href="phones.html">Phones and remote</a></li><li><a href="livestream.html">Livestream and lower thirds</a></li><li><a href="controllers.html">Keyboard, Stream Deck and MIDI</a></li><li><a href="printing.html">Printing and reports</a></li><li><a href="import-backup.html">Moving in and backups</a></li><li><a href="troubleshooting.html">Troubleshooting</a></li></ol>
+</nav><article class="doc">
+    <p class="crumbs"><a href="./">User manual</a> › Chapter 4</p>
+    <h1>Voice detection</h1>
+    <p class="lead">Let VerseLuma listen to the preacher and prepare each passage as it is mentioned — set up the microphone, choose how it goes live, and handle corrections.</p>
+<p>With voice detection on, VerseLuma listens to the preacher. When it hears a reference such as “turn with me to Romans chapter eight, verse twenty-eight”, the passage is ready on Preview — or live, if you choose. Speech is recognised <b>on this computer</b>; no audio is sent anywhere.</p>
+
+<h2 id="setup">Set up the microphone</h2>
+<ol>
+  <li>Get the preacher's sound into the computer. The best source is an <b>aux or record output from the sound desk</b> into the computer's line-in or a USB audio interface. A USB microphone near a speaker also works.</li>
+  <li>In the <b>Scripture</b> tab, open <b>Audio input</b> and choose that input.</li>
+  <li>Click <b>Test</b> and ask someone to speak. The <b>Level</b> bar should move well into the middle when they talk.</li>
+  <li>Leave <b>Recognition engine</b> on <b>Bible words only (recommended)</b>. <b>Full transcript</b> writes down everything said but is slower and less accurate at catching references.</li>
+</ol>
+<div class="callout tip"><p><b>Tip</b>A clean feed from the sound desk is much more reliable than a room microphone: there is no echo, music or congregation noise.</p></div>
+
+<h2 id="listen">Start listening</h2>
+<p>Click <b>Start listening</b> in the Scripture tab. The badge changes from <b>Stopped</b> to listening, and what VerseLuma hears appears under <b>Heard</b>. Click again to stop.</p>
+
+<h2 id="go-live">When a passage is detected</h2>
+<table>
+  <tr><th>Setting</th><th>What happens</th><th>Best for</th></tr>
+  <tr><td><b>Wait for me to send it live</b></td><td>The passage goes to Preview. You check it and press <kbd>Enter</kbd>.</td><td>Most churches — you stay in control.</td></tr>
+  <tr><td><b>Send live after 5 seconds</b></td><td>A countdown runs on Preview; press <kbd>Esc</kbd> to cancel it.</td><td>A confident operator who wants speed.</td></tr>
+  <tr><td><b>Send live immediately</b></td><td>The passage goes straight to the projector.</td><td>Small services without an operator.</td></tr>
+</table>
+
+<h2 id="confidence">How sure VerseLuma is</h2>
+<p>Every reference gets a confidence score. Clear references (“John chapter three verse sixteen”) follow your setting above. <b>Unsure</b> ones — a book name that sounds like another, or no verse number — only go to Preview, whatever the setting. <b>Very unsure</b> ones are ignored.</p>
+<p>If the preacher corrects themselves — “no, Romans chapter <i>eight</i>” or “I mean verse seventeen” — VerseLuma replaces what it just showed.</p>
+
+<h2 id="log">Detection log</h2>
+<p>Click <b>Detection log…</b> under the recent detections to see every reference VerseLuma heard, how sure it was, what it did and why. Click <b>Show</b> beside an ignored one to use it anyway. Use <b>Copy</b> to send the log to support.</p>
+
+<h2 id="follow">Auto-follow</h2>
+<p>Press <b>Auto-follow</b> under the Live monitor and VerseLuma moves the slides on by itself as the passage is read aloud or a song is sung. It works while listening is on; press it again to stop.</p>
+
+<h2 id="tips">Tips for good results</h2>
+<ul>
+  <li>Ask preachers to say “chapter” and “verse” — it makes references unmistakable.</li>
+  <li>Keep the input level healthy: too quiet and words are missed, too loud and they distort.</li>
+  <li>For books that sound alike (Philippians and Philemon, John and Joel), VerseLuma uses the passage already on screen and the books used earlier in the service to decide.</li>
+</ul>
+
+    <nav class="pager" aria-label="Chapters">
+    <a class="prev" href="scripture.html"><small>Previous</small>Scripture</a>
+    <a class="next" href="songs.html"><small>Next</small>Songs</a>
+  </nav>
+  </article></div>
+  </main>
+  <footer class="site">
+    <div class="wrap">
+      <div>
+        <img class="logo-light" src="../assets/logo.png" alt="VerseLuma" width="130" height="28"><img class="logo-dark" src="../assets/logo-dark.png" alt="VerseLuma" width="130" height="28">
+        <p>Church presentation software that listens for Scripture.<br>Made for churches, works offline.</p>
+      </div>
+      <div><h4>Product</h4><a href="../#features">Features</a><a href="../#livestream">Livestream</a><a href="../changelog.html">What's new</a></div>
+      <div><h4>Help</h4><a href="../docs/">User manual</a><a href="../docs/getting-started.html">Getting started</a><a href="../support.html">Support</a></div>
+      <div><h4>About</h4><a href="../privacy.html">Privacy policy</a><a href="mailto:sholemsreal@gmail.com">sholemsreal@gmail.com</a></div>
+    </div>
+    <p class="wrap legal">© 2026 DigitalTricks Marketing Hub. NDI® is a registered trademark of Vizrt NDI AB. Other names are trademarks of their owners.</p>
+  </footer>
+</body>
+</html>

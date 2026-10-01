@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Support — VerseLuma</title>
+  <meta name="description" content="Get help with VerseLuma: the user manual, common questions, system requirements and how to contact us.">
+  <meta property="og:title" content="Support">
+  <meta property="og:description" content="Get help with VerseLuma: the user manual, common questions, system requirements and how to contact us.">
+  <meta property="og:image" content="img/hero-scripture.jpg">
+  <link rel="icon" href="assets/favicon.png">
+  <link rel="stylesheet" href="assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="./"><img class="logo-light" src="assets/logo.png" alt="VerseLuma" width="160" height="34"><img class="logo-dark" src="assets/logo-dark.png" alt="VerseLuma" width="160" height="34"></a>
+      <input type="checkbox" id="menu" class="menu-toggle" aria-label="Menu">
+      <label for="menu" class="menu-button" aria-hidden="true"><span></span></label>
+      <nav aria-label="Main">
+        <a href="./">Home</a><a href="docs/">User manual</a><a href="support.html" aria-current="page">Support</a><a href="changelog.html">What's new</a>
+        
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="page">
+  <h1>Support</h1>
+  <p class="lead">Most answers are in the <a href="docs/">user manual</a>. If you are stuck, email us — we read every message.</p>
+
+  <div class="grid">
+    <a class="card" href="docs/getting-started.html" style="text-decoration:none;color:inherit"><h3>Getting started</h3><p>Install, connect the projector and run your first service.</p></a>
+    <a class="card" href="docs/troubleshooting.html" style="text-decoration:none;color:inherit"><h3>Troubleshooting</h3><p>Projector on the wrong screen, microphone not heard, OBS and NDI.</p></a>
+    <a class="card" href="mailto:sholemsreal@gmail.com?subject=VerseLuma%20help" style="text-decoration:none;color:inherit"><h3>Email us</h3><p>sholemsreal@gmail.com — tell us your church, what you tried and what happened.</p></a>
+  </div>
+
+  <h2>System requirements</h2>
+  <table class="specs">
+    <tr><th></th><th>Minimum</th><th>Recommended</th></tr>
+    <tr><td>Windows</td><td>Windows 10 (version 1809 or later)</td><td>Windows 11</td></tr>
+    <tr><td>Processor</td><td>Any 64-bit dual-core</td><td>Intel Core i5 / AMD Ryzen 5 or better</td></tr>
+    <tr><td>Memory</td><td>4 GB</td><td>8 GB</td></tr>
+    <tr><td>Screens</td><td>One (the projector opens in a window)</td><td>A second output for the projector, a third for the stage display</td></tr>
+    <tr><td>Microphone</td><td>Optional</td><td>A feed from the sound desk for voice detection</td></tr>
+    <tr><td>NDI output</td><td colspan="2">Optional — needs the free NDI Runtime from ndi.video</td></tr>
+  </table>
+
+  <h2>Common questions</h2>
+  <details class="qa"><summary>The projector opened on my laptop screen</summary><p>Open <b>Screens</b> (the monitor icon at the top) and choose the projector's screen under <b>Projector</b>. Press <b>Identify screens</b> to see each screen's number. See <a href="docs/screens.html">Projector and screens</a>.</p></details>
+  <details class="qa"><summary>VerseLuma does not hear the preacher</summary><p>Open <b>Audio input</b> in the Scripture tab, choose the input the sound desk is plugged into and press <b>Test</b>; the level bar should move when someone speaks. See <a href="docs/voice.html">Voice detection</a>.</p></details>
+  <details class="qa"><summary>Can I use NIV, NKJV or another modern Bible?</summary><p>Yes, if your church is licensed to use it: import it from a file you already own (for example from EasyWorship). Copyrighted versions cannot be shipped with the app. See <a href="docs/scripture.html#versions">Bible versions</a>.</p></details>
+  <details class="qa"><summary>I moved from the downloaded version to the Microsoft Store version and my songs are missing</summary><p>Each version keeps its own data. In the old version use <b>Design → Backup &amp; restore → Save a backup…</b>, then <b>Restore…</b> in the Store version. See <a href="docs/import-backup.html#backup">Backups</a>.</p></details>
+  <details class="qa"><summary>Where is my data stored?</summary><p>On your computer only, in VerseLuma's data folder. Nothing is uploaded. Make a backup regularly and keep it on a USB drive.</p></details>
+
+  <h2>Report a problem</h2>
+  <p>Email <a href="mailto:sholemsreal@gmail.com?subject=VerseLuma%20problem">sholemsreal@gmail.com</a> with:</p>
+  <ul>
+    <li>your VerseLuma version (Windows <b>Settings → Apps → Installed apps</b> shows it),</li>
+    <li>what you were doing and what you expected,</li>
+    <li>a screenshot or photo of the screen, if you can.</li>
+  </ul>
+</div>
+
+  </main>
+  <footer class="site">
+    <div class="wrap">
+      <div>
+        <img class="logo-light" src="assets/logo.png" alt="VerseLuma" width="130" height="28"><img class="logo-dark" src="assets/logo-dark.png" alt="VerseLuma" width="130" height="28">
+        <p>Church presentation software that listens for Scripture.<br>Made for churches, works offline.</p>
+      </div>
+      <div><h4>Product</h4><a href="#features">Features</a><a href="#livestream">Livestream</a><a href="changelog.html">What's new</a></div>
+      <div><h4>Help</h4><a href="docs/">User manual</a><a href="docs/getting-started.html">Getting started</a><a href="support.html">Support</a></div>
+      <div><h4>About</h4><a href="privacy.html">Privacy policy</a><a href="mailto:sholemsreal@gmail.com">sholemsreal@gmail.com</a></div>
+    </div>
+    <p class="wrap legal">© 2026 DigitalTricks Marketing Hub. NDI® is a registered trademark of Vizrt NDI AB. Other names are trademarks of their owners.</p>
+  </footer>
+</body>
+</html>

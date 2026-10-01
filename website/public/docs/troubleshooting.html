@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Troubleshooting — VerseLuma</title>
+  <meta name="description" content="Fixes for the problems churches meet most: screens, sound, voice detection, phones, OBS, NDI and data.">
+  <meta property="og:title" content="Troubleshooting">
+  <meta property="og:description" content="Fixes for the problems churches meet most: screens, sound, voice detection, phones, OBS, NDI and data.">
+  <meta property="og:image" content="../img/hero-scripture.jpg">
+  <link rel="icon" href="../assets/favicon.png">
+  <link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="site">
+    <div class="wrap">
+      <a class="brand" href="../"><img class="logo-light" src="../assets/logo.png" alt="VerseLuma" width="160" height="34"><img class="logo-dark" src="../assets/logo-dark.png" alt="VerseLuma" width="160" height="34"></a>
+      <input type="checkbox" id="menu" class="menu-toggle" aria-label="Menu">
+      <label for="menu" class="menu-button" aria-hidden="true"><span></span></label>
+      <nav aria-label="Main">
+        <a href=".././">Home</a><a href="../docs/" aria-current="page">User manual</a><a href="../support.html">Support</a><a href="../changelog.html">What's new</a>
+        
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+<div class="docs wrap"><nav class="docs-nav" aria-label="User manual">
+  <a class="docs-home" href="./">User manual</a>
+  <ol><li><a href="getting-started.html">Getting started</a></li><li><a href="screens.html">Projector and screens</a></li><li><a href="scripture.html">Scripture</a></li><li><a href="voice.html">Voice detection</a></li><li><a href="songs.html">Songs</a></li><li><a href="service.html">Order of service</a></li><li><a href="slides.html">Slides, giving and Connect</a></li><li><a href="media.html">Pictures, videos and PowerPoint</a></li><li><a href="design.html">Design, Looks and branding</a></li><li><a href="live.html">Running the service</a></li><li><a href="stage-display.html">Stage display</a></li><li><a href="phones.html">Phones and remote</a></li><li><a href="livestream.html">Livestream and lower thirds</a></li><li><a href="controllers.html">Keyboard, Stream Deck and MIDI</a></li><li><a href="printing.html">Printing and reports</a></li><li><a href="import-backup.html">Moving in and backups</a></li><li><a href="troubleshooting.html" aria-current="page">Troubleshooting</a></li></ol>
+</nav><article class="doc">
+    <p class="crumbs"><a href="./">User manual</a> › Chapter 17</p>
+    <h1>Troubleshooting</h1>
+    <p class="lead">Fixes for the problems churches meet most: screens, sound, voice detection, phones, OBS, NDI and data.</p>
+<h2 id="screens">Screens</h2>
+<details class="qa"><summary>The projector opens on my laptop screen</summary><p>Press <kbd>Win</kbd> + <kbd>P</kbd> and choose <b>Extend</b>. Then open <b>Screens</b>, click <b>Identify screens</b>, and choose the projector's number under <b>Projector</b>.</p></details>
+<details class="qa"><summary>The congregation can see my operator window</summary><p>Windows is set to <b>Duplicate</b>. Press <kbd>Win</kbd> + <kbd>P</kbd> and choose <b>Extend</b>.</p></details>
+<details class="qa"><summary>The text is cut off or too small on the projector</summary><p>Set the projector to its native resolution in Windows display settings, with scaling at 100%. In Design, turn on <b>Show the safe margin on the monitors</b> and check the <b>Max lines per slide</b> setting.</p></details>
+<details class="qa"><summary>The words are hard to read on a picture background</summary><p>Turn on <b>Adaptive Readability</b> in Design, or raise <b>Darken pictures and videos</b>. The badge on each monitor tells you when a slide is hard to read.</p></details>
+
+<h2 id="voice">Voice detection</h2>
+<details class="qa"><summary>VerseLuma does not hear anything</summary><p>Open <b>Audio input</b> in the Scripture tab, choose the right input and press <b>Test</b>. If the level bar does not move, check the cable and that Windows allows apps to use the microphone (<b>Settings → Privacy &amp; security → Microphone</b>). Click <b>Refresh</b> after plugging in a new device.</p></details>
+<details class="qa"><summary>It hears the preacher but misses references</summary><p>Use a clean feed from the sound desk rather than a room microphone, keep the level in the middle of the bar, and make sure <b>Recognition engine</b> is <b>Bible words only</b>. Open the <b>Detection log</b> to see what was heard and why something was ignored.</p></details>
+<details class="qa"><summary>It picked the wrong book</summary><p>Unsure references only go to Preview, so check before pressing Enter. The preacher can correct themselves aloud (“I mean Romans”), and VerseLuma replaces what it showed.</p></details>
+
+<h2 id="phones">Phones and remote</h2>
+<details class="qa"><summary>Phones cannot open the page</summary><p>The phone must be on the same Wi-Fi as the computer. When Windows asks, allow VerseLuma on <b>Private networks</b>. Some guest Wi-Fi networks block devices from seeing each other — use the church's main network.</p></details>
+<details class="qa"><summary>The remote says the PIN is wrong</summary><p>Check the PIN in Phones &amp; livestream. After several wrong tries the phone is locked out for a short time; wait and try again.</p></details>
+
+<h2 id="livestream">Livestream</h2>
+<details class="qa"><summary>The NDI source does not appear in vMix or OBS</summary><p>Install the NDI Runtime on this computer (and DistroAV in OBS). Both computers must be on the same network; allow VerseLuma and your streaming software through the Windows firewall on private networks. The NDI status line in Lower thirds shows how many receivers are connected.</p></details>
+<details class="qa"><summary>The chroma key leaves green edges or removes my colours</summary><p>Use NDI or the Browser source instead — both have real transparency. If you must key, pick a key colour that is not in your design; Lower thirds warns when a colour is too close to the key colour.</p></details>
+<details class="qa"><summary>The caption does not change with the projector</summary><p>Check that <b>Scripture and lyric captions</b> is set to <b>Follow the live slide automatically</b>, and that the caption is shown (<kbd>G</kbd>). In “Wait in Preview” mode, press <kbd>T</kbd> to take each new caption.</p></details>
+
+<h2 id="data">Data</h2>
+<details class="qa"><summary>My songs are missing after installing from the Microsoft Store</summary><p>The Store version keeps its own data. Make a backup in the old version and restore it in the new one — see <a href="import-backup.html#backup">Backups</a>.</p></details>
+<details class="qa"><summary>The computer crashed during the service</summary><p>Open VerseLuma again — it brings back the service and the live slide automatically.</p></details>
+
+<h2 id="contact">Still stuck?</h2>
+<p>Email <a href="mailto:sholemsreal@gmail.com?subject=VerseLuma%20help">sholemsreal@gmail.com</a>. If voice detection is the problem, open the <b>Detection log</b>, click <b>Copy</b> and paste it into your email.</p>
+
+    <nav class="pager" aria-label="Chapters">
+    <a class="prev" href="import-backup.html"><small>Previous</small>Moving in and backups</a>
+    <span></span>
+  </nav>
+  </article></div>
+  </main>
+  <footer class="site">
+    <div class="wrap">
+      <div>
+        <img class="logo-light" src="../assets/logo.png" alt="VerseLuma" width="130" height="28"><img class="logo-dark" src="../assets/logo-dark.png" alt="VerseLuma" width="130" height="28">
+        <p>Church presentation software that listens for Scripture.<br>Made for churches, works offline.</p>
+      </div>
+      <div><h4>Product</h4><a href="../#features">Features</a><a href="../#livestream">Livestream</a><a href="../changelog.html">What's new</a></div>
+      <div><h4>Help</h4><a href="../docs/">User manual</a><a href="../docs/getting-started.html">Getting started</a><a href="../support.html">Support</a></div>
+      <div><h4>About</h4><a href="../privacy.html">Privacy policy</a><a href="mailto:sholemsreal@gmail.com">sholemsreal@gmail.com</a></div>
+    </div>
+    <p class="wrap legal">© 2026 DigitalTricks Marketing Hub. NDI® is a registered trademark of Vizrt NDI AB. Other names are trademarks of their owners.</p>
+  </footer>
+</body>
+</html>
