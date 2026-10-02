@@ -1,7 +1,7 @@
 // Suggestions for the scripture search box: books as you type ("jo" → Joshua, Job, Joel, John, Jonah, 1 John…),
 // then chapters and verses with a preview of the text, and finally a search of the Bible's words.
 import { BOOK_DATA, parseReference } from './reference-parser.js'
-import { chapterCount, formatReference, getChapter, searchVerses, verseCount } from './bible.js'
+import { chapterCount, editDistance, formatReference, getChapter, listTranslations, isTranslationLoaded, searchVerses, translationInfo, verseCount } from './bible.js'
 
 const ABBREVIATIONS = {
   gn: 'Genesis', ge: 'Genesis', ex: 'Exodus', exo: 'Exodus', lv: 'Leviticus', nu: 'Numbers', dt: 'Deuteronomy', jos: 'Joshua',
@@ -22,20 +22,6 @@ function normalizeBookInput(text) {
   const words = text.toLowerCase().replace(/\./g, ' ').trim().split(/\s+/)
   if (words.length > 1 && ORDINALS[words[0]]) words[0] = ORDINALS[words[0]]
   return words.join('')
-}
-
-// How many letters differ between two words: added, removed, changed, or two neighbours swapped ("jhon" → "john").
-function editDistance(a, b) {
-  const rows = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
-  for (let j = 1; j <= b.length; j++) rows[0][j] = j
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) {
-      const cost = a[i - 1] === b[j - 1] ? 0 : 1
-      rows[i][j] = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + cost)
-      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) rows[i][j] = Math.min(rows[i][j], rows[i - 2][j - 2] + 1)
-    }
-  }
-  return rows[a.length][b.length]
 }
 
 // Misspelt book names ("genisis", "mathew", "ezekial", "colosians"): one letter out for short names, two for long
@@ -169,13 +155,30 @@ export function suggest(input, { translation = 'kjv', limit = 8 } = {}) {
   const references = items.filter(item => item && !seen.has(item.label) && seen.add(item.label)).slice(0, limit)
   if (references.length || text.length < 3) return references
 
-  const { total, words, results } = searchVerses(text, translation, { limit })
+  let search = searchVerses(text, translation, { limit })
+  let foundIn = null
+  // The preacher may be quoting another version ("whosoever believeth" while NKJV is chosen): try the other Bibles
+  // already open, and say which one held the words. The verse still goes up in the chosen version.
+  if (!search.results.length || search.loose) {
+    for (const other of listTranslations()) {
+      if (other.id === translation || !isTranslationLoaded(other.id)) continue
+      const found = searchVerses(text, other.id, { limit })
+      if (found.results.length && !found.loose) {
+        search = found
+        foundIn = other.abbreviation
+        break
+      }
+    }
+  }
+  const { total, words, results, loose } = search
   return results.map((result, index) => ({
     kind: 'text',
     label: result.parsed.reference,
     detail: preview(result.text, 140),
     words,
     total: index === 0 ? total : undefined,
+    loose,
+    foundIn,
     parsed: result.parsed
   }))
 }

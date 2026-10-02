@@ -76,6 +76,7 @@ export function forgetTranslation(id) {
   if (id === DEFAULT_TRANSLATION) return
   loaded.delete(id)
   searchIndexes.delete(id)
+  vocabularies.delete(id)
 }
 
 export function chapterCount(book, translationId = DEFAULT_TRANSLATION) {
@@ -153,22 +154,104 @@ function searchIndex(translationId) {
   return index
 }
 
-// Finds verses containing every word typed (matching the start of words), best matches first.
+// How many letters differ between two words: added, removed, changed, or two neighbours swapped ("jhon" → "john").
+export function editDistance(a, b) {
+  const rows = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
+  for (let j = 1; j <= b.length; j++) rows[0][j] = j
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      rows[i][j] = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) rows[i][j] = Math.min(rows[i][j], rows[i - 2][j - 2] + 1)
+    }
+  }
+  return rows[a.length][b.length]
+}
+
+// Verses people quote most, ranked a little higher when a search matches many verses equally well.
+const FAMOUS = new Set([
+  'Genesis 1:1', 'Joshua 1:9', 'Psalms 23:1', 'Psalms 23:4', 'Psalms 46:1', 'Psalms 46:10', 'Psalms 91:1', 'Psalms 118:24',
+  'Psalms 119:105', 'Psalms 121:1', 'Psalms 121:2', 'Psalms 127:1', 'Psalms 133:1', 'Proverbs 3:5', 'Proverbs 3:6',
+  'Proverbs 18:21', 'Proverbs 22:6', 'Isaiah 40:31', 'Isaiah 41:10', 'Isaiah 53:5', 'Isaiah 54:17', 'Isaiah 60:1',
+  'Jeremiah 29:11', 'Jeremiah 33:3', 'Lamentations 3:22', 'Lamentations 3:23', 'Malachi 3:10', 'Matthew 5:14',
+  'Matthew 6:33', 'Matthew 7:7', 'Matthew 11:28', 'Matthew 28:19', 'Matthew 28:20', 'Mark 11:24', 'Mark 16:15',
+  'Luke 1:37', 'Luke 6:38', 'John 1:1', 'John 1:12', 'John 3:16', 'John 8:32', 'John 10:10', 'John 11:25', 'John 14:6',
+  'John 14:27', 'John 15:5', 'Acts 1:8', 'Acts 2:38', 'Romans 3:23', 'Romans 6:23', 'Romans 8:1', 'Romans 8:28',
+  'Romans 8:31', 'Romans 10:9', 'Romans 12:1', 'Romans 12:2', '1 Corinthians 13:4', '1 Corinthians 13:13',
+  '2 Corinthians 5:17', '2 Corinthians 12:9', 'Galatians 2:20', 'Galatians 5:22', 'Ephesians 2:8', 'Ephesians 3:20',
+  'Ephesians 6:11', 'Philippians 4:6', 'Philippians 4:7', 'Philippians 4:13', 'Philippians 4:19', '2 Timothy 1:7',
+  '2 Timothy 3:16', 'Hebrews 11:1', 'Hebrews 11:6', 'Hebrews 13:8', 'James 1:5', 'James 4:7', '1 Peter 5:7',
+  '1 John 1:9', '1 John 4:4', '1 John 4:8', '3 John 1:2', 'Revelation 3:20', 'Revelation 12:11', 'Revelation 21:4'
+])
+
+// The distinct words of a translation, for finding near spellings of a word typed in a hurry.
+const vocabularies = new Map()
+function vocabulary(translationId) {
+  if (!vocabularies.has(translationId)) {
+    const words = new Set()
+    for (const entry of searchIndex(translationId)) for (const word of entry.words.trim().split(' ')) words.add(word)
+    vocabularies.set(translationId, [...words])
+  }
+  return vocabularies.get(translationId)
+}
+
+// Real words close to a misspelt one ("rightousness" → "righteousness"): one letter out for short words, two for long.
+function nearSpellings(word, translationId) {
+  if (word.length < 4) return []
+  const allowed = word.length >= 7 ? 2 : 1
+  return vocabulary(translationId).filter(candidate => Math.abs(candidate.length - word.length) <= allowed
+    && candidate[0] === word[0] && candidate !== word && editDistance(word, candidate) <= allowed)
+}
+
+// Where a typed word sits in a verse: its position, and how well it matched (1 exact or the start of a word, 0.8 a
+// near spelling), or null.
+function findWord(tokens, word, near) {
+  const index = tokens.findIndex(token => token.startsWith(word))
+  if (index >= 0) return { index, weight: 1 }
+  const nearIndex = near.length ? tokens.findIndex(token => near.includes(token)) : -1
+  return nearIndex >= 0 ? { index: nearIndex, weight: 0.8 } : null
+}
+
+// Finds verses containing the words typed (matching the start of words, or a near spelling), best matches first.
+// When no verse holds every word, as when a preacher paraphrases, the verses holding the most of them are offered,
+// with loose set to true.
 export function searchVerses(query, translationId = DEFAULT_TRANSLATION, { limit = 30 } = {}) {
   const phrase = normalizeWords(query)
   const words = phrase.split(' ').filter(word => word.length > 1)
-  if (!words.length) return { total: 0, results: [] }
+  if (!words.length) return { total: 0, words, results: [], loose: false }
+  const index = searchIndex(translationId)
+  const vocabularyWords = new Set(vocabulary(translationId))
+  // Only words that are not already real words (or the start of one) are looked up as misspellings.
+  const known = [...vocabularyWords]
+  const nearFor = words.map(word => vocabularyWords.has(word) || known.some(entry => entry.startsWith(word)) ? [] : nearSpellings(word, translationId))
+  const needed = words.length <= 2 ? words.length : Math.max(2, Math.ceil(words.length * 0.6))
   const matches = []
-  for (const entry of searchIndex(translationId)) {
-    if (!words.every(word => entry.words.includes(` ${word}`))) continue
-    const score = entry.words.includes(` ${phrase} `) ? 3 : entry.words.includes(` ${phrase}`) ? 2 : 1
-    matches.push({ entry, score })
+  for (const entry of index) {
+    // Quick check before splitting the verse into words.
+    let hits = 0
+    for (let i = 0; i < words.length; i++) if (entry.words.includes(` ${words[i]}`) || nearFor[i].some(near => entry.words.includes(` ${near} `))) hits++
+    if (hits < needed) continue
+    const tokens = entry.words.trim().split(' ')
+    const found = words.map((word, i) => findWord(tokens, word, nearFor[i])).filter(Boolean)
+    if (found.length < needed) continue
+    const positions = found.map(match => match.index)
+    const spread = Math.max(...positions) - Math.min(...positions)
+    const reference = `${entry.book} ${entry.chapter}:${entry.verse}`
+    const score = found.reduce((sum, match) => sum + match.weight, 0) * 10
+      + (entry.words.includes(` ${phrase} `) ? 8 : entry.words.includes(` ${phrase}`) ? 6 : 0)
+      + Math.max(0, 4 - spread / Math.max(1, found.length))
+      + (FAMOUS.has(reference) ? 3 : 0)
+      - tokens.length / 100
+    matches.push({ entry, score, complete: found.length === words.length })
   }
-  matches.sort((a, b) => b.score - a.score)
+  const complete = matches.filter(match => match.complete)
+  const chosen = complete.length ? complete : matches
+  chosen.sort((a, b) => b.score - a.score)
   return {
-    total: matches.length,
+    total: chosen.length,
     words,
-    results: matches.slice(0, limit).map(({ entry }) => ({
+    loose: !complete.length && chosen.length > 0,
+    results: chosen.slice(0, limit).map(({ entry }) => ({
       book: entry.book,
       chapter: entry.chapter,
       verse: entry.verse,

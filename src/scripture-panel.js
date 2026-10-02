@@ -1,7 +1,7 @@
 // The Scripture tab's finder: search with suggestions, a book → chapter → verse browser, recent passages
 // and the Bible version picker.
 import { BOOK_DATA, parseReference, parseRelativeVerse } from './reference-parser.js'
-import { chapterCount, getChapter, verseCount } from './bible.js'
+import { chapterCount, getChapter, translationInfo, verseCount } from './bible.js'
 import { findWrittenReferences, suggest } from './scripture-search.js'
 
 const SHORT_NAMES = ['Gen', 'Exod', 'Lev', 'Num', 'Deut', 'Josh', 'Judg', 'Ruth', '1 Sam', '2 Sam', '1 Kgs', '2 Kgs', '1 Chr', '2 Chr', 'Ezra', 'Neh',
@@ -130,7 +130,7 @@ export function createScripturePanel(container, api) {
     }
     const total = items[0].total
     results.innerHTML = `
-      ${items[0].kind === 'text' ? `<p class="finder-summary">${total} verse${total === 1 ? '' : 's'} contain these words${total > items.length ? ` · showing ${items.length}` : ''}</p>` : ''}
+      ${items[0].kind === 'text' ? `<p class="finder-summary">${items[0].loose ? `No verse has every word · closest ${Math.min(total, items.length)}` : `${total} verse${total === 1 ? '' : 's'} contain these words${total > items.length ? ` · showing ${items.length}` : ''}`}${items[0].foundIn ? ` · found in ${escapeHtml(items[0].foundIn)}, shown in ${escapeHtml(translationInfo(api.translation()).abbreviation)}` : ''}</p>` : ''}
       ${items.map((item, index) => `
         <button type="button" role="option" class="finder-item kind-${item.kind}${index === active ? ' active' : ''}" data-index="${index}" aria-selected="${index === active}">
           <span class="finder-kind" aria-hidden="true">${ICONS[item.kind]}</span>
