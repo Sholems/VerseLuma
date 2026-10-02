@@ -65,7 +65,7 @@ export function setupPrinting() {
     if (!app.state.history[key]) return
     const copy = event.target.closest('[data-summary-copy]')?.dataset.summaryCopy
     if (copy) {
-      await navigator.clipboard.writeText(summaryFor(key, copy === 'whatsapp'))
+      await (app.desktop?.copyText ?? (text => navigator.clipboard.writeText(text)))(summaryFor(key, copy === 'whatsapp'))
       app.$('#summaryStatus').textContent = copy === 'whatsapp' ? 'Copied — paste it into WhatsApp' : 'Copied'
     }
     if (event.target.closest('[data-summary-save]')) {

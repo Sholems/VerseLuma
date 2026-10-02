@@ -32,11 +32,11 @@ export function setupSharing() {
         app.showToast('New PIN made. Phones and Stream Deck buttons need the new one.')
       }
       if (event.target.closest('[data-copy-overlay]')) {
-        await navigator.clipboard.writeText(app.ui.phoneDialog.querySelector('[data-url="overlay"]').textContent)
+        await (app.desktop?.copyText ?? (text => navigator.clipboard.writeText(text)))(app.ui.phoneDialog.querySelector('[data-url="overlay"]').textContent)
         app.showToast('Livestream caption address copied.')
       }
       if (event.target.closest('[data-copy-projector]')) {
-        await navigator.clipboard.writeText(app.ui.phoneDialog.querySelector('[data-url="projector"]').textContent)
+        await (app.desktop?.copyText ?? (text => navigator.clipboard.writeText(text)))(app.ui.phoneDialog.querySelector('[data-url="projector"]').textContent)
         app.showToast('Network projector address copied.')
       }
       if (event.target.closest('[data-show-qr]')) {

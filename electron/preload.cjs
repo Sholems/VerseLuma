@@ -47,6 +47,7 @@ contextBridge.exposeInMainWorld('spokenWordDesktop', {
   },
   listDisplays: () => ipcRenderer.invoke('displays:list'),
   identifyDisplays: () => ipcRenderer.invoke('displays:identify'),
+  copyText: text => ipcRenderer.invoke('clipboard:write', text),
   sendToOutput: payload => ipcRenderer.send('presenter:send-output', payload),
   onOutputMessage: callback => {
     const listener = (_event, payload) => callback(payload)

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, ipcMain, protocol, screen, session, utilityProcess } = require('electron')
+const { app, BrowserWindow, clipboard, dialog, ipcMain, protocol, screen, session, utilityProcess } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 const { Readable } = require('node:stream')
@@ -299,6 +299,10 @@ function registerBackgroundHandlers() {
   ipcMain.handle('presenter:ndi-status', event => {
     if (!fromOperator(event)) throw new Error('NDI output is managed from the operator window.')
     return ndiOutput.status()
+  })
+  // Copying from the operator window; the browser clipboard API is refused when the window is not focused.
+  ipcMain.handle('clipboard:write', (event, text) => {
+    if (fromOperator(event)) clipboard.writeText(String(text ?? ''))
   })
   ipcMain.handle('server:new-pin', event => {
     if (!fromOperator(event)) throw new Error('Sharing is managed from the operator window.')
