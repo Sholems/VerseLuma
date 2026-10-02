@@ -2,6 +2,8 @@
 //   POST /api/register   a church registers (form fields as JSON) and is signed in to the downloads
 //   POST /api/access     a church that registered before signs in again with its email
 //   GET  /api/me         whether this browser is signed in
+//   GET  /api/reviews    approved reviews for the homepage
+//   POST /api/reviews    a church sends a review; it waits until approved with reviews.mjs
 //   GET  /packs/...      background packs and other extras: only for signed-in churches
 // Registrations are kept in D1 (binding DB). Spam is held back by a hidden field that people never fill in,
 // a minimum time on the page, and a limit of a few sign-ups per visitor per hour.
@@ -94,6 +96,43 @@ async function access(request, env) {
   return json(200, { ok: true, church: found.church }, { 'set-cookie': await memberCookie(email, env) })
 }
 
+// ——— Reviews ———
+const REVIEW_MAX = { name: 60, role: 60, church: 120, country: 60, body: 800, email: 160 }
+
+export function validateReview(input) {
+  const form = {}
+  for (const [field, max] of Object.entries(REVIEW_MAX)) form[field] = clean(input?.[field], max)
+  form.email = form.email.toLowerCase()
+  form.rating = Math.round(Number(input?.rating))
+  const errors = {}
+  if (form.name.length < 2) errors.name = 'Please enter your name.'
+  if (form.church.length < 2) errors.church = 'Please enter your church or ministry.'
+  if (!(form.rating >= 1 && form.rating <= 5)) errors.rating = 'Please choose a rating.'
+  if (form.body.length < 20) errors.body = 'Please write a little more (at least 20 characters).'
+  if (form.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(form.email)) errors.email = 'Please enter a valid email address, or leave it empty.'
+  return { form, errors }
+}
+
+async function addReview(request, env) {
+  let input
+  try { input = await request.json() } catch { return json(400, { error: 'Something went wrong sending your review. Please try again.' }) }
+  if (input.website || (Number(input.elapsed) || 0) < 4000) return json(200, { ok: true })
+  const { form, errors } = validateReview(input)
+  if (Object.keys(errors).length) return json(422, { errors })
+  const hash = await clientHash(request)
+  const recent = await env.DB.prepare("SELECT COUNT(*) AS n FROM reviews WHERE client_hash = ? AND created_at > datetime('now', '-1 hour')").bind(hash).first()
+  if (recent.n >= 3) return json(429, { error: 'Thank you! We already have your review.' })
+  await env.DB.prepare('INSERT INTO reviews (name, role, church, country, rating, body, email, client_hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(form.name, form.role, form.church, form.country, form.rating, form.body, form.email, hash).run()
+  return json(200, { ok: true })
+}
+
+async function listReviews(env) {
+  const { results } = await env.DB.prepare('SELECT name, role, church, country, rating, body, created_at FROM reviews WHERE approved = 1 ORDER BY created_at DESC LIMIT 12').all()
+  const stats = await env.DB.prepare('SELECT COUNT(*) AS count, AVG(rating) AS average FROM reviews WHERE approved = 1').first()
+  return json(200, { reviews: results, count: stats.count, average: stats.average ? Math.round(stats.average * 10) / 10 : null }, { 'cache-control': 'public, max-age=300' })
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url)
@@ -107,6 +146,15 @@ export default {
       }
     }
     if (url.pathname === '/api/access' && request.method === 'POST') return access(request, env)
+    if (url.pathname === '/api/reviews') {
+      try {
+        if (request.method === 'POST') return await addReview(request, env)
+        return await listReviews(env)
+      } catch (error) {
+        console.error('reviews failed', error)
+        return json(500, { error: 'Reviews are not available just now. Please try again later.' })
+      }
+    }
     if (url.pathname === '/api/me') return json(200, { member: Boolean(await signedInEmail(request, env)) })
     if (url.pathname.startsWith('/api/')) return json(404, { error: 'Not found.' })
     // The extras: only for churches that registered.

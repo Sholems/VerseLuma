@@ -161,6 +161,110 @@
   </div>
 </section>
 
+<section class="section" id="reviews">
+  <div class="wrap">
+    <div class="section-head">
+      <h2>What churches say</h2>
+      <p data-review-summary>Reviews from churches using VerseLuma.</p>
+    </div>
+    <div class="reviews" data-reviews></div>
+    <p class="reviews-empty" data-reviews-empty hidden>No reviews yet. Is VerseLuma serving your church? Be the first to tell others.</p>
+    <div class="actions">
+      <button type="button" class="button" data-review-open>Write a review</button>
+      {{store-review}}
+    </div>
+
+    <form class="form review-form" id="reviewForm" novalidate hidden>
+      <h3>Write a review</h3>
+      <div class="stars-input" role="radiogroup" aria-label="Your rating">
+        <input type="radio" name="rating" value="5" id="r5"><label for="r5" title="5 stars">★</label>
+        <input type="radio" name="rating" value="4" id="r4"><label for="r4" title="4 stars">★</label>
+        <input type="radio" name="rating" value="3" id="r3"><label for="r3" title="3 stars">★</label>
+        <input type="radio" name="rating" value="2" id="r2"><label for="r2" title="2 stars">★</label>
+        <input type="radio" name="rating" value="1" id="r1"><label for="r1" title="1 star">★</label>
+      </div>
+      <small class="error" data-error="rating"></small>
+      <div class="form-grid">
+        <label class="form-field wide"><span>Your review *</span><textarea name="body" maxlength="800" rows="4" required placeholder="How has VerseLuma helped your church's services or livestream?"></textarea><small class="error" data-error="body"></small></label>
+        <label class="form-field"><span>Your name *</span><input name="name" maxlength="60" required autocomplete="name"><small class="error" data-error="name"></small></label>
+        <label class="form-field"><span>Your role</span><input name="role" maxlength="60" placeholder="Media director, pastor…"></label>
+        <label class="form-field"><span>Church or ministry *</span><input name="church" maxlength="120" required autocomplete="organization"><small class="error" data-error="church"></small></label>
+        <label class="form-field"><span>Country</span><input name="country" maxlength="60" autocomplete="country-name"></label>
+        <label class="form-field wide"><span>Email (not shown, only if we need to reply)</span><input name="email" type="email" maxlength="160" autocomplete="email"><small class="error" data-error="email"></small></label>
+        <label class="trap" aria-hidden="true">Website <input name="website" tabindex="-1" autocomplete="off"></label>
+      </div>
+      <p class="fine">Your name, role, church, country, rating and review are shown on this page once we have checked it. Your email is never shown. See our <a href="privacy.html">privacy policy</a>.</p>
+      <p class="form-status" id="reviewStatus" role="status"></p>
+      <button class="button" type="submit" id="reviewSubmit">Send review</button>
+    </form>
+    <p class="review-thanks" id="reviewThanks" hidden>Thank you! Your review will appear here once we have checked it.</p>
+  </div>
+</section>
+<script>
+(() => {
+  const list = document.querySelector('[data-reviews]')
+  const empty = document.querySelector('[data-reviews-empty]')
+  const summary = document.querySelector('[data-review-summary]')
+  const form = document.getElementById('reviewForm')
+  const status = document.getElementById('reviewStatus')
+  const button = document.getElementById('reviewSubmit')
+  const stars = rating => '★★★★★'.slice(0, rating) + '☆☆☆☆☆'.slice(0, 5 - rating)
+  const text = value => { const span = document.createElement('span'); span.textContent = value; return span.innerHTML }
+  let opened = 0
+
+  fetch('/api/reviews').then(response => response.json()).then(data => {
+    const reviews = data.reviews || []
+    empty.hidden = reviews.length > 0
+    if (data.count) summary.textContent = `${data.average} out of 5 from ${data.count} review${data.count === 1 ? '' : 's'} by churches using VerseLuma.`
+    list.innerHTML = reviews.map(review => `
+      <figure class="review">
+        <div class="review-stars" aria-label="${review.rating} out of 5">${stars(review.rating)}</div>
+        <blockquote>${text(review.body)}</blockquote>
+        <figcaption><b>${text(review.name)}</b>${review.role ? ` · ${text(review.role)}` : ''}<br><span>${text(review.church)}${review.country ? `, ${text(review.country)}` : ''}</span></figcaption>
+      </figure>`).join('')
+  }).catch(() => { empty.hidden = false })
+
+  document.querySelector('[data-review-open]').addEventListener('click', () => {
+    form.hidden = false
+    opened = Date.now()
+    form.querySelector('textarea').focus()
+  })
+
+  form.addEventListener('submit', async event => {
+    event.preventDefault()
+    form.querySelectorAll('[data-error]').forEach(node => { node.textContent = '' })
+    status.textContent = ''
+    const data = Object.fromEntries(new FormData(form))
+    data.elapsed = Date.now() - opened
+    button.disabled = true
+    button.textContent = 'Sending…'
+    try {
+      const response = await fetch('/api/reviews', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) })
+      const result = await response.json().catch(() => ({}))
+      if (response.ok && result.ok) {
+        form.hidden = true
+        document.getElementById('reviewThanks').hidden = false
+        return
+      }
+      if (result.errors) {
+        for (const [field, message] of Object.entries(result.errors)) {
+          const slot = form.querySelector(`[data-error="${field}"]`)
+          if (slot) slot.textContent = message
+        }
+        status.textContent = 'Please check the highlighted fields.'
+      } else {
+        status.textContent = result.error || 'Something went wrong. Please try again.'
+      }
+    } catch {
+      status.textContent = 'Could not reach the server. Check your internet connection and try again.'
+    } finally {
+      button.disabled = false
+      button.textContent = 'Send review'
+    }
+  })
+})()
+</script>
+
 <section class="section">
   <div class="wrap">
     <div class="section-head"><h2>Questions churches ask</h2></div>

@@ -126,6 +126,7 @@ function write(relative, html) {
 const fill = text => text
   .replaceAll('{{store}}', storeButton())
   .replaceAll('{{email}}', EMAIL)
+  .replaceAll('{{store-review}}', STORE_LIVE ? `<a class="button secondary" href="${STORE_URL}" rel="noopener">Rate us on the Microsoft Store</a>` : '')
   .replaceAll('{{paystack}}', PAYSTACK_URL)
   .replaceAll('{{still-count}}', PACK_DATA.counts.still)
   .replaceAll('{{motion-count}}', PACK_DATA.counts.motion)
