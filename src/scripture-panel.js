@@ -1,7 +1,7 @@
 // The Scripture tab's finder: search with suggestions, a book → chapter → verse browser, recent passages
 // and the Bible version picker.
 import { BOOK_DATA, parseReference, parseRelativeVerse } from './reference-parser.js'
-import { chapterCount, verseCount } from './bible.js'
+import { chapterCount, getChapter, verseCount } from './bible.js'
 import { findWrittenReferences, suggest } from './scripture-search.js'
 
 const SHORT_NAMES = ['Gen', 'Exod', 'Lev', 'Num', 'Deut', 'Josh', 'Judg', 'Ruth', '1 Sam', '2 Sam', '1 Kgs', '2 Kgs', '1 Chr', '2 Chr', 'Ezra', 'Neh',
@@ -36,15 +36,18 @@ export function createScripturePanel(container, api) {
       <div class="finder-row">
         <div class="finder-input" role="combobox" aria-expanded="false" aria-haspopup="listbox" aria-owns="finderResults">
           <span class="finder-icon" aria-hidden="true"></span>
-          <input id="referenceInput" placeholder="Book, reference or words…" autocomplete="off" spellcheck="false"
-            aria-label="Find a passage" aria-autocomplete="list" aria-controls="finderResults">
+          <span class="finder-field">
+            <span class="finder-ghost" aria-hidden="true"><span class="ghost-typed"></span><span class="ghost-rest"></span></span>
+            <input id="referenceInput" placeholder="Book, reference or words…" autocomplete="off" spellcheck="false"
+              aria-label="Find a passage" aria-autocomplete="both" aria-controls="finderResults">
+          </span>
           <button id="findButton" class="finder-go" type="button" aria-label="Preview">↵</button>
         </div>
         <label class="version-picker" title="Bible version"><span class="sr-only">Bible version</span><select id="translation"></select></label>
       </div>
       <div id="finderResults" class="finder-results" role="listbox" hidden></div>
       <div class="version-chips" role="group" aria-label="Bible version"></div>
-      <p class="hint finder-hint">Try “jo”, “jn316”, “ps 23” or words like “lord is my shepherd”. <span data-hint-normal><kbd>Enter</kbd> previews, <kbd>Enter</kbd> again goes live, <kbd>Shift</kbd><kbd>Enter</kbd> goes straight to live.</span><span data-hint-instant hidden><b>Instant:</b> <kbd>Enter</kbd> or a click sends the passage straight to the projector.</span> Press <kbd>/</kbd> from anywhere to search. <button type="button" class="link-button" data-open-notes>Paste sermon notes…</button></p>
+      <p class="hint finder-hint">Try “jo”, “jn316”, “ps 23” or words like “lord is my shepherd”. <kbd>Space</kbd> accepts the grey book name. <span data-hint-normal><kbd>Enter</kbd> previews, <kbd>Enter</kbd> again goes live, <kbd>Shift</kbd><kbd>Enter</kbd> goes straight to live.</span><span data-hint-instant hidden><b>Instant:</b> <kbd>Enter</kbd> or a click sends the passage straight to the projector.</span> Press <kbd>/</kbd> from anywhere to search. <button type="button" class="link-button" data-open-notes>Paste sermon notes…</button></p>
       <label class="switch instant-switch" title="When on, a passage you pick goes straight to the projector, without stopping on Preview"><input type="checkbox" data-instant><span></span>Instant — skip Preview</label>
     </div>
     <dialog class="dialog notes-dialog" aria-labelledby="notesTitle">
@@ -75,10 +78,13 @@ export function createScripturePanel(container, api) {
   const browseBody = container.querySelector('.browse-body')
   const testamentToggle = container.querySelector('.testament-toggle')
   const recent = container.querySelector('.recent')
+  const ghost = container.querySelector('.finder-ghost')
 
   let items = []
   let active = -1
   let browse = { testament: 'old', book: null, chapter: null }
+  // The verses picked in the chapter list (highlighted), as [first, last].
+  let selected = null
   // What the search box last sent to preview, so pressing Enter again sends it live.
   let lastPicked = null
   // Instant mode: a passage picked here goes straight to the projector. Remembered on this computer.
@@ -109,6 +115,7 @@ export function createScripturePanel(container, api) {
 
   function closeResults() {
     results.hidden = true
+    ghost.hidden = true
     combobox.setAttribute('aria-expanded', 'false')
     active = -1
   }
@@ -136,15 +143,36 @@ export function createScripturePanel(container, api) {
     results.querySelector('.active')?.scrollIntoView({ block: 'nearest' })
   }
 
+  // The book the grey completion offers: the highlighted suggestion when it is a book whose name starts with
+  // exactly what was typed ("jo" → "John"), and only while the cursor is at the end.
+  function ghostBook() {
+    const typed = input.value
+    const item = items[active]
+    if (!typed.trim() || document.activeElement !== input || input.selectionStart !== typed.length || item?.kind !== 'book') return null
+    if (!item.label.toLowerCase().startsWith(typed.toLowerCase()) || item.label.length === typed.length) return null
+    return item
+  }
+
+  function renderGhost() {
+    const item = ghostBook()
+    ghost.hidden = !item
+    if (!item) return
+    ghost.style.font = getComputedStyle(input).font
+    ghost.querySelector('.ghost-typed').textContent = input.value
+    ghost.querySelector('.ghost-rest').textContent = item.label.slice(input.value.length)
+  }
+
   function refreshSuggestions() {
     items = suggest(input.value, { translation: api.translation() })
     active = items.length ? 0 : -1
     renderResults()
+    renderGhost()
   }
 
   function pick(parsed) {
     const shown = show(parsed)
     lastPicked = shown ? input.value : null
+    if (shown) openChapter(parsed)
     return shown
   }
 
@@ -183,13 +211,27 @@ export function createScripturePanel(container, api) {
   }
 
   input.addEventListener('input', refreshSuggestions)
-  input.addEventListener('focus', () => { if (input.value.trim()) refreshSuggestions() })
+  input.addEventListener('focus', () => { if (input.value.trim() && input.value !== lastPicked) refreshSuggestions() })
+  input.addEventListener('blur', () => { ghost.hidden = true })
+  input.addEventListener('click', renderGhost)
   input.addEventListener('keydown', event => {
+    const completion = ghostBook()
+    if (completion && (event.key === ' ' || event.key === 'ArrowRight' || event.key === 'Tab') && !event.ctrlKey && !event.altKey) {
+      event.preventDefault()
+      choose(completion)
+      return
+    }
+    if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && results.hidden && browse.chapter && selected) {
+      event.preventDefault()
+      stepVerse(event.key === 'ArrowDown' ? 1 : -1)
+      return
+    }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (!items.length) return
       event.preventDefault()
       active = (active + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
       renderResults()
+      renderGhost()
     } else if (event.key === 'Enter') {
       event.preventDefault()
       submit({ live: event.shiftKey || event.ctrlKey })
@@ -199,6 +241,7 @@ export function createScripturePanel(container, api) {
     } else if (event.key === 'Escape' && !results.hidden) {
       event.stopPropagation()
       closeResults()
+      ghost.hidden = true
     }
   })
   results.addEventListener('mousedown', event => event.preventDefault())
@@ -245,11 +288,42 @@ export function createScripturePanel(container, api) {
     const chapters = chapterCount(browse.book, translation)
     crumbs.innerHTML = `${crumb('Books', 'books')}<i>›</i>${crumb(browse.book, 'book')}<i>›</i>${crumb(`Chapter ${browse.chapter}`, 'chapter', true)}` +
       `<span class="chapter-steps"><button type="button" data-step-chapter="-1" aria-label="Previous chapter" title="Previous chapter" ${browse.chapter > 1 ? '' : 'disabled'}>‹</button><button type="button" data-step-chapter="1" aria-label="Next chapter" title="Next chapter" ${browse.chapter < chapters ? '' : 'disabled'}>›</button></span>`
+    const text = getChapter(browse.book, browse.chapter, translation)
+    if (text.length) {
+      // The whole chapter as a list: click a verse to preview it, double-click to send it live, Shift-click a range.
+      browseBody.className = 'browse-body verse-list'
+      browseBody.innerHTML = `<div class="verse-list-head"><button type="button" class="whole-chapter" data-whole>Whole chapter</button><span class="browse-tip">Click to preview · double-click to go live · Shift-click a range · <kbd>↑</kbd><kbd>↓</kbd> in the search box</span></div>` +
+        text.map(verse => `<button type="button" class="verse-row${selected && verse.number >= selected[0] && verse.number <= selected[1] ? ' active' : ''}" data-verse="${verse.number}"><sup>${verse.number}</sup><span>${escapeHtml(verse.text)}</span></button>`).join('')
+      // Scroll only the list (not the whole panel), so the search box stays in view.
+      const row = browseBody.querySelector('.verse-row.active')
+      if (row) browseBody.scrollTop = Math.max(0, row.offsetTop - browseBody.clientHeight / 3)
+      return
+    }
     const verses = verseCount(browse.book, browse.chapter, translation)
     browseBody.className = 'browse-body numbers'
     browseBody.innerHTML = `<button type="button" class="whole-chapter" data-whole>Whole chapter</button>` +
       Array.from({ length: verses }, (_, index) => `<button type="button" class="number-tile" data-verse="${index + 1}">${index + 1}</button>`).join('') +
       `<p class="browse-tip">Shift-click a second verse to show a range.</p>`
+  }
+
+  // Shows the chapter of a passage that was just picked, with its verses highlighted.
+  function openChapter(parsed) {
+    if (!parsed?.book || !parsed.chapter) return
+    const index = BOOK_DATA.findIndex(([name]) => name === parsed.book)
+    browse = { testament: index >= 39 ? 'new' : 'old', book: parsed.book, chapter: parsed.chapter }
+    const first = parsed.startVerse || 1
+    selected = [first, parsed.endVerse || first]
+    anchorVerse = first
+    renderBrowse()
+  }
+
+  // ↑ / ↓ in the search box: the next or previous verse of the chapter list goes on Preview, and Enter sends it live.
+  function stepVerse(direction) {
+    const last = verseCount(browse.book, browse.chapter, api.translation())
+    const verse = Math.min(Math.max(1, (direction > 0 ? selected[1] : selected[0]) + direction), last)
+    const reference = `${browse.book} ${browse.chapter}:${verse}`
+    input.value = reference
+    pick({ book: browse.book, chapter: browse.chapter, startVerse: verse, endVerse: verse, reference })
   }
 
   function openBrowseBook(book) {
@@ -269,7 +343,8 @@ export function createScripturePanel(container, api) {
     if (step) {
       const chapter = browse.chapter + Number(step)
       browse = { ...browse, chapter }
-      anchorVerse = null
+      anchorVerse = 1
+      selected = [1, 1]
       renderBrowse()
       return show({ book: browse.book, chapter, startVerse: 1, endVerse: null, reference: `${browse.book} ${chapter}` })
     }
@@ -287,7 +362,8 @@ export function createScripturePanel(container, api) {
     }
     if (target.dataset.chapter) {
       browse = { ...browse, chapter: Number(target.dataset.chapter) }
-      anchorVerse = null
+      anchorVerse = 1
+      selected = [1, 1]
       renderBrowse()
       return show({ book: browse.book, chapter: browse.chapter, startVerse: 1, endVerse: null, reference: `${browse.book} ${browse.chapter}` })
     }
@@ -297,12 +373,22 @@ export function createScripturePanel(container, api) {
       const verse = Number(target.dataset.verse)
       const [first, last] = event.shiftKey && anchorVerse ? [Math.min(anchorVerse, verse), Math.max(anchorVerse, verse)] : [verse, verse]
       if (!event.shiftKey || !anchorVerse) anchorVerse = verse
-      for (const tile of browseBody.querySelectorAll('.number-tile')) {
+      selected = [first, last]
+      for (const tile of browseBody.querySelectorAll('[data-verse]')) {
         const number = Number(tile.dataset.verse)
         tile.classList.toggle('active', number >= first && number <= last)
       }
-      show({ book: browse.book, chapter: browse.chapter, startVerse: first, endVerse: last, reference: first === last ? `${reference}:${first}` : `${reference}:${first}–${last}` })
+      const label = first === last ? `${reference}:${first}` : `${reference}:${first}–${last}`
+      if (show({ book: browse.book, chapter: browse.chapter, startVerse: first, endVerse: last, reference: label })) {
+        // The search box follows, so Enter there sends this passage live.
+        input.value = label
+        lastPicked = label
+      }
     }
+  })
+
+  browseBody.addEventListener('dblclick', event => {
+    if (event.target.closest('.verse-row') && !instant) api.goLive()
   })
 
   // ——— Recent ———

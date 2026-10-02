@@ -39,3 +39,18 @@ test('the reference can sit just above the passage, with an adjustable gap', asy
   assert.equal(normalizeStyle({}).referenceGap, 90, 'the gap stays as before for existing designs')
   assert.equal(normalizeStyle({ referenceGap: 999 }).referenceGap, 300)
 })
+
+test('Scripture search forgives common misspellings, but not ordinary words', async () => {
+  const { suggest } = await import('../src/scripture-search.js')
+  const top = text => suggest(text, { translation: 'kjv' })[0]?.label
+  assert.equal(top('jhon 3 16'), 'John 3:16')
+  assert.equal(top('mathew 5 3'), 'Matthew 5:3')
+  assert.equal(top('genisis 1 1'), 'Genesis 1:1')
+  assert.equal(top('eclesiastes 3 1'), 'Ecclesiastes 3:1')
+  assert.equal(top('ezekial 37'), 'Ezekiel 37')
+  assert.equal(top('songs 2'), 'Song of Solomon 2')
+  assert.deepEqual(suggest('thesalonians 2', { translation: 'kjv' }).slice(0, 2).map(item => item.label), ['1 Thessalonians 2', '2 Thessalonians 2'])
+  // Words without a chapter number are a word search, never a guessed book.
+  assert.equal(suggest('lord is my shepherd', { translation: 'kjv' })[0].kind, 'text')
+  assert.equal(suggest('grace', { translation: 'kjv' })[0].kind, 'text')
+})

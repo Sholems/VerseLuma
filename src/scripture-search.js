@@ -13,7 +13,7 @@ const ABBREVIATIONS = {
   mrk: 'Mark', lk: 'Luke', jn: 'John', jhn: 'John', ac: 'Acts', rm: 'Romans', co: 'Corinthians', cor: 'Corinthians',
   ga: 'Galatians', eph: 'Ephesians', php: 'Philippians', phil: 'Philippians', cl: 'Colossians', th: 'Thessalonians',
   thess: 'Thessalonians', ti: 'Timothy', tim: 'Timothy', tt: 'Titus', phm: 'Philemon', hb: 'Hebrews', jas: 'James', jm: 'James',
-  pe: 'Peter', pet: 'Peter', jud: 'Jude', rv: 'Revelation', rev: 'Revelation'
+  pe: 'Peter', pet: 'Peter', jud: 'Jude', rv: 'Revelation', rev: 'Revelation', songs: 'Song of Solomon', canticles: 'Song of Solomon'
 }
 const ORDINALS = { first: '1', second: '2', third: '3', '1st': '1', '2nd': '2', '3rd': '3', i: '1', ii: '2', iii: '3' }
 const BOOKS = BOOK_DATA.map(([name, chapters], order) => ({ name, chapters, order, key: name.toLowerCase().replace(/\s+/g, '') }))
@@ -24,8 +24,38 @@ function normalizeBookInput(text) {
   return words.join('')
 }
 
+// How many letters differ between two words: added, removed, changed, or two neighbours swapped ("jhon" → "john").
+function editDistance(a, b) {
+  const rows = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)])
+  for (let j = 1; j <= b.length; j++) rows[0][j] = j
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1
+      rows[i][j] = Math.min(rows[i - 1][j] + 1, rows[i][j - 1] + 1, rows[i - 1][j - 1] + cost)
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) rows[i][j] = Math.min(rows[i][j], rows[i - 2][j - 2] + 1)
+    }
+  }
+  return rows[a.length][b.length]
+}
+
+// Misspelt book names ("genisis", "mathew", "ezekial", "colosians"): one letter out for short names, two for long
+// ones. A book typed without its number ("thesalonians") offers every numbered book of that name.
+function closeBooks(key) {
+  const digit = /^[1-3]/.test(key) ? key[0] : ''
+  const rest = digit ? key.slice(1) : key
+  if (rest.length < 4) return []
+  const allowed = rest.length >= 7 ? 2 : 1
+  return BOOKS.map(book => {
+    const bookDigit = /^[1-3]/.test(book.key) ? book.key[0] : ''
+    if (digit && bookDigit !== digit) return null
+    const distance = editDistance(rest, bookDigit ? book.key.slice(1) : book.key)
+    return distance <= allowed ? { book, distance } : null
+  }).filter(Boolean).sort((a, b) => a.distance - b.distance || a.book.order - b.book.order).map(entry => entry.book)
+}
+
 // Books whose names start with what was typed, in Bible order; numbered books follow plain ones ("jo" → John before 1 John).
-export function matchBooks(text) {
+// fuzzy: also accept misspelt names (used when a chapter number follows, so ordinary words are not taken for books).
+export function matchBooks(text, { fuzzy = false } = {}) {
   const key = normalizeBookInput(text)
   if (!key) return []
   const digit = /^[1-3]/.test(key) ? key[0] : ''
@@ -35,7 +65,8 @@ export function matchBooks(text) {
   const starts = BOOKS.filter(book => book.key.startsWith(key))
   const numbered = digit ? [] : BOOKS.filter(book => /^[1-3]/.test(book.key) && book.key.slice(1).startsWith(key))
   const seen = new Set()
-  return [...exact, ...starts, ...numbered].filter(book => !seen.has(book.name) && seen.add(book.name))
+  const found = [...exact, ...starts, ...numbered].filter(book => !seen.has(book.name) && seen.add(book.name))
+  return found.length || !fuzzy ? found : closeBooks(key)
 }
 
 const REFERENCE_SHAPE = /^\s*((?:[1-3]|i{1,3}|first|second|third|1st|2nd|3rd)?\s*[a-z][a-z .]*?)\s*(?:(\d+)\s*(?:[:.\s]\s*(\d+)?)?\s*(?:[-–]\s*(\d+))?)?\s*$/i
@@ -92,7 +123,7 @@ export function suggest(input, { translation = 'kjv', limit = 8 } = {}) {
   if (!text) return []
   const items = []
   const shape = REFERENCE_SHAPE.exec(text)
-  const books = shape ? matchBooks(shape[1]) : []
+  const books = shape ? matchBooks(shape[1], { fuzzy: Boolean(shape[2]) }) : []
 
   if (books.length) {
     const [, , chapterText, verseText, endText] = shape
