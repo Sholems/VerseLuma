@@ -67,7 +67,7 @@ const storeButton = (label = 'Get it from Microsoft') => STORE_LIVE
 
 function layout({ title, description, body, depth, active, wide = false }) {
   const up = '../'.repeat(depth)
-  const nav = [['', 'Home', 'home'], ['docs/', 'User manual', 'docs'], ['support.html', 'Support', 'support'], ['changelog.html', "What's new", 'changelog'], ['members.html', 'Downloads', 'members'], ['donate.html', 'Give', 'donate']]
+  const nav = [['', 'Home', 'home'], ['docs/', 'User manual', 'docs'], ['support.html', 'Support', 'support'], ['changelog.html', "What's new", 'changelog'], ['members.html', 'Free backgrounds', 'members'], ['donate.html', 'Give', 'donate']]
   return `<!doctype html>
 <html lang="en">
 <head>
