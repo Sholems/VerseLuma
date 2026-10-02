@@ -117,3 +117,8 @@
 .vertical .lt { bottom: 260px; }
 .vertical.pos-top .lt { top: 180px; }
 .vertical .lt-name { bottom: calc(260px + var(--caption-h, 0px) + 18px); }
+
+/* Long passages in parts: progress along the bottom of the band */
+.lt-progress { position: absolute; left: 0; right: 0; bottom: 0; height: 4px; background: color-mix(in srgb, var(--text) 18%, transparent); z-index: 2; }
+.lt-progress[hidden] { display: none; }
+.lt-progress b { display: block; height: 100%; width: 0; background: var(--accent); transition: width 500ms ease; }

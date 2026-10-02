@@ -47,7 +47,9 @@ export const DEFAULT_STREAM_SETTINGS = {
   bandColor: STREAM_THEMES['navy-gold'].bandColor, bandColor2: STREAM_THEMES['navy-gold'].bandColor2, gradient: false,
   textColor: '#ffffff', accentColor: '#f0bc55', bandOpacity: 86, stripeOpacity: 100, band: true,
   // Text
-  font: '', textHeight: 4.3, maxLines: 3, chunk: true, readingWpm: 170, referenceStyle: 'band',
+  font: '', textHeight: 4.3,
+  // Take the band colours and font from the projector's background and style.
+  matchLook: false, maxLines: 3, chunk: true, readingWpm: 170, referenceStyle: 'band',
   // Motion
   animation: 'fade-rise', animationMs: 450, easing: 'broadcast', stagger: true, staggerMs: 90, accentDraw: true, textOnly: true, autoHide: 0,
   // Logo
@@ -86,6 +88,7 @@ export function normalizeStreamSettings(value = {}) {
     stripeOpacity: clamp(input.stripeOpacity, 0, 100, d.stripeOpacity),
     band: input.band !== false,
     font: typeof input.font === 'string' ? input.font.slice(0, 40) : '',
+    matchLook: input.matchLook === true,
     // Earlier versions chose small, medium or large; text is now sized as a share of the frame height.
     textHeight: clamp(input.textHeight ?? OLD_SIZES[input.size], 2.5, 9, d.textHeight),
     maxLines: Math.round(clamp(input.maxLines, 1, 6, d.maxLines)),

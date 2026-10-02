@@ -46,6 +46,12 @@ function buildBackgroundLayer(background, playVideo) {
       layer.style.setProperty('--flare', background.flare || '#ffffff')
       layer.append(element('i', 'stage-flare top'), element('i', 'stage-flare bottom'))
     }
+    if (background.motion) {
+      // Moving light drawn with a few layers; only transform and opacity animate, so it stays smooth.
+      layer.classList.add('motion', `motion-${background.motion}`)
+      layer.style.setProperty('--glow', background.glow || '#ffffff')
+      for (let index = 1; index <= 3; index++) layer.append(element('i', `stage-motion m${index}`))
+    }
   }
   return layer
 }
@@ -658,6 +664,7 @@ export function createStage(host, { aspect = null, playVideo = true, onReadabili
       dim.style.opacity = isMedia ? String(style.dim / 100) : '0'
       backgroundLayers.style.setProperty('--background-blur', `${style.backgroundBlur}px`)
       backgroundLayers.classList.toggle('blurred', style.backgroundBlur > 0)
+      backgroundLayers.classList.toggle('drift', Boolean(style.pictureMotion) && background.kind === 'image')
       const safeX = STAGE_WIDTH * style.safeMargin / 100
       const safeY = (stage.clientHeight || 1080) * style.safeMargin / 100
       Object.assign(safeGuide.style, { left: `${safeX}px`, right: `${safeX}px`, top: `${safeY}px`, bottom: `${safeY}px` })

@@ -58,6 +58,7 @@ export function createDesignPanel(container, { canImport, canUploadLogo, onStyle
       <div class="group-head"><h3>Background</h3>${canImport ? '<button type="button" class="link-button" data-action="import">+ Add picture or video</button>' : ''}</div>
       <div class="background-grid" data-role="backgrounds"></div>
       <label class="field range-field"><span class="field-label">Darken pictures and videos</span><input type="range" min="0" max="80" step="5" data-setting="dim"><output data-for="dim"></output></label>
+      <label class="switch"><input type="checkbox" data-setting="pictureMotion"><span></span>Gently move pictures (slow zoom and drift)</label>
     </section>
     <section class="group text-group">
       <div class="group-head"><h3>Text</h3>

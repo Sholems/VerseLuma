@@ -23,6 +23,7 @@ function buildCaption() {
     <div class="lt-band">
       <i class="lt-accent" aria-hidden="true"></i>
       <img class="lt-logo" alt="" hidden>
+      <i class="lt-progress" aria-hidden="true" hidden><b></b></i>
       <div class="lt-body">
         <p class="lt-title" hidden></p>
         <p class="lt-text"></p>
@@ -239,8 +240,16 @@ export function createLowerThird(root, { transparent = false } = {}) {
     }, half)
   }
 
+  // A long passage shown in parts: a thin line along the band shows how far through it is.
+  function showProgress() {
+    const bar = caption.querySelector('.lt-progress')
+    bar.hidden = pieces.length < 2
+    bar.firstElementChild.style.width = `${(pieceIndex + 1) / Math.max(1, pieces.length) * 100}%`
+  }
+
   function schedule(template) {
     clearTimers()
+    showProgress()
     if (pieceIndex < pieces.length - 1) {
       pieceTimer = setTimeout(() => {
         pieceIndex++

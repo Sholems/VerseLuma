@@ -47,7 +47,14 @@ export const BUILT_IN_BACKGROUNDS = [
   { id: 'frame-crimson', name: 'Crimson frame', kind: 'gradient', frame: true, flare: '#ffd9c9', text: '#ffffff', css: 'radial-gradient(120% 100% at 50% 50%, #6e1219 0%, #3d070c 58%, #1c0306 100%)' },
   { id: 'frame-navy', name: 'Navy frame', kind: 'gradient', frame: true, flare: '#cfe3ff', text: '#ffffff', css: 'radial-gradient(120% 100% at 50% 50%, #17386b 0%, #0a1d3d 58%, #040b1a 100%)' },
   { id: 'frame-royal', name: 'Royal frame', kind: 'gradient', frame: true, flare: '#ead8ff', text: '#ffffff', css: 'radial-gradient(120% 100% at 50% 50%, #4b1f7a 0%, #26103f 58%, #10061c 100%)' },
-  { id: 'frame-emerald', name: 'Emerald frame', kind: 'gradient', frame: true, flare: '#d3ffe9', text: '#ffffff', css: 'radial-gradient(120% 100% at 50% 50%, #145c43 0%, #0a3326 58%, #03130d 100%)' }
+  { id: 'frame-emerald', name: 'Emerald frame', kind: 'gradient', frame: true, flare: '#d3ffe9', text: '#ffffff', css: 'radial-gradient(120% 100% at 50% 50%, #145c43 0%, #0a3326 58%, #03130d 100%)' },
+  // Moving backgrounds drawn live by VerseLuma: no video files, smooth on older computers.
+  { id: 'motion-glory', name: 'Glory dust', kind: 'gradient', motion: 'particles', glow: '#f6d27a', text: '#ffffff', css: 'radial-gradient(120% 100% at 50% 100%, #3a2a10 0%, #1a1208 55%, #080503 100%)' },
+  { id: 'motion-bokeh', name: 'Bokeh lights', kind: 'gradient', motion: 'bokeh', glow: '#9cc4ff', text: '#ffffff', css: 'radial-gradient(120% 100% at 30% 20%, #1d3463 0%, #0c1733 55%, #050a18 100%)' },
+  { id: 'motion-rays', name: 'Rays of light', kind: 'gradient', motion: 'rays', glow: '#fff1c9', text: '#ffffff', css: 'radial-gradient(130% 100% at 50% -10%, #5a4a2c 0%, #23201a 50%, #0b0a08 100%)' },
+  { id: 'motion-clouds', name: 'Heavenly clouds', kind: 'gradient', motion: 'clouds', glow: '#e9f1ff', text: '#ffffff', css: 'linear-gradient(180deg, #1c3b6b 0%, #2d5b93 55%, #6b8fc0 100%)' },
+  { id: 'motion-waves', name: 'Worship waves', kind: 'gradient', motion: 'waves', glow: '#c7a6ff', text: '#ffffff', css: 'linear-gradient(160deg, #1a0d33 0%, #33175e 50%, #120824 100%)' },
+  { id: 'motion-shimmer', name: 'Gold shimmer', kind: 'gradient', motion: 'shimmer', glow: '#f2cf78', text: '#ffffff', css: 'radial-gradient(120% 100% at 50% 50%, #2a2112 0%, #120e07 60%, #050403 100%)' }
 ]
 
 export const DEFAULT_STYLE = {
@@ -78,6 +85,8 @@ export const DEFAULT_STYLE = {
   safeMargin: 8,
   // Behind the text
   backgroundBlur: 0,
+  // A slow zoom and drift on picture backgrounds, so still pictures move gently.
+  pictureMotion: false,
   textPanel: false,
   panelColor: '#000000',
   panelOpacity: 58,
@@ -160,6 +169,7 @@ export function normalizeStyle(value = {}, { legacyTheme } = {}) {
     verticalPosition: pick(input.verticalPosition, VERTICAL_POSITIONS, DEFAULT_STYLE.verticalPosition),
     safeMargin: clamp(input.safeMargin, 0, 15, DEFAULT_STYLE.safeMargin),
     backgroundBlur: clamp(input.backgroundBlur, 0, 20, DEFAULT_STYLE.backgroundBlur),
+    pictureMotion: input.pictureMotion === true,
     textPanel: input.textPanel === true || input.effect === 'panel',
     panelColor: color(input.panelColor, DEFAULT_STYLE.panelColor),
     panelOpacity: clamp(input.panelOpacity, 10, 95, DEFAULT_STYLE.panelOpacity),

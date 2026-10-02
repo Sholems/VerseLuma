@@ -8,7 +8,7 @@ import {
   LOGO_POSITIONS, REFERENCE_STYLES, STREAM_ANIMATIONS, STREAM_EASINGS, STREAM_ITEM_TYPES, STREAM_KEY_COLORS, STREAM_TEMPLATES, STREAM_THEMES,
   applyStreamTheme, keyConflicts, normalizeStreamSettings, templateFor
 } from '../lower-third/settings.js'
-import { FONT_OPTIONS, fontStack } from '../look.js'
+import { BUILT_IN_BACKGROUNDS, FONT_OPTIONS, fontStack } from '../look.js'
 import { logoUrl } from '../branding.js'
 import { escapeHtml } from '../html.js'
 import { getChapter, isTranslationLoaded, listTranslations, loadTranslation, translationInfo } from '../bible.js'
@@ -59,7 +59,12 @@ export function normalizeLibrary(value) {
     .filter(entry => entry && String(entry.name || '').trim())
     .slice(0, 100)
     .map(entry => ({ id: String(entry.id || makeId('cue')), kind: entry.kind === 'message' ? 'message' : 'name', name: String(entry.name).trim().slice(0, 60), role: String(entry.role || '').trim().slice(0, 120) }))
-  return { names, sets, rundown, nameSeconds: Math.min(120, Math.max(0, Number(input.nameSeconds ?? 8) || 0)) }
+  // The sermon title, shown again every few minutes for viewers who join late (0 = only when asked).
+  const sermon = input.sermon && typeof input.sermon === 'object' ? input.sermon : {}
+  return {
+    names, sets, rundown, nameSeconds: Math.min(120, Math.max(0, Number(input.nameSeconds ?? 8) || 0)),
+    sermon: { title: String(sermon.title || '').trim().slice(0, 80), series: String(sermon.series || '').trim().slice(0, 80), every: Math.min(30, Math.max(0, Math.round(Number(sermon.every) || 0))) }
+  }
 }
 
 export function readStoredLibrary() {
@@ -98,6 +103,29 @@ function isManualCaption() {
   return app.state.stream.captionTake === 'manual'
 }
 
+// With "Match the projector look", the band takes its colours from the projector's built-in background.
+export function lookColors(background) {
+  if (!background?.css) return null
+  const colors = background.css.match(/#[0-9a-f]{6}/gi) || []
+  if (!colors.length) return null
+  const light = background.text && /^#[0-3]/.test(background.text)
+  return {
+    bandColor: (colors[1] || colors[0]).toLowerCase(),
+    bandColor2: colors[0].toLowerCase(),
+    gradient: colors.length > 1,
+    textColor: (background.text || '#ffffff').toLowerCase(),
+    accentColor: (background.glow || background.flare || (light ? '#8a5a12' : '#f2cf78')).toLowerCase()
+  }
+}
+
+function matchedStream() {
+  const stream = app.state.stream
+  if (!stream.matchLook) return stream
+  const background = BUILT_IN_BACKGROUNDS.find(entry => entry.id === app.state.style.backgroundId)
+  const colors = lookColors(background)
+  return colors ? { ...stream, ...colors, theme: 'custom' } : stream
+}
+
 // What the livestream renderer needs. For the web overlay the logo is served by the web server.
 // With manual captions, Program keeps the caption last taken until the operator takes the next one.
 function lowerThirdMessage({ web = false } = {}) {
@@ -106,8 +134,8 @@ function lowerThirdMessage({ web = false } = {}) {
   return {
     mode: caption.mode,
     slide: caption.slide,
-    stream: app.state.stream,
-    font: fontStack(app.state.stream.font || app.state.style.font),
+    stream: matchedStream(),
+    font: fontStack(app.state.stream.matchLook ? app.state.style.headingFont : app.state.stream.font || app.state.style.font),
     logoUrl: web ? (file ? `/logo?v=${encodeURIComponent(file)}` : null) : logoUrl(app.state.branding),
     visible: app.state.lowerThirdVisible,
     template: caption.template,
@@ -208,17 +236,33 @@ function setStreamSettings(next, { save = true, rebuild = true } = {}) {
   refresh({ rebuild })
 }
 
-function setLibrary(next, { save = true } = {}) {
+function setLibrary(next, { save = true, render = true } = {}) {
   app.state.lowerThirdLibrary = normalizeLibrary(next)
   saveLocal()
   if (save) app.saveSettings()
-  renderDialog()
+  if (render) renderDialog()
 }
 
 function toggleLowerThird(visible = !app.state.lowerThirdVisible) {
   app.state.lowerThirdVisible = visible
   refresh()
   app.showToast(visible ? 'Lower third shown on the livestream.' : 'Lower third hidden on the livestream (G shows it again).', { duration: 2500 })
+}
+
+// The sermon title as a message graphic; it comes back every few minutes while a title is set.
+let sermonShownAt = 0
+function showSermonTitle() {
+  const { title, series } = app.state.lowerThirdLibrary.sermon
+  if (!title) return
+  sermonShownAt = Date.now()
+  showNameTitle({ id: 'sermon', kind: 'message', name: title, role: series }, Math.max(6, app.state.lowerThirdLibrary.nameSeconds || 8))
+}
+
+function sermonReminder() {
+  const { title, every } = app.state.lowerThirdLibrary.sermon
+  if (!title || !every || activeNameTitle() || !app.state.lowerThirdVisible) return
+  if (!sermonShownAt) sermonShownAt = Date.now()
+  else if (Date.now() - sermonShownAt >= every * 60_000) showSermonTitle()
 }
 
 function showNameTitle(entry, seconds = app.state.lowerThirdLibrary.nameSeconds) {
@@ -314,7 +358,7 @@ function renderDialog() {
         ${rangeControl('bandOpacity', 'Band strength (Browser source; the keyed window is always solid)', 20, 100, 5, s.bandOpacity, '%')}
         ${rangeControl('stripeOpacity', 'Accent stripe strength', 0, 100, 5, s.stripeOpacity, '%')}
       </div>
-      <div class="switches">${checkControl('band', 'Band behind the words', s.band)}${checkControl('gradient', 'Blend the two band colours', s.gradient)}</div>
+      <div class="switches">${checkControl('matchLook', 'Match the projector look (colours and font follow the Design tab)', s.matchLook)}${checkControl('band', 'Band behind the words', s.band)}${checkControl('gradient', 'Blend the two band colours', s.gradient)}</div>
     </section>
     <section class="lt-section"><h3 class="dialog-section">Text</h3>
       <div class="lt-grid">
@@ -372,6 +416,11 @@ function renderDialog() {
       <div class="row lt-name-add"><input data-new-name placeholder="Name, e.g. Pastor Jane Doe" maxlength="60"><input data-new-role placeholder="Role, e.g. Senior Pastor" maxlength="80"><button type="button" class="button" data-add-name>Add</button></div>
       <div class="lt-grid">${rangeControl('nameSeconds', 'Show a name for (seconds, 0 = until hidden)', 0, 60, 1, library.nameSeconds, ' s')}</div>
       ${activeNameTitle() ? '<button type="button" class="link-button danger" data-hide-name>Hide the name title</button>' : ''}
+    </section>
+    <section class="lt-section"><h3 class="dialog-section">Sermon title</h3>
+      <p class="hint first">Shows the sermon title for a few seconds, and again every few minutes for viewers who join late.</p>
+      <div class="row lt-name-add"><input data-sermon="title" value="${escapeHtml(library.sermon.title)}" placeholder="Sermon title, e.g. Walking in Faith" maxlength="80"><input data-sermon="series" value="${escapeHtml(library.sermon.series)}" placeholder="Series or preacher (optional)" maxlength="80"><button type="button" class="button" data-show-sermon${library.sermon.title ? '' : ' disabled'}>Show now</button></div>
+      <div class="lt-grid">${rangeControl('sermonEvery', 'Show again every (minutes, 0 = only when asked)', 0, 30, 1, library.sermon.every, ' min')}</div>
     </section>
     <section class="lt-section"><h3 class="dialog-section">Saved sets</h3>
       <div class="lt-sets">${library.sets.map(set => `<span class="template-chip"><button type="button" class="template" data-apply-set="${escapeHtml(set.id)}">${escapeHtml(set.name)}</button><button type="button" class="template-remove" data-delete-set="${escapeHtml(set.id)}" aria-label="Delete ${escapeHtml(set.name)}">×</button></span>`).join('') || '<p class="hint">Save the current design, theme and settings to switch back to them later.</p>'}</div>
@@ -444,6 +493,7 @@ export function setupLowerThirds() {
     </div>`
   document.body.append(dialog)
   preview = createLowerThird(dialog.querySelector('[data-lt-preview]'), { transparent: true })
+  setInterval(sermonReminder, 15_000)
   cueMonitor = createLowerThird(dialog.querySelector('[data-lt-cue]'), { transparent: true })
   app.bindMidiSection(dialog, () => renderDialog())
   // T, N, H and G work while this dialog is open too (not while typing).
@@ -463,11 +513,19 @@ export function setupLowerThirds() {
   })
 
   dialog.addEventListener('input', event => {
+    const field = event.target.dataset.sermon
+    if (field) {
+      setLibrary({ ...app.state.lowerThirdLibrary, sermon: { ...app.state.lowerThirdLibrary.sermon, [field]: event.target.value } }, { render: false })
+      const show = dialog.querySelector('[data-show-sermon]')
+      if (show) show.disabled = !app.state.lowerThirdLibrary.sermon.title
+      return
+    }
     const key = event.target.dataset.lt
     if (!key) return
     const output = event.target.parentElement.querySelector('output')
     if (output) output.textContent = `${event.target.value}${output.textContent.replace(/^[-\d.]+/, '')}`
     if (key === 'nameSeconds') return setLibrary({ ...app.state.lowerThirdLibrary, nameSeconds: valueOf(event.target) })
+    if (key === 'sermonEvery') return setLibrary({ ...app.state.lowerThirdLibrary, sermon: { ...app.state.lowerThirdLibrary.sermon, every: valueOf(event.target) } }, { render: false })
     const value = valueOf(event.target)
     const current = app.state.stream
     if (key.startsWith('byType.')) return setStreamSettings({ ...current, byType: { ...current.byType, [key.slice(7)]: value } })
@@ -497,6 +555,7 @@ export function setupLowerThirds() {
     if (target.dataset.ltTake !== undefined) return take()
     if (target.dataset.ltNext !== undefined) return nextGraphic()
     if (target.dataset.ltHideGraphic !== undefined) return showNameTitle(null)
+    if (target.dataset.showSermon !== undefined) return showSermonTitle()
     if (target.dataset.ltTakeCaption !== undefined) return takeCaption()
     if (target.dataset.ndiToggle !== undefined) {
       target.disabled = true
