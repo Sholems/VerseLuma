@@ -270,6 +270,7 @@ function registerBackgroundHandlers() {
   webServer = new PresentationServer({
     onControl: action => operatorWindow?.webContents.send('presenter:control', action),
     resolveLogo: file => mediaStore.resolve(file),
+    resolveMedia: (kind, file) => kind === 'backgrounds' ? backgroundLibrary.resolve(file) : mediaStore.resolve(file),
     distPath: DIST_PATH,
     pinStore: {
       read: () => { try { return JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'remote-pin.json'), 'utf8')).pin } catch { return null } },
@@ -813,6 +814,7 @@ app.whenReady().then(() => {
   ipcMain.on('presenter:send-output', (event, payload) => {
     if (event.sender !== operatorWindow?.webContents) return
     currentPayload = payload
+    webServer?.updateProjector(payload)
     if (outputWindow && !outputWindow.isDestroyed()) {
       outputWindow.webContents.send('presenter:output-message', payload)
     }

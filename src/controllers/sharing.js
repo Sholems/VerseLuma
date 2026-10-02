@@ -35,6 +35,10 @@ export function setupSharing() {
         await navigator.clipboard.writeText(app.ui.phoneDialog.querySelector('[data-url="overlay"]').textContent)
         app.showToast('Livestream caption address copied.')
       }
+      if (event.target.closest('[data-copy-projector]')) {
+        await navigator.clipboard.writeText(app.ui.phoneDialog.querySelector('[data-url="projector"]').textContent)
+        app.showToast('Network projector address copied.')
+      }
       if (event.target.closest('[data-show-qr]')) {
         // Puts a "scan to follow along" slide with the QR code on preview, ready to send live.
         const status = await app.desktop.serverStatus()
@@ -65,7 +69,7 @@ function sendWeb() {
 
 function shareUrls(status) {
   const base = `http://${status.address}:${status.port}`
-  return { follow: `${base}/`, remote: `${base}/remote`, overlay: `${base}/overlay`, api: `${base}/api/control` }
+  return { follow: `${base}/`, remote: `${base}/remote`, overlay: `${base}/overlay`, projector: `${base}/projector`, api: `${base}/api/control` }
 }
 
 function renderPhoneDialog(status) {

@@ -69,3 +69,37 @@ test('moves to the next port when one is busy', async () => {
     await second.stop()
   }
 })
+
+test('the network projector gets the full slide and its pictures, nothing outside the media folders', async () => {
+  const fs = require('node:fs')
+  const os = require('node:os')
+  const path = require('node:path')
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'vl-projector-'))
+  fs.writeFileSync(path.join(folder, 'output.html'), '<!doctype html><main id="output"></main>')
+  fs.writeFileSync(path.join(folder, 'sunrise.jpg'), Buffer.from('0123456789'))
+  const server = new PresentationServer({ onControl() {}, distPath: folder, resolveMedia: (kind, file) => kind === 'backgrounds' && file === 'sunrise.jpg' ? path.join(folder, file) : null })
+  const { port } = await server.start(18440)
+  const base = `http://127.0.0.1:${port}`
+  try {
+    assert.match(await (await fetch(`${base}/projector`)).text(), /id="output"/)
+    server.updateProjector({ mode: 'content', background: { kind: 'image', url: 'sw-media://backgrounds/sunrise.jpg' } })
+    assert.equal(server.projector.background.url, '/sw-media/backgrounds/sunrise.jpg')
+    const events = await fetch(`${base}/events`)
+    const reader = events.body.getReader()
+    let received = ''
+    while (!received.includes('event: projector')) received += new TextDecoder().decode((await reader.read()).value)
+    await reader.cancel()
+    const picture = await fetch(`${base}/sw-media/backgrounds/sunrise.jpg`)
+    assert.equal(picture.headers.get('content-type'), 'image/jpeg')
+    assert.equal(await picture.text(), '0123456789')
+    const part = await fetch(`${base}/sw-media/backgrounds/sunrise.jpg`, { headers: { Range: 'bytes=2-4' } })
+    assert.equal(part.status, 206)
+    assert.equal(await part.text(), '234')
+    for (const bad of ['/sw-media/backgrounds/..%2Foutput.html', '/sw-media/media/sunrise.jpg', '/sw-media/other/sunrise.jpg']) {
+      assert.equal((await fetch(base + bad)).status, 404, bad)
+    }
+  } finally {
+    await server.stop()
+    fs.rmSync(folder, { recursive: true, force: true })
+  }
+})

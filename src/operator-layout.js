@@ -281,6 +281,12 @@ export function operatorLayout({ desktop, topbarLogo }) {
           <p class="hint">Add <code>?position=top</code> for the top of the screen, or <code>?theme=light</code> for a light caption.</p>
           <button type="button" class="button" data-copy-overlay>Copy address</button>
         </section>
+        <section class="share-card">
+          <h3>Network projector</h3>
+          <p>Open this address in a browser on another computer or smart TV on the same network to show the <b>full projector slide</b> — or use it as a 1920 × 1080 Browser source. Double-click for full screen.</p>
+          <code data-url="projector"></code>
+          <button type="button" class="button" data-copy-projector>Copy address</button>
+        </section>
       </div>
     </div>
   </dialog>

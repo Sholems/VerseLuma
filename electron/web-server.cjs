@@ -8,8 +8,10 @@ const os = require('node:os')
 const { followPage, overlayPage, remotePage, summaryPage } = require('./web-pages.cjs')
 
 // The built livestream page and its scripts, served for the transparent Browser-source overlay.
-const ASSET_TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.json': 'application/json' }
+const ASSET_TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json' }
 const LOGO_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.gif': 'image/gif', '.bmp': 'image/bmp' }
+// Pictures and videos behind projector slides, for the network projector page.
+const MEDIA_TYPES = { ...LOGO_TYPES, '.mp4': 'video/mp4', '.webm': 'video/webm', '.m4v': 'video/mp4', '.mov': 'video/quicktime' }
 const REMOTE_ACTIONS = new Set(['ping', 'next', 'previous', 'black', 'clear', 'logo', 'go-live', 'next-item', 'previous-item',
   // Lower thirds, for Stream Deck (Bitfocus Companion) and other controllers: show or hide the caption, take what is
   // in Preview, take the next graphic, hide the graphic, take or clear the caption.
@@ -30,10 +32,37 @@ function randomPin() {
   return String(Math.floor(1000 + Math.random() * 9000))
 }
 
+// A file with byte ranges, so background videos can play and loop in a browser.
+function sendFile(request, response, file, type) {
+  fs.stat(file, (error, stats) => {
+    if (error || !stats.isFile()) {
+      response.writeHead(404, { 'Content-Type': 'text/plain' })
+      return response.end('Not found')
+    }
+    const headers = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'max-age=3600', 'X-Content-Type-Options': 'nosniff' }
+    const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range || '')
+    if (range && (range[1] || range[2])) {
+      const start = range[1] ? Number(range[1]) : Math.max(0, stats.size - Number(range[2]))
+      const end = range[1] && range[2] ? Math.min(Number(range[2]), stats.size - 1) : stats.size - 1
+      if (start > end) {
+        response.writeHead(416, { 'Content-Range': `bytes */${stats.size}` })
+        return response.end()
+      }
+      response.writeHead(206, { ...headers, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${stats.size}` })
+      return fs.createReadStream(file, { start, end }).pipe(response)
+    }
+    response.writeHead(200, { ...headers, 'Content-Length': stats.size })
+    fs.createReadStream(file).pipe(response)
+  })
+}
+
 class PresentationServer {
   // distPath: the app's built pages, so /overlay can use the same lower-third designs as the livestream window.
   // pinStore: { read(), write(pin) } keeps the PIN the same between sessions, so Stream Deck buttons keep working.
-  constructor({ onControl, resolveLogo = () => null, distPath = null, pinStore = null }) {
+  // resolveMedia(kind, file): the path of a picture or video the projector shows ('media' or 'backgrounds').
+  constructor({ onControl, resolveLogo = () => null, resolveMedia = () => null, distPath = null, pinStore = null }) {
+    this.resolveMedia = resolveMedia
+    this.projector = null
     this.pinStore = pinStore
     this.onControl = onControl
     this.resolveLogo = resolveLogo
@@ -66,6 +95,16 @@ class PresentationServer {
     for (const client of this.clients) client.write(message)
   }
 
+  // The full projector slide, for /projector on another computer or TV. App-only sw-media:// links become
+  // /sw-media/ links this server answers.
+  updateProjector(payload) {
+    if (!payload) return
+    this.projector = JSON.parse(JSON.stringify(payload).replace(/sw-media:\/\/(media|backgrounds)\//g, '/sw-media/$1/'))
+    if (!this.running) return
+    const message = `event: projector\ndata: ${JSON.stringify(this.projector)}\n\n`
+    for (const client of this.clients) client.write(message)
+  }
+
   checkPin(address, pin) {
     const record = this.attempts.get(address) || { count: 0, lockedUntil: 0 }
     if (record.lockedUntil > Date.now()) return 'locked'
@@ -95,6 +134,20 @@ class PresentationServer {
       if (!page || !fs.existsSync(page)) return send(200, 'text/html; charset=utf-8', overlayPage())
       return fs.readFile(page, (error, data) => error ? send(200, 'text/html; charset=utf-8', overlayPage()) : send(200, 'text/html; charset=utf-8', data))
     }
+    if (request.method === 'GET' && url.pathname === '/projector') {
+      const page = this.distPath && path.join(this.distPath, 'output.html')
+      if (!page) return send(404, 'text/plain', 'Not found')
+      return fs.readFile(page, (error, data) => error ? send(404, 'text/plain', 'Not found') : send(200, 'text/html; charset=utf-8', data))
+    }
+    const media = request.method === 'GET' && /^\/sw-media\/(media|backgrounds)\/([^/]+)$/.exec(url.pathname)
+    if (media) {
+      let name = ''
+      try { name = decodeURIComponent(media[2]) } catch {}
+      const type = MEDIA_TYPES[path.extname(name).toLowerCase()]
+      const file = type && !name.includes('..') && !/[\\/]/.test(name) && this.resolveMedia(media[1], name)
+      if (!file) return send(404, 'text/plain', 'Not found')
+      return sendFile(request, response, file, type)
+    }
     if (request.method === 'GET' && url.pathname.startsWith('/assets/') && this.distPath) {
       // Only plain file names inside dist/assets, never anything outside it.
       const name = decodeURIComponent(url.pathname.slice('/assets/'.length))
@@ -111,6 +164,7 @@ class PresentationServer {
     if (request.method === 'GET' && url.pathname === '/events') {
       response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' })
       response.write(`retry: 2000\nevent: feed\ndata: ${JSON.stringify(this.feed)}\n\n`)
+      if (this.projector) response.write(`event: projector\ndata: ${JSON.stringify(this.projector)}\n\n`)
       this.clients.add(response)
       const keepAlive = setInterval(() => response.write(': keep-alive\n\n'), 20_000)
       request.on('close', () => {

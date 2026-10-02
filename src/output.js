@@ -11,7 +11,12 @@ function render(payload) {
 }
 
 if (desktop?.isDesktop) desktop.onOutputMessage(render)
-else if (channel) channel.onmessage = event => render(event.data?.payload)
+else if (location.pathname === '/projector') {
+  // The network projector: another computer or TV on the church network shows the live slide in a browser.
+  new EventSource('/events').addEventListener('projector', event => {
+    try { render(JSON.parse(event.data)) } catch {}
+  })
+} else if (channel) channel.onmessage = event => render(event.data?.payload)
 
 try { render(JSON.parse(localStorage.getItem(CURRENT_PAYLOAD_KEY))) } catch {}
 
