@@ -10,7 +10,8 @@ const SEGMENTS = {
   align: [['left', 'Left'], ['center', 'Centre'], ['right', 'Right']],
   versesPerSlide: [['auto', 'Auto'], ['1', '1'], ['2', '2'], ['3', '3']],
   referencePosition: [['above', 'Above'], ['below', 'Below'], ['top', 'Top edge'], ['bottom', 'Bottom edge'], ['hidden', 'Hidden']],
-  textEntrance: [['none', 'None'], ['fade', 'Fade'], ['rise', 'Rise'], ['zoom', 'Zoom']]
+  textEntrance: [['none', 'None'], ['fade', 'Fade'], ['rise', 'Rise'], ['zoom', 'Zoom']],
+  songLabel: [['none', 'Nothing'], ['section', 'Verse name'], ['title', 'Song title'], ['both', 'Both']]
 }
 
 function segmented(setting, label) {
@@ -165,6 +166,7 @@ export function createDesignPanel(container, { canImport, canUploadLogo, onStyle
       ${segmented('referencePosition', 'Reference')}
       ${rangeControl('referenceGap', 'Space between passage and reference (Above / Below)', 0, 300, 10, '%')}
       ${segmented('textEntrance', 'Text entrance (the reference follows the words)')}
+      ${segmented('songLabel', 'On song slides, show (where the reference goes)')}
       ${rangeControl('maxLines', 'Max lines per slide', 0, 12, 1)}
       <p class="hint">"Auto" lets VerseLuma decide. Fewer lines means bigger text and more slides.</p>
     </section>

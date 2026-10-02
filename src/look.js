@@ -88,6 +88,8 @@ export const DEFAULT_STYLE = {
   referenceGap: 90,
   // How the words arrive on a new slide: 'none' (a plain cross-fade), 'fade', 'rise' or 'zoom'. The reference follows.
   textEntrance: 'none',
+  // A label on song slides, placed and styled like a Scripture reference: 'none', 'section', 'title' or 'both'.
+  songLabel: 'none',
   verseNumberFont: '',
   verseNumberSize: 42,
   verseNumberOpacity: 85,
@@ -165,6 +167,7 @@ export function normalizeStyle(value = {}, { legacyTheme } = {}) {
     referenceSize: clamp(input.referenceSize, 50, 160, DEFAULT_STYLE.referenceSize),
     referenceGap: clamp(input.referenceGap, 0, 300, DEFAULT_STYLE.referenceGap),
     textEntrance: pick(input.textEntrance, ['none', 'fade', 'rise', 'zoom'], DEFAULT_STYLE.textEntrance),
+    songLabel: pick(input.songLabel, ['none', 'section', 'title', 'both'], DEFAULT_STYLE.songLabel),
     verseNumberFont: optionalFont(input.verseNumberFont),
     verseNumberSize: clamp(input.verseNumberSize, 20, 80, DEFAULT_STYLE.verseNumberSize),
     verseNumberOpacity: clamp(input.verseNumberOpacity, 20, 100, DEFAULT_STYLE.verseNumberOpacity),

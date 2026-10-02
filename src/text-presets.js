@@ -51,22 +51,37 @@ export const STYLE_PACKS = [
   {
     id: 'broadcast-gold', label: 'Broadcast Gold', hint: 'Crimson frame, bold Poppins, gold reference above',
     font: 'poppins', backgroundId: 'frame-crimson', referenceColor: '#f5c518',
-    changes: { ...PLAIN, ...SOFT_SHADOW, backgroundId: 'frame-crimson', font: 'poppins', headingFont: 'poppins', referenceFont: 'poppins', bold: true, textColor: 'white', referenceColor: '#f5c518', referencePosition: 'above', referenceGap: 30, referenceSize: 120, lineSpacing: 118, align: 'center', textEntrance: 'rise' }
+    changes: { ...PLAIN, ...SOFT_SHADOW, backgroundId: 'frame-crimson', font: 'poppins', headingFont: 'poppins', referenceFont: 'poppins', bold: true, textColor: 'white', referenceColor: '#f5c518', titleColor: '#f5c518', songLabel: 'both', referencePosition: 'above', referenceGap: 30, referenceSize: 120, lineSpacing: 118, align: 'center', textEntrance: 'rise' }
   },
   {
     id: 'royal', label: 'Royal', hint: 'Purple frame, Lora text, Cinzel reference',
     font: 'cinzel', backgroundId: 'frame-royal', referenceColor: '#e9c46a',
-    changes: { ...PLAIN, ...SOFT_SHADOW, backgroundId: 'frame-royal', font: 'lora', headingFont: 'cinzel', referenceFont: 'cinzel', bold: false, textColor: 'ivory', referenceColor: '#e9c46a', referencePosition: 'above', referenceGap: 45, referenceSize: 105, lineSpacing: 140, align: 'center', textEntrance: 'fade' }
+    changes: { ...PLAIN, ...SOFT_SHADOW, backgroundId: 'frame-royal', font: 'lora', headingFont: 'cinzel', referenceFont: 'cinzel', bold: false, textColor: 'ivory', referenceColor: '#e9c46a', titleColor: '#e9c46a', songLabel: 'both', referencePosition: 'above', referenceGap: 45, referenceSize: 105, lineSpacing: 140, align: 'center', textEntrance: 'fade' }
   },
   {
     id: 'worship', label: 'Worship', hint: 'Navy frame, soft Nunito, gentle fade',
     font: 'nunito', backgroundId: 'frame-navy', referenceColor: '#9fc3ff',
-    changes: { ...PLAIN, ...SOFT_SHADOW, backgroundId: 'frame-navy', font: 'nunito', headingFont: 'nunito', lyricsFont: 'nunito', referenceFont: 'nunito', bold: true, textColor: 'white', referenceColor: '#9fc3ff', referencePosition: 'below', referenceGap: 50, referenceSize: 90, lineSpacing: 128, align: 'center', textEntrance: 'fade' }
+    changes: { ...PLAIN, ...SOFT_SHADOW, backgroundId: 'frame-navy', font: 'nunito', headingFont: 'nunito', lyricsFont: 'nunito', referenceFont: 'nunito', bold: true, textColor: 'white', referenceColor: '#9fc3ff', titleColor: '#9fc3ff', songLabel: 'section', referencePosition: 'below', referenceGap: 50, referenceSize: 90, lineSpacing: 128, align: 'center', textEntrance: 'fade' }
   },
   {
     id: 'clean-sermon', label: 'Clean Sermon', hint: 'Charcoal, Montserrat, quiet reference below',
     font: 'montserrat', backgroundId: 'slate', referenceColor: '#9fb0c8',
-    changes: { ...PLAIN, backgroundId: 'slate', font: 'montserrat', headingFont: 'montserrat', referenceFont: 'montserrat', bold: false, textColor: 'white', referenceColor: '#9fb0c8', referencePosition: 'below', referenceGap: 55, referenceSize: 80, lineSpacing: 136, align: 'center', textEntrance: 'rise' }
+    changes: { ...PLAIN, backgroundId: 'slate', font: 'montserrat', headingFont: 'montserrat', referenceFont: 'montserrat', bold: false, textColor: 'white', referenceColor: '#9fb0c8', titleColor: '#9fb0c8', songLabel: 'title', referencePosition: 'below', referenceGap: 55, referenceSize: 80, lineSpacing: 136, align: 'center', textEntrance: 'rise' }
+  },
+  {
+    id: 'hymnal', label: 'Hymnal', hint: 'Parchment page, Playfair Display, deep red titles — like a hymn book',
+    font: 'playfair', backgroundId: 'parchment', referenceColor: '#8b1e24',
+    changes: { ...PLAIN, effect: 'none', backgroundId: 'parchment', font: 'playfair', headingFont: 'playfair', lyricsFont: 'playfair', referenceFont: 'cinzel', bold: false, textColor: 'ink', referenceColor: '#8b1e24', titleColor: '#8b1e24', songLabel: 'both', referencePosition: 'above', referenceGap: 50, referenceSize: 95, lineSpacing: 138, align: 'center', textEntrance: 'fade' }
+  },
+  {
+    id: 'candlelight', label: 'Candlelight', hint: 'Warm ember glow, Lora, golden verse names',
+    font: 'lora', backgroundId: 'ember', referenceColor: '#ffcf86',
+    changes: { ...PLAIN, ...SOFT_SHADOW, backgroundId: 'ember', font: 'lora', headingFont: 'cinzel', lyricsFont: 'lora', referenceFont: 'cinzel', bold: false, textColor: 'ivory', referenceColor: '#ffcf86', titleColor: '#ffcf86', songLabel: 'section', referencePosition: 'above', referenceGap: 40, referenceSize: 95, lineSpacing: 140, align: 'center', textEntrance: 'fade' }
+  },
+  {
+    id: 'emerald-praise', label: 'Emerald Praise', hint: 'Emerald frame, bold Montserrat, mint accents',
+    font: 'montserrat', backgroundId: 'frame-emerald', referenceColor: '#7dffc4',
+    changes: { ...PLAIN, ...SOFT_SHADOW, backgroundId: 'frame-emerald', font: 'montserrat', headingFont: 'montserrat', lyricsFont: 'montserrat', referenceFont: 'montserrat', bold: true, textColor: 'white', referenceColor: '#7dffc4', titleColor: '#7dffc4', songLabel: 'both', referencePosition: 'above', referenceGap: 35, referenceSize: 100, lineSpacing: 122, align: 'center', textEntrance: 'rise' }
   }
 ]
 

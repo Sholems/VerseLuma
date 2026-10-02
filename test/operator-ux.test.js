@@ -76,3 +76,15 @@ test('the logo can sit in the bottom centre as a round badge', async () => {
   const branding = normalizeBranding({ corner: 'bottom-center', logoBadge: true })
   assert.deepEqual([branding.corner, branding.logoBadge], ['bottom-center', true])
 })
+
+test('song slides can carry a label like a Scripture reference, and the styles use it', async () => {
+  const { normalizeStyle } = await import('../src/look.js')
+  const { STYLE_PACKS, applyStylePack } = await import('../src/text-presets.js')
+  assert.equal(normalizeStyle({}).songLabel, 'none', 'existing designs are unchanged')
+  assert.equal(normalizeStyle({ songLabel: 'both' }).songLabel, 'both')
+  assert.equal(normalizeStyle({ songLabel: 'everything' }).songLabel, 'none')
+  assert.equal(STYLE_PACKS.length, 7)
+  const hymnal = applyStylePack(normalizeStyle(), 'hymnal')
+  assert.deepEqual([hymnal.backgroundId, hymnal.font, hymnal.textColor, hymnal.songLabel], ['parchment', 'playfair', 'ink', 'both'])
+  for (const pack of STYLE_PACKS) assert.equal(applyStylePack(normalizeStyle(), pack.id).titleColor, pack.changes.titleColor, `${pack.id} colours headings`)
+})

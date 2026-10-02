@@ -78,18 +78,32 @@ function buildScripture(slide, style) {
   } else {
     body.append(buildVerses(slide.verses, style))
   }
-  const label = slide.parallel ? slide.reference : referenceLabel(slide)
-  // Above and Below keep the reference right next to the passage; Top and Bottom pin it to the edge of the slide.
-  if (style.referencePosition === 'above') body.prepend(element('p', 'stage-reference above', label))
-  if (style.referencePosition === 'below') body.append(element('p', 'stage-reference', label))
-  if (style.referencePosition === 'top') content.append(element('div', 'stage-reference corner top', label))
-  content.append(body)
-  if (style.referencePosition === 'bottom') content.append(element('div', 'stage-reference corner bottom', label))
+  placeReference(content, body, style, slide.parallel ? slide.reference : referenceLabel(slide))
   return content
 }
 
+// Puts a reference (or a song's label) where the design says. Above and Below keep it right next to the words;
+// Top and Bottom pin it to the edge of the slide. Appends the body to the content.
+function placeReference(content, body, style, label) {
+  const position = label ? style.referencePosition : 'hidden'
+  if (position === 'above') body.prepend(element('p', 'stage-reference above', label))
+  if (position === 'below') body.append(element('p', 'stage-reference', label))
+  if (position === 'top') content.append(element('div', 'stage-reference corner top', label))
+  content.append(body)
+  if (position === 'bottom') content.append(element('div', 'stage-reference corner bottom', label))
+}
+
+// What a song slide is labelled with, like a reference: "Amazing Grace · Verse 1", or just one of them.
+function songLabel(slide, style) {
+  const section = slide.section || slide.label || ''
+  if (style.songLabel === 'title') return slide.title || ''
+  if (style.songLabel === 'section') return section
+  if (style.songLabel === 'both') return [slide.title, section].filter(Boolean).join(' · ')
+  return ''
+}
+
 // Song lyrics: one line per sung line, with the song's credits on its first slide.
-function buildLyrics(slide) {
+function buildLyrics(slide, style = {}) {
   const content = element('div', 'stage-content lyrics')
   const body = element('div', 'stage-body')
   const lines = element('p', 'stage-verses stage-lines')
@@ -98,7 +112,7 @@ function buildLyrics(slide) {
     lines.append(document.createTextNode(line))
   })
   body.append(lines)
-  content.append(body)
+  placeReference(content, body, style, songLabel(slide, style))
   if (slide.index === 0 && slide.footer) content.append(element('div', 'stage-credits', slide.footer))
   return content
 }
@@ -597,7 +611,7 @@ export function createStage(host, { aspect = null, playVideo = true, onReadabili
     let content = element('div', 'stage-content empty')
     if (mode === 'content' && slide) {
       const builders = { lyrics: buildLyrics, text: buildText, points: buildPoints, giving: buildGiving, connect: buildConnect, image: buildImage, video: current => buildVideo(current, playVideo) }
-      content = builders[slide.kind] ? builders[slide.kind](slide) : buildScripture(slide, style)
+      content = builders[slide.kind] ? builders[slide.kind](slide, style) : buildScripture(slide, style)
     }
     if (mode === 'logo') content = buildLogo(payload.branding)
     if (mode === 'countdown') content = buildCountdown(payload.countdown)
