@@ -1,6 +1,7 @@
 // Draws the livestream lower third: the caption for the live slide (in the chosen design, with its entrance and
 // exit, split into readable pieces), and name titles such as "Pastor Jane Doe · Senior Pastor". Used by the
 // livestream window, the transparent Browser-source overlay and the operator's preview.
+import '../fonts.js'
 import './lower-third.css'
 import { STREAM_KEY_COLORS, STREAM_TEMPLATES, avoidOrphan, easingCurve, captionParts, chunkParts, normalizeStreamSettings, readingTime } from './settings.js'
 

@@ -1,7 +1,7 @@
 // The Design tab: backgrounds, text style and slide layout. Controls are built once and kept in sync,
 // so a slider being dragged is never replaced mid-drag.
 import { BUILT_IN_BACKGROUNDS, FONT_OPTIONS, TEXT_COLORS } from './look.js'
-import { TEXT_PRESETS, presetStillApplies } from './text-presets.js'
+import { STYLE_PACKS, TEXT_PRESETS, presetStillApplies } from './text-presets.js'
 import { CORNER_POSITIONS, LOGO_LAYOUTS } from './branding.js'
 
 const SEGMENTS = {
@@ -9,7 +9,8 @@ const SEGMENTS = {
   verticalPosition: [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']],
   align: [['left', 'Left'], ['center', 'Centre'], ['right', 'Right']],
   versesPerSlide: [['auto', 'Auto'], ['1', '1'], ['2', '2'], ['3', '3']],
-  referencePosition: [['above', 'Above'], ['below', 'Below'], ['top', 'Top edge'], ['bottom', 'Bottom edge'], ['hidden', 'Hidden']]
+  referencePosition: [['above', 'Above'], ['below', 'Below'], ['top', 'Top edge'], ['bottom', 'Bottom edge'], ['hidden', 'Hidden']],
+  textEntrance: [['none', 'None'], ['fade', 'Fade'], ['rise', 'Rise'], ['zoom', 'Zoom']]
 }
 
 function segmented(setting, label) {
@@ -44,6 +45,7 @@ const DESIGN_MODE_KEY = 'spoken-word-design-mode'
 function swatch(background) {
   if (background.kind === 'image') return `<span class="bg-swatch" style="background-image:url('${background.url}')"></span>`
   if (background.kind === 'video') return `<span class="bg-swatch"><video src="${background.url}#t=1" muted preload="metadata"></video><i class="bg-badge">Video</i></span>`
+  if (background.frame) return `<span class="bg-swatch frame" style="background:${background.css};--flare:${background.flare}"><i></i><i></i></span>`
   return `<span class="bg-swatch${background.kind === 'animated' ? ' animated' : ''}" style="background:${background.css}"></span>`
 }
 
@@ -60,6 +62,13 @@ export function createDesignPanel(container, { canImport, canUploadLogo, onStyle
       <div class="group-head"><h3>Text</h3>
         <div class="segmented mode-switch" role="group" aria-label="Text controls"><button type="button" data-design-mode="quick">Quick</button><button type="button" data-design-mode="advanced">Advanced</button></div>
       </div>
+      <p class="field-label pack-label">Ready-made styles <small>background, fonts, colours and motion in one click</small></p>
+      <div class="pack-grid" role="group" aria-label="Ready-made styles">${STYLE_PACKS.map(pack => {
+        const background = BUILT_IN_BACKGROUNDS.find(entry => entry.id === pack.backgroundId)
+        const font = FONT_OPTIONS.find(entry => entry.id === pack.font)
+        return `<button type="button" class="pack-tile" data-style-pack="${pack.id}" title="${pack.hint}"><span class="pack-sample" style="background:${background.css}"><i style="color:${pack.referenceColor};font-family:${font.stack.replaceAll('"', "'")}">John 3:16</i><b style="font-family:${font.stack.replaceAll('"', "'")}">For God so loved</b></span><span>${pack.label}</span></button>`
+      }).join('')}</div>
+      <p class="field-label">Text style</p>
       <div class="preset-grid" role="group" aria-label="Text style">${TEXT_PRESETS.map(preset => `<button type="button" class="preset-tile preset-${preset.id}" data-preset="${preset.id}" title="${preset.hint}"><span class="preset-sample">Aa</span><span>${preset.label}</span></button>`).join('')}</div>
       <p class="readability-note" data-role="readability" hidden></p>
       <label class="field"><span class="field-label">Font</span><select data-setting="font">${FONT_OPTIONS.map(font => `<option value="${font.id}">${font.label}</option>`).join('')}</select></label>
@@ -155,6 +164,7 @@ export function createDesignPanel(container, { canImport, canUploadLogo, onStyle
       <label class="field"><span class="field-label">Second version beside it</span><select data-setting="secondVersion"><option value="">None</option></select></label>
       ${segmented('referencePosition', 'Reference')}
       ${rangeControl('referenceGap', 'Space between passage and reference (Above / Below)', 0, 300, 10, '%')}
+      ${segmented('textEntrance', 'Text entrance (the reference follows the words)')}
       ${rangeControl('maxLines', 'Max lines per slide', 0, 12, 1)}
       <p class="hint">"Auto" lets VerseLuma decide. Fewer lines means bigger text and more slides.</p>
     </section>
@@ -171,7 +181,7 @@ export function createDesignPanel(container, { canImport, canUploadLogo, onStyle
       <label class="field"><span class="field-label">Church or ministry name</span><input id="churchName" data-brand="name" maxlength="60" autocomplete="off" placeholder="e.g. Grace Community Church"></label>
       <label class="field"><span class="field-label">Line under the name</span><input data-brand="line" maxlength="80" autocomplete="off" placeholder="e.g. Welcome"></label>
       ${canUploadLogo ? `${brandSegments('layout', LOGO_LAYOUTS, 'Logo screen shows')}
-      <div class="switches"><label class="switch"><input type="checkbox" data-brand="logoCard"><span></span>White card behind the logo (for dark logos)</label></div>
+      <div class="switches"><label class="switch"><input type="checkbox" data-brand="logoCard"><span></span>White card behind the logo (for dark logos)</label><label class="switch"><input type="checkbox" data-brand="logoBadge"><span></span>Corner logo as a round badge</label></div>
       <label class="field"><span class="field-label">Logo in the corner of every slide</span><select data-brand="corner">${CORNER_POSITIONS.map(([value, text]) => `<option value="${value}">${text}</option>`).join('')}</select></label>
       <label class="field range-field" data-corner-only><span class="field-label">Corner logo size</span><input type="range" min="4" max="25" step="1" data-brand="cornerSize"><output data-for="cornerSize"></output></label>
       <label class="field range-field" data-corner-only><span class="field-label">Corner logo strength</span><input type="range" min="20" max="100" step="5" data-brand="cornerOpacity"><output data-for="cornerOpacity"></output></label>
@@ -199,6 +209,7 @@ export function createDesignPanel(container, { canImport, canUploadLogo, onStyle
     if (!target) return
     if (target.dataset.designMode) return setMode(target.dataset.designMode)
     if (target.dataset.preset) return onPreset(target.dataset.preset)
+    if (target.dataset.stylePack) return onPreset(`pack:${target.dataset.stylePack}`)
     if (target.dataset.action === 'import') return onImport()
     if (target.dataset.action === 'upload-logo') return onUploadLogo()
     if (target.dataset.action === 'remove-logo') return onBranding({ logoFile: null })

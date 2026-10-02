@@ -43,6 +43,14 @@
 .stage-brand-corner.top-right { right: 56px; top: 44px; object-position: right top; }
 .stage-brand-corner.bottom-left { left: 56px; bottom: 44px; object-position: left bottom; }
 .stage-brand-corner.bottom-right { right: 56px; bottom: 44px; object-position: right bottom; }
+.stage-brand-corner.top-center { left: 50%; top: 40px; transform: translateX(-50%); object-position: center top; }
+.stage-brand-corner.bottom-center { left: 50%; bottom: 40px; transform: translateX(-50%); object-position: center bottom; }
+/* Round badge: the logo in a circle with a soft light ring, like an emblem */
+.stage-brand-corner.badge { aspect-ratio: 1; height: var(--brand-size, 170px); max-height: none; width: auto; padding: calc(var(--brand-size, 170px) * .12); border-radius: 50%; object-fit: contain; box-sizing: border-box; background: rgba(0, 0, 0, .28); box-shadow: 0 0 0 3px rgba(255, 255, 255, .55), 0 0 26px rgba(255, 255, 255, .25); }
+.stage-brand-corner.badge.on-card { background: #fff; padding: calc(var(--brand-size, 170px) * .14); }
+/* The words make room for a logo centred above or below them */
+.stage.brand-bottom .stage-content { padding-bottom: calc(var(--brand-size, 170px) + 70px); }
+.stage.brand-top .stage-content { padding-top: calc(var(--brand-size, 170px) + 70px); }
 .stage-logo-welcome { margin: 36px 0 0; font-family: "Segoe UI Variable Display", "Segoe UI", sans-serif; font-size: 44px; letter-spacing: .5em; text-transform: uppercase; opacity: .75; }
 
 .stage-lines { line-height: calc(var(--line-spacing, 1.32) + .06); }
@@ -149,3 +157,25 @@
 .stage-host.show-safe .stage-safe-guide { display: block; }
 .stage-host.projector-sim .stage { filter: contrast(.62) brightness(1.18) saturate(.75); }
 .stage-host.projector-sim::after { content: ""; position: absolute; inset: 0; background: rgba(255, 250, 235, .1); pointer-events: none; }
+
+/* Frame backgrounds: soft light flares gliding along the top and bottom edges */
+.stage-background-layer.frame { overflow: hidden; }
+.stage-flare { position: absolute; left: 4%; right: 4%; height: 3px; border-radius: 3px; background: linear-gradient(90deg, transparent 0%, color-mix(in srgb, var(--flare) 35%, transparent) 50%, transparent 100%); }
+.stage-flare.top { top: 7%; }
+.stage-flare.bottom { bottom: 7%; }
+.stage-flare::before { content: ""; position: absolute; top: -9px; height: 21px; width: 34%; border-radius: 50%; background: radial-gradient(closest-side, var(--flare), color-mix(in srgb, var(--flare) 40%, transparent) 45%, transparent); filter: blur(2px); animation: stage-flare 9s ease-in-out infinite; }
+.stage-flare.bottom::before { animation-direction: reverse; animation-delay: -4.5s; }
+.stage-flare::after { content: ""; position: absolute; inset: -40px 0; background: radial-gradient(50% 50% at 50% 50%, color-mix(in srgb, var(--flare) 10%, transparent), transparent); }
+@keyframes stage-flare { 0% { left: -30%; opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { left: 96%; opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .stage-flare::before { animation: none; left: 33%; } }
+
+/* Text entrance: the words arrive, then the reference */
+.stage-content[class*="enter-"] :is(.stage-verses, .stage-title, .stage-lines, .stage-points) { animation: 700ms cubic-bezier(.16, 1, .3, 1) 120ms both; }
+.stage-content[class*="enter-"] .stage-reference { animation: stage-enter-fade 600ms ease 520ms both; }
+.stage-content.enter-fade :is(.stage-verses, .stage-title, .stage-lines, .stage-points) { animation-name: stage-enter-fade; }
+.stage-content.enter-rise :is(.stage-verses, .stage-title, .stage-lines, .stage-points) { animation-name: stage-enter-rise; }
+.stage-content.enter-zoom :is(.stage-verses, .stage-title, .stage-lines, .stage-points) { animation-name: stage-enter-zoom; }
+@keyframes stage-enter-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes stage-enter-rise { from { opacity: 0; transform: translateY(.6em); } to { opacity: 1; transform: none; } }
+@keyframes stage-enter-zoom { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .stage-content[class*="enter-"] * { animation: none !important; } }

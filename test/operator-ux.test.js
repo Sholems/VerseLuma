@@ -54,3 +54,25 @@ test('Scripture search forgives common misspellings, but not ordinary words', as
   assert.equal(suggest('lord is my shepherd', { translation: 'kjv' })[0].kind, 'text')
   assert.equal(suggest('grace', { translation: 'kjv' })[0].kind, 'text')
 })
+
+test('ready-made styles set the whole design, using the included fonts and frame backgrounds', async () => {
+  const { STYLE_PACKS, applyStylePack } = await import('../src/text-presets.js')
+  const { normalizeStyle, FONT_OPTIONS, BUILT_IN_BACKGROUNDS } = await import('../src/look.js')
+  for (const pack of STYLE_PACKS) {
+    const style = applyStylePack(normalizeStyle(), pack.id)
+    assert.equal(style.backgroundId, pack.changes.backgroundId, pack.id)
+    assert.equal(style.font, pack.changes.font, `${pack.id} keeps its font`)
+    assert.ok(FONT_OPTIONS.some(font => font.id === style.font))
+    assert.ok(BUILT_IN_BACKGROUNDS.some(background => background.id === style.backgroundId))
+    assert.equal(style.textEntrance, pack.changes.textEntrance)
+  }
+  const gold = applyStylePack(normalizeStyle(), 'broadcast-gold')
+  assert.deepEqual([gold.font, gold.referenceColor, gold.referencePosition, gold.bold], ['poppins', '#f5c518', 'above', true])
+  assert.equal(normalizeStyle({ textEntrance: 'spin' }).textEntrance, 'none')
+})
+
+test('the logo can sit in the bottom centre as a round badge', async () => {
+  const { normalizeBranding } = await import('../src/branding.js')
+  const branding = normalizeBranding({ corner: 'bottom-center', logoBadge: true })
+  assert.deepEqual([branding.corner, branding.logoBadge], ['bottom-center', true])
+})

@@ -1,6 +1,6 @@
 // The Design tab: look, looks, branding and backgrounds.
 // Split out of src/main.js; names from other parts of the operator window are reached through `app`.
-import { applyTextPreset } from '../text-presets.js'
+import { applyStylePack, applyTextPreset } from '../text-presets.js'
 import { createBackupSection } from '../backup-panel.js'
 import { createDesignPanel } from '../design-panel.js'
 import { createLooksSection } from '../looks-panel.js'
@@ -37,7 +37,7 @@ export function setupDesign() {
     canImport: Boolean(app.desktop?.isDesktop),
     canUploadLogo: Boolean(app.desktop?.isDesktop),
     onPreset: id => {
-      app.state.style = applyTextPreset(app.state.style, id)
+      app.state.style = id.startsWith('pack:') ? applyStylePack(app.state.style, id.slice(5)) : applyTextPreset(app.state.style, id)
       saveStyle()
       applySlideSettings()
       app.refreshShow('live')

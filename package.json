@@ -1,6 +1,6 @@
 {
   "name": "verseluma",
-  "version": "0.11.3",
+  "version": "0.11.4",
   "private": true,
   "description": "Voice-assisted Bible scripture presentation for live church services",
   "author": "VerseLuma",
@@ -20,6 +20,13 @@
     "build:store-assets": "electron scripts/build-store-assets.cjs"
   },
   "devDependencies": {
+    "@fontsource-variable/cinzel": "^5.3.0",
+    "@fontsource-variable/lora": "^5.3.0",
+    "@fontsource-variable/montserrat": "^5.3.0",
+    "@fontsource-variable/nunito": "^5.3.0",
+    "@fontsource-variable/playfair-display": "^5.3.0",
+    "@fontsource/merriweather": "^5.3.0",
+    "@fontsource/poppins": "^5.3.0",
     "electron": "^44.4.5",
     "electron-builder": "^26.0.12",
     "kjv": "1.0.0",
@@ -63,6 +70,13 @@
         "filter": [
           "vosk-model-small-en-us-0.15.tar.gz",
           "LICENSE*"
+        ]
+      },
+      {
+        "from": "licenses",
+        "to": "licenses",
+        "filter": [
+          "*.txt"
         ]
       }
     ],

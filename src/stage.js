@@ -1,5 +1,6 @@
 // Draws what the congregation sees. The projector window and the operator's preview and live monitors all
 // use this, on a 1920-pixel-wide stage scaled to fit, so the monitors match the projector exactly.
+import './fonts.js'
 import './stage.css'
 import { fontStack, resolveStyleColor, resolveTextColor, textEffectVariables } from './look.js'
 import { ALERT_SPEED, formatDuration, remaining } from './timers.js'
@@ -39,6 +40,12 @@ function buildBackgroundLayer(background, playVideo) {
   } else {
     layer.style.background = background.css
     if (background.kind === 'animated') layer.classList.add('animated')
+    if (background.frame) {
+      // Light flares that glide along the top and bottom edges.
+      layer.classList.add('frame')
+      layer.style.setProperty('--flare', background.flare || '#ffffff')
+      layer.append(element('i', 'stage-flare top'), element('i', 'stage-flare bottom'))
+    }
   }
   return layer
 }
@@ -431,6 +438,7 @@ export function createStage(host, { aspect = null, playVideo = true, onReadabili
     const referenceSize = Math.round(BASE_FONT_SIZE * 0.46 * style.size / 100)
     content.style.setProperty('--reference-size', `${Math.round(referenceSize * style.referenceSize / 100)}px`)
     content.style.setProperty('--reference-gap', `${style.referenceGap / 100}em`)
+    if (style.textEntrance && style.textEntrance !== 'none') content.classList.add(`enter-${style.textEntrance}`)
     content.style.setProperty('--title-size', `${Math.round(referenceSize * 1.5 * style.titleSize / 100)}px`)
     // Spacing
     content.style.setProperty('--line-spacing', String(style.lineSpacing / 100))
@@ -657,9 +665,14 @@ export function createStage(host, { aspect = null, playVideo = true, onReadabili
       corner.classList.toggle('on', Boolean(payload.corner) && mode !== 'countdown')
       const branding = payload.branding
       if (branding?.logoUrl && brandCorner.getAttribute('src') !== branding.logoUrl) brandCorner.src = branding.logoUrl
-      brandCorner.className = `stage-brand-corner ${branding?.corner || 'off'}${branding?.logoCard ? ' on-card' : ''}${cornerLogoVisible(payload) ? ' on' : ''}`
+      brandCorner.className = `stage-brand-corner ${branding?.corner || 'off'}${branding?.logoCard ? ' on-card' : ''}${branding?.logoBadge ? ' badge' : ''}${cornerLogoVisible(payload) ? ' on' : ''}`
+      // A logo centred at the top or bottom sits in line with the words, so the words make room for it.
+      const centred = cornerLogoVisible(payload) && /center/.test(branding?.corner || '') ? branding.corner.split('-')[0] : ''
+      stage.classList.toggle('brand-top', centred === 'top')
+      stage.classList.toggle('brand-bottom', centred === 'bottom')
       if (branding) {
         brandCorner.style.setProperty('--brand-size', `${Math.round(STAGE_WIDTH * branding.cornerSize / 100)}px`)
+        stage.style.setProperty('--brand-size', `${Math.round(STAGE_WIDTH * branding.cornerSize / 100)}px`)
         brandCorner.style.setProperty('--brand-opacity', String(branding.cornerOpacity / 100))
       }
       corner.style.color = resolveTextColor(style, background)

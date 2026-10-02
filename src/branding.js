@@ -5,7 +5,7 @@ import { normalizeLinks } from './social-links.js'
 export const BRANDING_STORAGE_KEY = 'spoken-word-branding'
 
 export const LOGO_LAYOUTS = [['logo-name', 'Logo and name'], ['logo', 'Logo only'], ['name', 'Name only']]
-export const CORNER_POSITIONS = [['off', 'Off'], ['top-left', 'Top left'], ['top-right', 'Top right'], ['bottom-left', 'Bottom left'], ['bottom-right', 'Bottom right']]
+export const CORNER_POSITIONS = [['off', 'Off'], ['top-left', 'Top left'], ['top-center', 'Top centre'], ['top-right', 'Top right'], ['bottom-left', 'Bottom left'], ['bottom-center', 'Bottom centre (an emblem under the words)'], ['bottom-right', 'Bottom right']]
 
 const clamp = (value, low, high, fallback) => Number.isFinite(Number(value)) ? Math.min(high, Math.max(low, Number(value))) : fallback
 const text = (value, max) => typeof value === 'string' ? value.slice(0, max) : ''
@@ -22,6 +22,8 @@ export function normalizeBranding(value = {}) {
     cornerOpacity: clamp(source.cornerOpacity, 20, 100, 85),
     // A dark logo disappears on a dark background; a white card behind it keeps it visible.
     logoCard: source.logoCard === true,
+    // The corner logo cut into a circle with a soft ring, like an emblem.
+    logoBadge: source.logoBadge === true,
     // Social media, website and contact links, chosen on Connect slides.
     links: normalizeLinks(source.links)
   }

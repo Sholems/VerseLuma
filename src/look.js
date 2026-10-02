@@ -14,7 +14,15 @@ export const FONT_OPTIONS = [
   { id: 'verdana', label: 'Verdana — wide and clear', stack: 'Verdana, "Segoe UI", sans-serif' },
   { id: 'trebuchet', label: 'Trebuchet — friendly sans', stack: '"Trebuchet MS", "Segoe UI", sans-serif' },
   { id: 'garamond', label: 'Garamond — traditional serif', stack: 'Garamond, Georgia, serif' },
-  { id: 'palatino', label: 'Palatino — warm serif', stack: '"Palatino Linotype", Palatino, Georgia, serif' }
+  { id: 'palatino', label: 'Palatino — warm serif', stack: '"Palatino Linotype", Palatino, Georgia, serif' },
+  // Included with VerseLuma (src/fonts.js), so they look the same on every computer.
+  { id: 'poppins', label: 'Poppins — bold broadcast sans', stack: 'Poppins, "Segoe UI", sans-serif' },
+  { id: 'montserrat', label: 'Montserrat — modern geometric', stack: '"Montserrat Variable", Montserrat, "Segoe UI", sans-serif' },
+  { id: 'nunito', label: 'Nunito — soft and friendly', stack: '"Nunito Variable", Nunito, "Segoe UI", sans-serif' },
+  { id: 'playfair', label: 'Playfair Display — elegant serif', stack: '"Playfair Display Variable", "Playfair Display", Georgia, serif' },
+  { id: 'cinzel', label: 'Cinzel — classic capitals', stack: '"Cinzel Variable", Cinzel, Georgia, serif' },
+  { id: 'lora', label: 'Lora — gentle book serif', stack: '"Lora Variable", Lora, Georgia, serif' },
+  { id: 'merriweather', label: 'Merriweather — strong reading serif', stack: 'Merriweather, Georgia, serif' }
 ]
 
 export const TEXT_COLORS = [
@@ -34,7 +42,12 @@ export const BUILT_IN_BACKGROUNDS = [
   { id: 'dawn', name: 'Dawn', kind: 'gradient', text: '#ffffff', css: 'linear-gradient(160deg, #241a45 0%, #6e3a66 48%, #d9804f 100%)' },
   { id: 'parchment', name: 'Parchment', kind: 'gradient', text: '#2d2214', css: 'radial-gradient(120% 100% at 50% 0%, #fffaf0 0%, #f1e3c4 68%, #e0c894 100%)' },
   { id: 'slate', name: 'Slate', kind: 'gradient', text: '#f3f5f8', css: 'linear-gradient(180deg, #2b3440 0%, #11161d 100%)' },
-  { id: 'black', name: 'Plain black', kind: 'gradient', text: '#ffffff', css: '#000000' }
+  { id: 'black', name: 'Plain black', kind: 'gradient', text: '#ffffff', css: '#000000' },
+  // Frames: a rich gradient with soft light flares gliding along the top and bottom edges (drawn live, any resolution).
+  { id: 'frame-crimson', name: 'Crimson frame', kind: 'gradient', frame: true, flare: '#ffd9c9', text: '#ffffff', css: 'radial-gradient(120% 100% at 50% 50%, #6e1219 0%, #3d070c 58%, #1c0306 100%)' },
+  { id: 'frame-navy', name: 'Navy frame', kind: 'gradient', frame: true, flare: '#cfe3ff', text: '#ffffff', css: 'radial-gradient(120% 100% at 50% 50%, #17386b 0%, #0a1d3d 58%, #040b1a 100%)' },
+  { id: 'frame-royal', name: 'Royal frame', kind: 'gradient', frame: true, flare: '#ead8ff', text: '#ffffff', css: 'radial-gradient(120% 100% at 50% 50%, #4b1f7a 0%, #26103f 58%, #10061c 100%)' },
+  { id: 'frame-emerald', name: 'Emerald frame', kind: 'gradient', frame: true, flare: '#d3ffe9', text: '#ffffff', css: 'radial-gradient(120% 100% at 50% 50%, #145c43 0%, #0a3326 58%, #03130d 100%)' }
 ]
 
 export const DEFAULT_STYLE = {
@@ -73,6 +86,8 @@ export const DEFAULT_STYLE = {
   referenceSize: 100,
   // Space between the passage and its reference when the reference sits just above or below it (% of the reference size).
   referenceGap: 90,
+  // How the words arrive on a new slide: 'none' (a plain cross-fade), 'fade', 'rise' or 'zoom'. The reference follows.
+  textEntrance: 'none',
   verseNumberFont: '',
   verseNumberSize: 42,
   verseNumberOpacity: 85,
@@ -149,6 +164,7 @@ export function normalizeStyle(value = {}, { legacyTheme } = {}) {
     referenceFont: optionalFont(input.referenceFont),
     referenceSize: clamp(input.referenceSize, 50, 160, DEFAULT_STYLE.referenceSize),
     referenceGap: clamp(input.referenceGap, 0, 300, DEFAULT_STYLE.referenceGap),
+    textEntrance: pick(input.textEntrance, ['none', 'fade', 'rise', 'zoom'], DEFAULT_STYLE.textEntrance),
     verseNumberFont: optionalFont(input.verseNumberFont),
     verseNumberSize: clamp(input.verseNumberSize, 20, 80, DEFAULT_STYLE.verseNumberSize),
     verseNumberOpacity: clamp(input.verseNumberOpacity, 20, 100, DEFAULT_STYLE.verseNumberOpacity),

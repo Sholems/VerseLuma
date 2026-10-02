@@ -43,3 +43,35 @@ export function presetStillApplies(style) {
   if (!preset) return false
   return Object.entries(preset.changes).every(([key, value]) => style[key] === value)
 }
+
+// Ready-made styles: a complete design in one click — background, fonts, colours, where the reference sits and how
+// the words arrive. Everything can be fine-tuned afterwards or saved as a Look.
+const SOFT_SHADOW = { effect: 'shadow', shadowBlur: 18, shadowDistance: 4, shadowAngle: 90, shadowOpacity: 55, shadowColor: '#000000' }
+export const STYLE_PACKS = [
+  {
+    id: 'broadcast-gold', label: 'Broadcast Gold', hint: 'Crimson frame, bold Poppins, gold reference above',
+    font: 'poppins', backgroundId: 'frame-crimson', referenceColor: '#f5c518',
+    changes: { ...PLAIN, ...SOFT_SHADOW, backgroundId: 'frame-crimson', font: 'poppins', headingFont: 'poppins', referenceFont: 'poppins', bold: true, textColor: 'white', referenceColor: '#f5c518', referencePosition: 'above', referenceGap: 30, referenceSize: 120, lineSpacing: 118, align: 'center', textEntrance: 'rise' }
+  },
+  {
+    id: 'royal', label: 'Royal', hint: 'Purple frame, Lora text, Cinzel reference',
+    font: 'cinzel', backgroundId: 'frame-royal', referenceColor: '#e9c46a',
+    changes: { ...PLAIN, ...SOFT_SHADOW, backgroundId: 'frame-royal', font: 'lora', headingFont: 'cinzel', referenceFont: 'cinzel', bold: false, textColor: 'ivory', referenceColor: '#e9c46a', referencePosition: 'above', referenceGap: 45, referenceSize: 105, lineSpacing: 140, align: 'center', textEntrance: 'fade' }
+  },
+  {
+    id: 'worship', label: 'Worship', hint: 'Navy frame, soft Nunito, gentle fade',
+    font: 'nunito', backgroundId: 'frame-navy', referenceColor: '#9fc3ff',
+    changes: { ...PLAIN, ...SOFT_SHADOW, backgroundId: 'frame-navy', font: 'nunito', headingFont: 'nunito', lyricsFont: 'nunito', referenceFont: 'nunito', bold: true, textColor: 'white', referenceColor: '#9fc3ff', referencePosition: 'below', referenceGap: 50, referenceSize: 90, lineSpacing: 128, align: 'center', textEntrance: 'fade' }
+  },
+  {
+    id: 'clean-sermon', label: 'Clean Sermon', hint: 'Charcoal, Montserrat, quiet reference below',
+    font: 'montserrat', backgroundId: 'slate', referenceColor: '#9fb0c8',
+    changes: { ...PLAIN, backgroundId: 'slate', font: 'montserrat', headingFont: 'montserrat', referenceFont: 'montserrat', bold: false, textColor: 'white', referenceColor: '#9fb0c8', referencePosition: 'below', referenceGap: 55, referenceSize: 80, lineSpacing: 136, align: 'center', textEntrance: 'rise' }
+  }
+]
+
+export function applyStylePack(style, id) {
+  const pack = STYLE_PACKS.find(entry => entry.id === id)
+  if (!pack) return style
+  return normalizeStyle({ ...style, ...pack.changes, textPreset: '' })
+}
