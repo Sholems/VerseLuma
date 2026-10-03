@@ -125,6 +125,13 @@ test('serves the active PDF handout from the media store', async () => {
     assert.equal(response.headers.get('content-type'), 'application/pdf')
     assert.match(response.headers.get('content-disposition'), /Conference Notes\.pdf/)
     assert.match(await response.text(), /%PDF-1.4/)
+    // Names with dashes, accents and curly quotes used to stop the server: headers cannot carry them directly.
+    server.update({ church: 'New Covenant', handoutFile: file, handoutTitle: 'Day 1 — “Fé” Notes' })
+    const named = await fetch(`${base}/handout`)
+    assert.equal(named.status, 200)
+    assert.match(named.headers.get('content-disposition'), /filename="Day 1  Fe Notes\.pdf"|filename="Day 1 Fe Notes\.pdf"/)
+    assert.match(named.headers.get('content-disposition'), /filename\*=UTF-8''Day%201%20%E2%80%94/)
+    assert.match(await named.text(), /%PDF-1.4/)
   } finally {
     await server.stop()
     fs.rmSync(folder, { recursive: true, force: true })

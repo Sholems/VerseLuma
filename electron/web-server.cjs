@@ -40,20 +40,34 @@ function sendFile(request, response, file, type, extraHeaders = {}) {
       return response.end('Not found')
     }
     const headers = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'max-age=3600', 'X-Content-Type-Options': 'nosniff', ...extraHeaders }
-    const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range || '')
-    if (range && (range[1] || range[2])) {
-      const start = range[1] ? Number(range[1]) : Math.max(0, stats.size - Number(range[2]))
-      const end = range[1] && range[2] ? Math.min(Number(range[2]), stats.size - 1) : stats.size - 1
-      if (start > end) {
-        response.writeHead(416, { 'Content-Range': `bytes */${stats.size}` })
-        return response.end()
+    // An error here must never escape: it would stop the whole app in the middle of a service.
+    try {
+      const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range || '')
+      if (range && (range[1] || range[2])) {
+        const start = range[1] ? Number(range[1]) : Math.max(0, stats.size - Number(range[2]))
+        const end = range[1] && range[2] ? Math.min(Number(range[2]), stats.size - 1) : stats.size - 1
+        if (start > end) {
+          response.writeHead(416, { 'Content-Range': `bytes */${stats.size}` })
+          return response.end()
+        }
+        response.writeHead(206, { ...headers, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${stats.size}` })
+        return fs.createReadStream(file, { start, end }).on('error', () => response.destroy()).pipe(response)
       }
-      response.writeHead(206, { ...headers, 'Content-Length': end - start + 1, 'Content-Range': `bytes ${start}-${end}/${stats.size}` })
-      return fs.createReadStream(file, { start, end }).pipe(response)
+      response.writeHead(200, { ...headers, 'Content-Length': stats.size })
+      fs.createReadStream(file).on('error', () => response.destroy()).pipe(response)
+    } catch {
+      if (!response.headersSent) response.writeHead(500, { 'Content-Type': 'text/plain' })
+      response.end('Could not send the file')
     }
-    response.writeHead(200, { ...headers, 'Content-Length': stats.size })
-    fs.createReadStream(file).pipe(response)
   })
+}
+
+// "inline" with the handout's name. HTTP headers cannot carry dashes, accents or curly quotes directly, so the real
+// name is encoded as RFC 5987 allows, with a plain-letters fallback for old browsers.
+function contentDisposition(title) {
+  const name = `${String(title || '').replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').trim() || 'VerseLuma handout'}.pdf`
+  const plain = name.normalize('NFKD').replace(/[^\x20-\x7e]/g, '').replace(/\s+/g, ' ').trim() || 'handout.pdf'
+  return `inline; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(name)}`
 }
 
 class PresentationServer {
@@ -167,8 +181,7 @@ class PresentationServer {
     }
     if (request.method === 'GET' && url.pathname === '/handout') {
       if (!this.handoutPath) return send(404, 'text/plain', 'No handout is being shared.')
-      const name = this.handoutTitle.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'VerseLuma handout'
-      return sendFile(request, response, this.handoutPath, 'application/pdf', { 'Content-Disposition': `inline; filename="${name}.pdf"` })
+      return sendFile(request, response, this.handoutPath, 'application/pdf', { 'Content-Disposition': contentDisposition(this.handoutTitle) })
     }
     if (request.method === 'GET' && url.pathname === '/events') {
       response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' })

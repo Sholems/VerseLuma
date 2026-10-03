@@ -349,9 +349,9 @@ function speakerRowsFromNotes(notes) {
     .map(line => line.trim())
     .filter(Boolean)
     .map(line => {
-      const parts = line.split(/\s+[—-]\s+|\s+\|\s+|:\s+/).map(part => part.trim()).filter(Boolean)
-      if (parts.length < 2 || parts[0].length > 60) return null
-      return { id: makeId('name'), name: parts[0].slice(0, 60), role: parts.slice(1).join(' · ').slice(0, 80) }
+      const parts = line.split(/\s*\|\s*|\s+[—–-]\s+/).map(part => part.trim()).filter(Boolean)
+      if (parts.length !== 2 || parts[0].length > 60 || parts[1].length > 80) return null
+      return { id: makeId('name'), name: parts[0], role: parts[1] }
     })
     .filter(Boolean)
 }

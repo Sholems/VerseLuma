@@ -3,6 +3,9 @@ import { qrSvg } from '../qr.js'
 import { escapeHtml } from '../html.js'
 
 const STORAGE_KEY = 'spoken-word-conference'
+// Which outputs this church actually uses: only these turn the health light amber when they are off.
+export const HEALTH_CHECKS = ['projector', 'voice', 'stage', 'sharing', 'stream']
+const DEFAULT_REQUIRED = ['projector']
 
 let app = null
 
@@ -11,8 +14,10 @@ export function normalizeConferenceSettings(value) {
   const handout = input.handout && typeof input.handout === 'object' && input.handout.file
     ? { title: String(input.handout.title || 'Conference handout').trim().slice(0, 80) || 'Conference handout', file: String(input.handout.file) }
     : null
+  const required = Array.isArray(input.required) ? HEALTH_CHECKS.filter(key => input.required.includes(key)) : DEFAULT_REQUIRED
   return {
     enabled: input.enabled === true,
+    required,
     name: String(input.name || '').trim().slice(0, 80),
     handout
   }
@@ -63,12 +68,13 @@ function updateHealth() {
   if (!item) return
   const checks = healthItems()
   const ready = checks.filter(check => check.ok).length
-  const essentials = app.state.conference.enabled ? checks.slice(0, 4) : checks
-  const warning = essentials.some(check => !check.ok)
-  app.$('#healthStatus').textContent = app.state.conference.enabled ? `Conference ${ready}/${checks.length}` : `Health ${ready}/${checks.length}`
+  const required = checks.filter(check => app.state.conference.required.includes(check.key))
+  const warning = required.some(check => !check.ok)
+  const label = app.state.conference.enabled ? 'Conference' : 'Health'
+  app.$('#healthStatus').textContent = required.length ? `${label} ${required.filter(check => check.ok).length}/${required.length}` : `${label} ${ready}/${checks.length}`
   app.$('#healthDot').classList.toggle('on', !warning)
   app.$('#healthDot').classList.toggle('warn', warning)
-  item.title = checks.map(check => `${check.label}: ${check.text}`).join('\n')
+  item.title = checks.map(check => `${check.label}: ${check.text}${app.state.conference.required.includes(check.key) ? ' (needed)' : ''}`).join('\n')
   renderConferenceDialog()
 }
 
@@ -129,10 +135,11 @@ function renderConferenceDialog() {
   dialog.querySelector('[data-conference-name]').value = app.state.conference.name
   dialog.querySelector('[data-conference-handout]').textContent = app.state.conference.handout ? app.state.conference.handout.title : 'No handout selected.'
   dialog.querySelector('[data-health-list]').innerHTML = healthItems().map(item => `
-    <div class="health-row ${item.ok ? 'ok' : 'warn'}">
-      <span class="status-dot ${item.ok ? 'on' : 'warn'}"></span>
+    <div class="health-row ${item.ok ? 'ok' : app.state.conference.required.includes(item.key) ? 'warn' : ''}">
+      <span class="status-dot ${item.ok ? 'on' : app.state.conference.required.includes(item.key) ? 'warn' : ''}"></span>
       <strong>${escapeHtml(item.label)}</strong>
       <span>${escapeHtml(item.text)}</span>
+      <label class="health-needed"><input type="checkbox" data-health-required="${item.key}"${app.state.conference.required.includes(item.key) ? ' checked' : ''}> Needed</label>
     </div>`).join('')
 }
 
@@ -147,6 +154,13 @@ export function setupConference() {
   })
   app.ui.conferenceDialog.addEventListener('change', event => {
     if (event.target.dataset.conferenceEnabled !== undefined) setConferenceSettings({ ...app.state.conference, enabled: event.target.checked })
+    const key = event.target.dataset.healthRequired
+    if (key) {
+      const required = new Set(app.state.conference.required)
+      if (event.target.checked) required.add(key)
+      else required.delete(key)
+      setConferenceSettings({ ...app.state.conference, required: [...required] })
+    }
     if (event.target.dataset.conferenceName !== undefined) setConferenceSettings({ ...app.state.conference, name: event.target.value })
   })
   app.ui.conferenceDialog.addEventListener('click', event => {

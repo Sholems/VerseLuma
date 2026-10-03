@@ -221,6 +221,10 @@ input[type="range"]:disabled { opacity: .35; }
 .update-status.warn { color: var(--accent-strong); }
 .update-status.bad { color: #ff9b9b; }
 .update-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.update-prompt-body { display: grid; gap: 12px; padding: 16px 18px 18px; }
+.update-prompt-version { margin: 0; color: var(--muted); font-size: 13px; }
+.update-prompt .update-status { margin: 0; color: #c4ccd8; font-size: 13px; line-height: 1.5; }
+.update-prompt .update-status.bad { color: #ff9b9b; }
 .update-actions .button { min-height: 32px; }
 .update-notes { max-height: 120px; overflow: auto; margin: 0; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: #d7dde7; font: 12px/1.5 "Segoe UI Variable Text", "Segoe UI", sans-serif; white-space: pre-wrap; }
 .shortcut-heading { margin: 14px 18px 0; }
@@ -499,7 +503,8 @@ input[type="range"]:disabled { opacity: .35; }
 .health-panel { margin-top: 14px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
 .health-panel h3 { margin-bottom: 10px; color: var(--muted); font-size: 11.5px; letter-spacing: .1em; text-transform: uppercase; }
 .health-list { display: grid; gap: 7px; }
-.health-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 8px; background: var(--bg); color: var(--muted); }
+.health-needed { display: inline-flex; align-items: center; gap: 5px; color: var(--faint); font-size: 11.5px; cursor: pointer; }
+.health-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 8px; background: var(--bg); color: var(--muted); }
 .health-row strong { color: var(--text); font-size: 12.5px; }
 .health-row.ok strong { color: #7be3a8; }
 .health-row.warn strong { color: var(--accent-strong); }

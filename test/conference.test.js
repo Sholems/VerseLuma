@@ -16,5 +16,10 @@ test('normalizes conference settings and handout details', () => {
 
 test('drops invalid handout state', () => {
   assert.deepEqual(normalizeConferenceSettings({ handout: { title: 'Missing file' } }).handout, null)
-  assert.deepEqual(normalizeConferenceSettings(null), { enabled: false, name: '', handout: null })
+  assert.deepEqual(normalizeConferenceSettings(null), { enabled: false, required: ['projector'], name: '', handout: null })
+})
+
+test('only the outputs a church marks as needed count for the health light', () => {
+  assert.deepEqual(normalizeConferenceSettings({ required: ['voice', 'stream', 'nonsense'] }).required, ['voice', 'stream'])
+  assert.deepEqual(normalizeConferenceSettings({ required: [] }).required, [])
 })

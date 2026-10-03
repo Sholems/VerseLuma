@@ -1,4 +1,4 @@
-const DEFAULT_UPDATE_MANIFEST_URL = process.env.VERSELUMA_UPDATE_MANIFEST_URL || 'https://verseluma.com/releases/latest.json'
+const DEFAULT_UPDATE_MANIFEST_URL = process.env.VERSELUMA_UPDATE_MANIFEST_URL || 'https://verseluma.sholemsreal.workers.dev/releases/latest.json'
 
 function versionParts(version) {
   return String(version || '').trim().replace(/^v/i, '').split(/[.-]/).map(part => {

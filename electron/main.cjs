@@ -18,6 +18,7 @@ const { readSongSources } = require('./song-import.cjs')
 const { createBackup, planBackup, readBackupManifest, restoreBackup } = require('./backup.cjs')
 const { UtilityClient } = require('./utility-client.cjs')
 const { DEFAULT_UPDATE_MANIFEST_URL, checkForUpdates } = require('./update-check.cjs')
+const { STORE_PAGE, isStorePackage, runStoreStep } = require('./store-update.cjs')
 
 const VOSK_MODEL_SCHEME = 'vosk-model'
 const MEDIA_SCHEME = 'sw-media'
@@ -793,8 +794,18 @@ app.whenReady().then(() => {
       version: app.getVersion(),
       packaged: app.isPackaged,
       updateManifestUrl: DEFAULT_UPDATE_MANIFEST_URL,
-      storeUrl: process.env.VERSELUMA_STORE_URL || ''
+      storeUrl: process.env.VERSELUMA_STORE_URL || STORE_PAGE,
+      // A Store copy can download updates quietly in the background; other copies open the Store page.
+      storeInstall: isStorePackage()
     }
+  })
+  // Store updates: 'download' fetches the update while VerseLuma keeps running; 'install' installs it, which closes
+  // VerseLuma and Windows opens the new version.
+  ipcMain.handle('updates:store', (event, step) => {
+    if (!fromOperator(event)) throw new Error('Only the operator window can update VerseLuma.')
+    if (!['check', 'download', 'install'].includes(step)) throw new Error('Unknown update step.')
+    logger.info('update.store', { step })
+    return runStoreStep(step)
   })
   ipcMain.handle('updates:check', event => {
     if (!fromOperator(event)) throw new Error('Only the operator window can check for updates.')

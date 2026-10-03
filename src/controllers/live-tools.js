@@ -36,7 +36,7 @@ export function setupLiveChips() {
     if (chip === 'loop') stopLoop()
     if (chip === 'sharing') app.openPhoneDialog()
     if (chip === 'conference') app.ui.conferenceDialog.showModal()
-    if (chip === 'update') app.openUpdatesDialog()
+    if (chip === 'update') app.openUpdatePrompt()
     if (chip === 'stream') app.openLowerThirds()
     if (chip === 'lower-third') app.toggleLowerThird(true)
     if (chip === 'lt-take') app.lowerThirdAction('lt-take')

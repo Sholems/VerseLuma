@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('spokenWordDesktop', {
   isDesktop: true,
   appInfo: () => ipcRenderer.invoke('app:info'),
   checkForUpdates: () => ipcRenderer.invoke('updates:check'),
+  storeUpdate: step => ipcRenderer.invoke('updates:store', step),
   openExternal: url => ipcRenderer.invoke('app:open-external', url),
   getSpeechEngineStatus: () => ipcRenderer.invoke('speech:status'),
   transcribeAudio: audio => ipcRenderer.invoke('speech:transcribe', audio),
