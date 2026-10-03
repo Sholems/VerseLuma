@@ -14,25 +14,38 @@ export const ICONS = {
 
 export const kbd = keys => keys.map(key => `<kbd>${key}</kbd>`).join('')
 
+const desktopOnlyTitle = label => `${label} (available in the desktop app)`
+const desktopTool = (desktop, id, title, markup) => {
+  const enabled = Boolean(desktop?.isDesktop)
+  const attrs = enabled ? `title="${title}"` : `title="${desktopOnlyTitle(title)}" disabled aria-disabled="true" data-desktop-only="true"`
+  return `<button id="${id}" class="tool-button${enabled ? '' : ' desktop-only'}" type="button" ${attrs}>${markup}</button>`
+}
+
+const stageStatusItem = desktop => desktop?.isDesktop
+  ? '<button type="button" class="status-item" id="stageStatusItem" title="Stage display"><span class="status-dot" id="stageDot"></span><span id="stageStatus">Stage display off</span></button>'
+  : '<button type="button" class="status-item desktop-only" title="Stage display (available in the desktop app)" disabled aria-disabled="true"><span class="status-dot"></span><span>Stage display</span></button>'
+
 export function operatorLayout({ desktop, topbarLogo }) {
   return `  <header class="topbar">
     <div class="brand"><img class="brand-logo" src="${topbarLogo}" alt="VerseLuma"></div>
     <div class="topbar-status" role="status">
       <button type="button" class="status-item" id="projectorStatusItem" title="Screens"><span class="status-dot" id="projectorDot"></span><span id="outputStatus">Projector closed</span></button>
-      ${desktop?.isDesktop ? '<button type="button" class="status-item" id="stageStatusItem" title="Stage display"><span class="status-dot" id="stageDot"></span><span id="stageStatus">Stage display off</span></button>' : ''}
+      ${stageStatusItem(desktop)}
+      <button type="button" class="status-item" id="healthStatusItem" title="Live health"><span class="status-dot" id="healthDot"></span><span id="healthStatus">Health</span></button>
       <span class="live-chips" id="liveChips"></span>
     </div>
     <div class="topbar-actions">
       <div class="tool-group" role="group" aria-label="Live tools">
         <button id="alertButton" class="tool-button" type="button" title="Scroll an alert along the bottom of the projector">${ICONS.bell}<span>Alert</span></button>
         <button id="countdownButton" class="tool-button" type="button" title="Show a countdown on the projector">${ICONS.timer}<span>Countdown</span></button>
-        ${desktop?.isDesktop ? `<button id="stageButton" class="tool-button" type="button" title="Stage display, messages and sermon timer">${ICONS.message}<span>Stage</span></button>
-        <button id="lowerThirdsButton" class="tool-button" type="button" title="Livestream lower thirds, name titles and the Browser source">${ICONS.message}<span>Lower thirds</span></button>
-        <button id="screensButton" class="tool-button" type="button" title="Choose which screen shows what">${ICONS.screens}<span>Screens</span></button>
-        <button id="phoneButton" class="tool-button" type="button" title="Phones, remote control and livestream caption">${ICONS.phone}<span>Phones</span></button>` : ''}
+        <button id="conferenceButton" class="tool-button" type="button" title="Conference mode: keep live-service readiness visible">${ICONS.screens}<span>Conference</span></button>
+        ${desktopTool(desktop, 'stageButton', 'Stage display, messages and sermon timer', `${ICONS.message}<span>Stage</span>`)}
+        ${desktopTool(desktop, 'lowerThirdsButton', 'Livestream lower thirds, name titles and the Browser source', `${ICONS.message}<span>Lower thirds</span>`)}
+        ${desktopTool(desktop, 'screensButton', 'Choose which screen shows what', `${ICONS.screens}<span>Screens</span>`)}
+        ${desktopTool(desktop, 'phoneButton', 'Phones, remote control and livestream caption', `${ICONS.phone}<span>Phones</span>`)}
       </div>
       <button id="paletteButton" class="icon-button" type="button" aria-label="Search everything" title="Search everything (Ctrl+K)"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></button>
-      <button id="shortcutsButton" class="icon-button" type="button" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button>
+      <button id="shortcutsButton" class="icon-button" type="button" aria-label="Help and updates" title="Help & updates (?)">?</button>
       <button id="openOutput" class="button accent" type="button">Open projector</button>
     </div>
   </header>
@@ -95,7 +108,8 @@ export function operatorLayout({ desktop, topbarLogo }) {
             <div class="screen" id="previewScreen"></div>
             <div class="heard-card" id="heardCard" hidden role="status" aria-live="polite">
               <span class="heard-mic" aria-hidden="true">🎙</span>
-              <span class="heard-text"><small>Heard</small><strong data-heard-ref></strong><span class="confidence" data-heard-score></span></span>
+              <span class="heard-text"><small>Heard</small><strong data-heard-ref></strong><span class="confidence" data-heard-score></span><em data-heard-reason></em></span>
+              <button type="button" class="button" data-heard-search>Search</button>
               <button type="button" class="button live-button" data-heard-live>Go live <kbd>Enter</kbd></button>
               <button type="button" class="icon-button small" data-heard-dismiss aria-label="Hide">×</button>
             </div>
@@ -255,6 +269,12 @@ export function operatorLayout({ desktop, topbarLogo }) {
     <div class="editor-fields padded">
       <div class="stage-open-row"><span id="phoneStatus">Sharing is off. Phones and streaming software cannot connect.</span><button type="button" class="button accent" data-toggle-sharing>Start sharing</button></div>
       <p class="hint">Phones must be on the same Wi-Fi as this computer. The first time, Windows may ask to allow the app on the network: choose <b>Private networks</b>.</p>
+      <section class="share-handout">
+        <div><h3>Conference handout</h3><p id="handoutStatus" class="hint">Choose a PowerPoint-exported PDF to share with the congregation.</p></div>
+        <span class="spacer"></span>
+        <button type="button" class="button" data-choose-handout>Choose PDF…</button>
+        <button type="button" class="link-button danger" data-clear-handout>Clear</button>
+      </section>
       <div class="share-cards" id="shareCards" hidden>
         <section class="share-card">
           <h3>Follow along</h3>
@@ -287,7 +307,32 @@ export function operatorLayout({ desktop, topbarLogo }) {
           <code data-url="projector"></code>
           <button type="button" class="button" data-copy-projector>Copy address</button>
         </section>
+        <section class="share-card" id="handoutShareCard" hidden>
+          <h3>Conference handout</h3>
+          <p>Show this QR code so the congregation can open or download the PDF on the same Wi-Fi.</p>
+          <div class="share-qr" data-qr="handout"></div>
+          <code data-url="handout"></code>
+          <button type="button" class="button" data-show-handout-qr>Show QR on projector</button>
+          <button type="button" class="button" data-copy-handout>Copy address</button>
+        </section>
       </div>
+    </div>
+  </dialog>
+
+  <dialog id="conferenceDialog" class="dialog">
+    <header><h2>Conference mode</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></header>
+    <div class="editor-fields padded">
+      <label class="switch"><input type="checkbox" data-conference-enabled><span></span>Keep live-service readiness visible</label>
+      <label class="field"><span class="field-label">Conference/session name</span><input data-conference-name maxlength="80" placeholder="Faith Conference 2026 · Day 1"></label>
+      <section class="health-panel">
+        <h3>Live health</h3>
+        <div class="health-list" data-health-list></div>
+      </section>
+      <section class="health-panel">
+        <h3>Shared handout</h3>
+        <p class="hint" data-conference-handout>No handout selected.</p>
+        <div class="row"><button type="button" class="button" data-choose-handout>Choose PDF…</button><button type="button" class="link-button danger" data-clear-handout>Clear handout</button></div>
+      </section>
     </div>
   </dialog>
 
@@ -520,7 +565,20 @@ export function operatorLayout({ desktop, topbarLogo }) {
   </dialog>
 
   <dialog id="shortcutsDialog" class="dialog">
-    <header><h2>Keyboard shortcuts</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></header>
+    <header><h2>Help & updates</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></header>
+    <section class="update-panel">
+      <div>
+        <h3>VerseLuma updates</h3>
+        <p data-app-version>Installed version unavailable</p>
+        <p class="update-status" data-update-status>Check when you have internet access, or use Microsoft Store → Library → Get updates.</p>
+      </div>
+      <div class="update-actions">
+        <button type="button" class="button" data-check-updates>Check for updates</button>
+        <button type="button" class="button accent" data-open-update hidden>Open update</button>
+      </div>
+      <pre class="update-notes" data-update-notes hidden></pre>
+    </section>
+    <h3 class="shortcut-heading">Keyboard shortcuts</h3>
     <dl>${SHORTCUTS.map(item => `<div><dt>${kbd(item.keys)}</dt><dd>${item.label}</dd></div>`).join('')}</dl>
     <p class="hint">Shortcuts also work while the projector window is selected.</p>
   </dialog>`

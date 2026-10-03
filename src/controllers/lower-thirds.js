@@ -207,7 +207,7 @@ function lowerThirdAction(action) {
     app.state.captionProgram = null
     return refresh()
   }
-  const cue = /^lt-cue-(d{1,3})$/.exec(action)
+  const cue = /^lt-cue-(\d{1,3})$/.exec(action)
   if (cue) {
     const entry = app.state.lowerThirdLibrary.rundown[Number(cue[1]) - 1]
     if (entry) cueGraphic(entry.id)
@@ -288,6 +288,13 @@ const SAMPLE = {
     parallel: { abbreviation: 'WEB', verses: [{ number: 16, text: 'For God so loved the world, that he gave his one and only Son, that whoever believes in him should not perish, but have eternal life.' }] }
   }
 }
+const SPEAKER_PRESETS = [
+  ['Host', 'Conference Host'],
+  ['Speaker', 'Guest Speaker'],
+  ['Panelist', 'Panelist'],
+  ['Interpreter', 'Interpreter'],
+  ['Moderator', 'Moderator']
+]
 
 // Program: exactly what is on air (a sample verse when nothing is, so the design can still be judged).
 function previewMessage() {
@@ -335,6 +342,24 @@ function rundownMarkup() {
       <div class="row lt-name-add"><select data-cue-kind aria-label="Kind"><option value="name">Name</option><option value="message">Message</option></select><input data-cue-line1 placeholder="Name, or message heading" maxlength="60"><input data-cue-line2 placeholder="Role, or the message" maxlength="120"><button type="button" class="button" data-add-cue>Add</button></div>
       <div class="lt-grid">${selectControl('captionTake', 'Scripture and lyric captions', [['auto', 'Follow the live slide automatically'], ['manual', 'Wait in Preview until taken (T)']], app.state.stream.captionTake)}</div>
     </section>`
+}
+
+function speakerRowsFromNotes(notes) {
+  return String(notes || '').split(/\r?\n/)
+    .map(line => line.trim())
+    .filter(Boolean)
+    .map(line => {
+      const parts = line.split(/\s+[—-]\s+|\s+\|\s+|:\s+/).map(part => part.trim()).filter(Boolean)
+      if (parts.length < 2 || parts[0].length > 60) return null
+      return { id: makeId('name'), name: parts[0].slice(0, 60), role: parts.slice(1).join(' · ').slice(0, 80) }
+    })
+    .filter(Boolean)
+}
+
+function addNames(library, names) {
+  const existing = new Set(library.names.map(item => `${item.name.toLowerCase()}|${item.role.toLowerCase()}`))
+  const next = names.filter(item => !existing.has(`${item.name.toLowerCase()}|${item.role.toLowerCase()}`))
+  return next.length ? { ...library, names: [...library.names, ...next] } : library
 }
 
 function renderDialog() {
@@ -414,6 +439,7 @@ function renderDialog() {
     <section class="lt-section"><h3 class="dialog-section">Name titles</h3>
       <div class="lt-names">${library.names.map(entry => `<div class="lt-name-row"><span><strong>${escapeHtml(entry.name)}</strong>${entry.role ? ` · ${escapeHtml(entry.role)}` : ''}</span><button type="button" class="button" data-show-name="${escapeHtml(entry.id)}">Show now</button><button type="button" class="link-button" data-add-to-rundown="${escapeHtml(entry.id)}">+ Rundown</button><button type="button" class="link-button" data-edit-name="${escapeHtml(entry.id)}">Edit</button><button type="button" class="link-button danger" data-delete-name="${escapeHtml(entry.id)}">Delete</button></div>`).join('') || '<p class="hint">No names saved yet.</p>'}</div>
       <div class="row lt-name-add"><input data-new-name placeholder="Name, e.g. Pastor Jane Doe" maxlength="60"><input data-new-role placeholder="Role, e.g. Senior Pastor" maxlength="80"><button type="button" class="button" data-add-name>Add</button></div>
+      <div class="template-list speaker-presets">${SPEAKER_PRESETS.map(([role, label]) => `<button type="button" class="template" data-speaker-preset="${escapeHtml(role)}">+ ${escapeHtml(label)}</button>`).join('')}<button type="button" class="template" data-import-speakers>Import from service notes</button></div>
       <div class="lt-grid">${rangeControl('nameSeconds', 'Show a name for (seconds, 0 = until hidden)', 0, 60, 1, library.nameSeconds, ' s')}</div>
       ${activeNameTitle() ? '<button type="button" class="link-button danger" data-hide-name>Hide the name title</button>' : ''}
     </section>
@@ -619,6 +645,21 @@ export function setupLowerThirds() {
       const name = dialog.querySelector('[data-new-name]').value.trim()
       if (!name) return
       return setLibrary({ ...library, names: [...library.names, { id: makeId('name'), name, role: dialog.querySelector('[data-new-role]').value.trim() }] })
+    }
+    if (target.dataset.speakerPreset) {
+      const role = target.dataset.speakerPreset
+      const name = await app.askText({ title: 'Add speaker title', label: 'Speaker name', value: '', confirm: 'Next' })
+      if (!name?.trim()) return
+      const customRole = await app.askText({ title: 'Add speaker title', label: 'Role or title', value: role, confirm: 'Add', required: false })
+      if (customRole === null) return
+      return setLibrary({ ...library, names: [...library.names, { id: makeId('name'), name: name.trim().slice(0, 60), role: customRole.trim().slice(0, 80) }] })
+    }
+    if (target.dataset.importSpeakers !== undefined) {
+      const imported = speakerRowsFromNotes(app.currentService().notes)
+      if (!imported.length) return app.showToast('No speaker lines found. Use “Name | Role” or “Name — Role” in service notes.')
+      const next = addNames(library, imported)
+      if (next === library) return app.showToast('Those service-note speakers are already saved.')
+      return setLibrary(next)
     }
     const entry = id => library.names.find(item => item.id === id)
     if (target.dataset.showName) return showNameTitle(entry(target.dataset.showName))

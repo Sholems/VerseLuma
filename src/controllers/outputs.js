@@ -49,7 +49,7 @@ export function setupScreens() {
     if (event.target.closest('[data-open-stage-here]')) await openStage()
   })
 
-  for (const dialog of [app.ui.alertDialog, app.ui.countdownDialog, app.ui.stageDialog, app.ui.screensDialog, app.ui.loopDialog, app.ui.summaryDialog, app.ui.phoneDialog, app.ui.migrationDialog, app.ui.inputDialog]) {
+  for (const dialog of [app.ui.alertDialog, app.ui.countdownDialog, app.ui.stageDialog, app.ui.screensDialog, app.ui.loopDialog, app.ui.summaryDialog, app.ui.phoneDialog, app.ui.conferenceDialog, app.ui.migrationDialog, app.ui.inputDialog]) {
     for (const button of dialog.querySelectorAll('[data-close]')) button.addEventListener('click', () => dialog.close())
   }
 
@@ -97,6 +97,7 @@ function setProjectorState({ open, externalDisplay }) {
   app.ui.projectorDot.classList.toggle('on', open)
   app.$('#openOutput').textContent = open ? 'Show projector' : 'Open projector'
   app.saveSession()
+  app.updateHealth?.()
 }
 
 function setStageState({ open, externalDisplay }) {
@@ -109,6 +110,7 @@ function setStageState({ open, externalDisplay }) {
   app.$('#stageDialogStatus').textContent = open ? `${text}.` : 'The stage display is off.'
   app.ui.stageDialog.querySelector('[data-toggle-stage]').textContent = open ? 'Close stage display' : 'Open stage display'
   if (open) sendStage()
+  app.updateHealth?.()
 }
 
 async function openProjector() {

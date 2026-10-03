@@ -103,3 +103,30 @@ test('the network projector gets the full slide and its pictures, nothing outsid
     fs.rmSync(folder, { recursive: true, force: true })
   }
 })
+
+test('serves the active PDF handout from the media store', async () => {
+  const fs = require('node:fs')
+  const os = require('node:os')
+  const path = require('node:path')
+  const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'vl-handout-'))
+  const file = '11111111-1111-4111-8111-111111111111.pdf'
+  fs.writeFileSync(path.join(folder, file), Buffer.from('%PDF-1.4\n% VerseLuma test\n'))
+  const server = new PresentationServer({
+    onControl() {},
+    resolveMedia: (kind, name) => kind === 'media' && name === file ? path.join(folder, file) : null
+  })
+  const { port } = await server.start(18450)
+  const base = `http://127.0.0.1:${port}`
+  try {
+    assert.equal((await fetch(`${base}/handout`)).status, 404)
+    server.update({ church: 'New Covenant', handoutFile: file, handoutTitle: 'Conference Notes' })
+    const response = await fetch(`${base}/handout`)
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('content-type'), 'application/pdf')
+    assert.match(response.headers.get('content-disposition'), /Conference Notes\.pdf/)
+    assert.match(await response.text(), /%PDF-1.4/)
+  } finally {
+    await server.stop()
+    fs.rmSync(folder, { recursive: true, force: true })
+  }
+})

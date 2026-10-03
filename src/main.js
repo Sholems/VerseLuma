@@ -26,10 +26,12 @@ import * as palette from './controllers/palette.js'
 import * as records from './controllers/records.js'
 import * as recovery from './controllers/recovery.js'
 import * as sharing from './controllers/sharing.js'
+import * as conference from './controllers/conference.js'
 import * as links from './controllers/links.js'
 import * as midi from './controllers/midi.js'
 import * as follow from './controllers/follow.js'
 import * as media from './controllers/media.js'
+import * as updates from './controllers/updates.js'
 import * as voice from './controllers/voice.js'
 import * as stageTools from './controllers/stage.js'
 import * as lowerThirds from './controllers/lower-thirds.js'
@@ -75,10 +77,12 @@ palette.register(app)
 records.register(app)
 recovery.register(app)
 sharing.register(app)
+conference.register(app)
 links.register(app)
 midi.register(app)
 follow.register(app)
 media.register(app)
+updates.register(app)
 
 
 const desktop = window.spokenWordDesktop
@@ -148,12 +152,14 @@ const state = {
   nameTitle: null,
   lowerThirdLibrary: lowerThirds.readStoredLibrary(),
   stageSettings: stageTools.readStoredStageSettings(),
+  conference: conference.readStoredConferenceSettings(),
   streamOpen: false,
   usage: normalizeUsage(null),
   videoKey: null,
   videoPlaying: false,
   videoCommand: null,
   loop: null,
+  update: null,
   liveOrigin: 0,
   restoring: false
 }
@@ -177,7 +183,7 @@ const ui = {
   slideStrip: $('#slideStrip'), outputStatus: $('#outputStatus'), projectorDot: $('#projectorDot'),
   engine: $('#engine'), shortcutsDialog: $('#shortcutsDialog'), versionsDialog: $('#versionsDialog'), alertDialog: $('#alertDialog'), countdownDialog: $('#countdownDialog'), loopDialog: $('#loopDialog'), summaryDialog: $('#summaryDialog'), phoneDialog: $('#phoneDialog'),
   choiceDialog: $('#choiceDialog'), arrangementDialog: $('#arrangementDialog'), printDialog: $('#printDialog'), usageDialog: $('#usageDialog'),
-  stageDialog: $('#stageDialog'), screensDialog: $('#screensDialog'), songDialog: $('#songDialog'), textDialog: $('#textDialog'), migrationDialog: $('#migrationDialog'), inputDialog: $('#inputDialog'), voiceLogDialog: $('#voiceLogDialog'), itemOptionsDialog: $('#itemOptionsDialog'), addToService: $('#addToService')
+  stageDialog: $('#stageDialog'), screensDialog: $('#screensDialog'), songDialog: $('#songDialog'), textDialog: $('#textDialog'), migrationDialog: $('#migrationDialog'), inputDialog: $('#inputDialog'), conferenceDialog: $('#conferenceDialog'), voiceLogDialog: $('#voiceLogDialog'), itemOptionsDialog: $('#itemOptionsDialog'), addToService: $('#addToService')
 }
 ui.autoMode.value = state.autoMode
 
@@ -624,6 +630,7 @@ app.runAction = runAction
 // ——— Command palette (Ctrl+K) ——— (src/controllers/palette.js)
 
 palette.setupPalette()
+updates.setupUpdates()
 
 // ——— Toast notifications ——— (src/controllers/toast.js)
 
@@ -648,6 +655,7 @@ recovery.setupRecovery()
 // ——— Phones and livestream (the built-in web server) ——— (src/controllers/sharing.js)
 
 sharing.setupSharing()
+conference.setupConference()
 links.setupLinks()
 midi.setupMidi()
 
@@ -680,6 +688,7 @@ const storesReady = Promise.all([readStore('songs', []), readStore('services', n
   if (settings?.stage) app.setStageSettings(settings.stage, { save: false })
   if (settings?.stream) app.setStreamSettings(settings.stream, { save: false })
   if (settings?.lowerThirds) app.setLowerThirdLibrary(settings.lowerThirds, { save: false })
+  if (settings?.conference) app.setConferenceSettings(settings.conference, { save: false })
   if (Array.isArray(settings?.looks) && JSON.stringify(normalizeLooks(settings.looks)) !== JSON.stringify(state.looks)) {
     changed = true
     state.looks = normalizeLooks(settings.looks)

@@ -2,6 +2,9 @@ const { contextBridge, ipcRenderer } = require('electron')
 
 contextBridge.exposeInMainWorld('spokenWordDesktop', {
   isDesktop: true,
+  appInfo: () => ipcRenderer.invoke('app:info'),
+  checkForUpdates: () => ipcRenderer.invoke('updates:check'),
+  openExternal: url => ipcRenderer.invoke('app:open-external', url),
   getSpeechEngineStatus: () => ipcRenderer.invoke('speech:status'),
   transcribeAudio: audio => ipcRenderer.invoke('speech:transcribe', audio),
   openOutput: displayId => ipcRenderer.invoke('presenter:open-output', displayId),
@@ -69,6 +72,7 @@ contextBridge.exposeInMainWorld('spokenWordDesktop', {
   serverStatus: () => ipcRenderer.invoke('server:status'),
   serverUpdate: (feed, summary) => ipcRenderer.send('server:update', feed, summary),
   importMedia: () => ipcRenderer.invoke('media:import'),
+  chooseHandoutPdf: () => ipcRenderer.invoke('media:choose-handout'),
   saveMediaPages: pages => ipcRenderer.invoke('media:save-pages', pages),
   chooseLogo: () => ipcRenderer.invoke('branding:choose-logo'),
   savePdf: (html, name) => ipcRenderer.invoke('print:save-pdf', html, name),

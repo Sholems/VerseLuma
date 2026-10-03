@@ -1,4 +1,4 @@
-const { app, BrowserWindow, clipboard, dialog, ipcMain, protocol, screen, session, utilityProcess } = require('electron')
+const { app, BrowserWindow, clipboard, dialog, ipcMain, protocol, screen, session, shell, utilityProcess } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
 const { Readable } = require('node:stream')
@@ -17,6 +17,7 @@ const { AppLogger } = require('./app-logger.cjs')
 const { readSongSources } = require('./song-import.cjs')
 const { createBackup, planBackup, readBackupManifest, restoreBackup } = require('./backup.cjs')
 const { UtilityClient } = require('./utility-client.cjs')
+const { DEFAULT_UPDATE_MANIFEST_URL, checkForUpdates } = require('./update-check.cjs')
 
 const VOSK_MODEL_SCHEME = 'vosk-model'
 const MEDIA_SCHEME = 'sw-media'
@@ -361,6 +362,19 @@ function registerBackgroundHandlers() {
       }
     }
     return found
+  })
+  ipcMain.handle('media:choose-handout', async event => {
+    if (!fromOperator(event)) throw new Error('Media is managed from the operator window.')
+    const result = process.env.SPOKEN_WORD_TEST_FILES ? { canceled: false, filePaths: process.env.SPOKEN_WORD_TEST_FILES.split('|') } : await dialog.showOpenDialog(operatorWindow, {
+      title: 'Choose a PDF handout',
+      message: 'Choose the PDF you want people to open after scanning the QR code.',
+      properties: ['openFile'],
+      filters: [{ name: 'PDF documents', extensions: ['pdf'] }]
+    })
+    if (result.canceled || !result.filePaths.length) return null
+    const filePath = result.filePaths[0]
+    if (path.extname(filePath).toLowerCase() !== '.pdf') throw new Error(`${path.basename(filePath)} is not a PDF.`)
+    return { title: path.basename(filePath, path.extname(filePath)).slice(0, 80), file: await mediaStore.copyIn(filePath) }
   })
   // The church's own logo, for the logo screen, the corner of the projector and the phone pages.
   ipcMain.handle('branding:choose-logo', async event => {
@@ -772,6 +786,26 @@ app.whenReady().then(() => {
   ipcMain.handle('session:status', event => {
     if (!fromOperator(event)) throw new Error('Only the operator window can recover the session.')
     return { wasRunning }
+  })
+  ipcMain.handle('app:info', event => {
+    if (!fromOperator(event)) throw new Error('Only the operator window can read app information.')
+    return {
+      version: app.getVersion(),
+      packaged: app.isPackaged,
+      updateManifestUrl: DEFAULT_UPDATE_MANIFEST_URL,
+      storeUrl: process.env.VERSELUMA_STORE_URL || ''
+    }
+  })
+  ipcMain.handle('updates:check', event => {
+    if (!fromOperator(event)) throw new Error('Only the operator window can check for updates.')
+    return checkForUpdates({ currentVersion: app.getVersion() })
+  })
+  ipcMain.handle('app:open-external', async (event, url) => {
+    if (!fromOperator(event)) throw new Error('Only the operator window can open external links.')
+    const target = String(url || '').trim()
+    if (!/^(https:\/\/|ms-windows-store:\/\/)/i.test(target)) throw new Error('VerseLuma can only open secure web or Microsoft Store links.')
+    await shell.openExternal(target)
+    return true
   })
   registerMediaProtocol()
   registerBackgroundHandlers()

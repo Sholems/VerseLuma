@@ -147,7 +147,10 @@ function searchIndex(translationId) {
   const index = []
   for (const [book] of BOOK_DATA) {
     books[book]?.forEach((verses, chapter) => verses?.forEach((text, verse) => {
-      if (text) index.push({ book, chapter: chapter + 1, verse: verse + 1, text, words: ` ${normalizeWords(text)} ` })
+      if (text) {
+        const words = ` ${normalizeWords(text)} `
+        index.push({ book, chapter: chapter + 1, verse: verse + 1, text, words, tokens: words.trim().split(' ') })
+      }
     }))
   }
   searchIndexes.set(translationId, index)
@@ -189,27 +192,75 @@ const vocabularies = new Map()
 function vocabulary(translationId) {
   if (!vocabularies.has(translationId)) {
     const words = new Set()
-    for (const entry of searchIndex(translationId)) for (const word of entry.words.trim().split(' ')) words.add(word)
+    for (const entry of searchIndex(translationId)) for (const word of entry.tokens) words.add(word)
     vocabularies.set(translationId, [...words])
   }
   return vocabularies.get(translationId)
 }
 
+const vocabularyLookups = new Map()
+function vocabularyLookup(translationId) {
+  if (!vocabularyLookups.has(translationId)) {
+    const words = vocabulary(translationId)
+    const exact = new Set(words)
+    const prefixes = new Set()
+    const prefixWords = new Map()
+    for (const word of words) {
+      for (let length = 2; length <= word.length; length++) {
+        const prefix = word.slice(0, length)
+        prefixes.add(prefix)
+        if (!prefixWords.has(prefix)) prefixWords.set(prefix, [])
+        prefixWords.get(prefix).push(word)
+      }
+    }
+    vocabularyLookups.set(translationId, { words, exact, prefixes, prefixWords })
+  }
+  return vocabularyLookups.get(translationId)
+}
+
+const nearSpellingCache = new Map()
+const wordIndexes = new Map()
+
+function wordPositionIndex(translationId) {
+  if (!wordIndexes.has(translationId)) {
+    const tokenPositions = new Map()
+    searchIndex(translationId).forEach((entry, entryIndex) => {
+      const seenInVerse = new Set()
+      entry.tokens.forEach((token, position) => {
+        if (seenInVerse.has(token)) return
+        seenInVerse.add(token)
+        if (!tokenPositions.has(token)) tokenPositions.set(token, [])
+        tokenPositions.get(token).push([entryIndex, position])
+      })
+    })
+    wordIndexes.set(translationId, { tokenPositions })
+  }
+  return wordIndexes.get(translationId)
+}
+
 // Real words close to a misspelt one ("rightousness" → "righteousness"): one letter out for short words, two for long.
 function nearSpellings(word, translationId) {
   if (word.length < 4) return []
+  const cacheKey = `${translationId}:${word}`
+  if (nearSpellingCache.has(cacheKey)) return nearSpellingCache.get(cacheKey)
   const allowed = word.length >= 7 ? 2 : 1
-  return vocabulary(translationId).filter(candidate => Math.abs(candidate.length - word.length) <= allowed
+  const near = vocabulary(translationId).filter(candidate => Math.abs(candidate.length - word.length) <= allowed
     && candidate[0] === word[0] && candidate !== word && editDistance(word, candidate) <= allowed)
+  nearSpellingCache.set(cacheKey, near)
+  return near
 }
 
-// Where a typed word sits in a verse: its position, and how well it matched (1 exact or the start of a word, 0.8 a
-// near spelling), or null.
-function findWord(tokens, word, near) {
-  const index = tokens.findIndex(token => token.startsWith(word))
-  if (index >= 0) return { index, weight: 1 }
-  const nearIndex = near.length ? tokens.findIndex(token => near.includes(token)) : -1
-  return nearIndex >= 0 ? { index: nearIndex, weight: 0.8 } : null
+function matchingEntries(word, near, vocabularyWords, wordIndex) {
+  const matches = new Map()
+  const add = (postings, weight) => {
+    for (const [entryIndex, index] of postings || []) {
+      const current = matches.get(entryIndex)
+      if (!current || weight > current.weight || (weight === current.weight && index < current.index)) matches.set(entryIndex, { index, weight })
+    }
+  }
+  for (const token of vocabularyWords.prefixWords.get(word) || []) add(wordIndex.tokenPositions.get(token), 1)
+  for (const token of near) add(wordIndex.tokenPositions.get(token), 0.8)
+  return matches
 }
 
 // Finds verses containing the words typed (matching the start of words, or a near spelling), best matches first.
@@ -220,21 +271,24 @@ export function searchVerses(query, translationId = DEFAULT_TRANSLATION, { limit
   const words = phrase.split(' ').filter(word => word.length > 1)
   if (!words.length) return { total: 0, words, results: [], loose: false }
   const index = searchIndex(translationId)
-  const vocabularyWords = new Set(vocabulary(translationId))
+  const vocabularyWords = vocabularyLookup(translationId)
+  const wordIndex = wordPositionIndex(translationId)
   // Only words that are not already real words (or the start of one) are looked up as misspellings.
-  const known = [...vocabularyWords]
-  const nearFor = words.map(word => vocabularyWords.has(word) || known.some(entry => entry.startsWith(word)) ? [] : nearSpellings(word, translationId))
+  const nearFor = words.map(word => vocabularyWords.exact.has(word) || vocabularyWords.prefixes.has(word) ? [] : nearSpellings(word, translationId))
   const needed = words.length <= 2 ? words.length : Math.max(2, Math.ceil(words.length * 0.6))
+  const candidateMatches = new Map()
+  words.forEach((word, wordIndexNumber) => {
+    for (const [entryIndex, match] of matchingEntries(word, nearFor[wordIndexNumber], vocabularyWords, wordIndex)) {
+      if (!candidateMatches.has(entryIndex)) candidateMatches.set(entryIndex, [])
+      candidateMatches.get(entryIndex).push(match)
+    }
+  })
   const matches = []
-  for (const entry of index) {
-    // Quick check before splitting the verse into words.
-    let hits = 0
-    for (let i = 0; i < words.length; i++) if (entry.words.includes(` ${words[i]}`) || nearFor[i].some(near => entry.words.includes(` ${near} `))) hits++
-    if (hits < needed) continue
-    const tokens = entry.words.trim().split(' ')
-    const found = words.map((word, i) => findWord(tokens, word, nearFor[i])).filter(Boolean)
+  for (const [entryIndex, found] of candidateMatches) {
     if (found.length < needed) continue
     const positions = found.map(match => match.index)
+    const entry = index[entryIndex]
+    const tokens = entry.tokens
     const spread = Math.max(...positions) - Math.min(...positions)
     const reference = `${entry.book} ${entry.chapter}:${entry.verse}`
     const score = found.reduce((sum, match) => sum + match.weight, 0) * 10

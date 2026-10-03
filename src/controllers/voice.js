@@ -111,6 +111,11 @@ function showHeardCard(reference, confidence) {
   const score = card.querySelector('[data-heard-score]')
   score.textContent = `${confidence.score}% sure`
   score.className = `confidence ${confidence.level}`
+  const reason = card.querySelector('[data-heard-reason]')
+  if (reason) {
+    reason.textContent = confidence.reasons.slice(0, 2).join(' · ')
+    reason.title = confidence.reasons.join('\n')
+  }
   card.hidden = false
   card.classList.remove('arrive')
   void card.offsetWidth
@@ -127,6 +132,11 @@ function watchHeardCard() {
   const card = app.$('#heardCard')
   if (!card) return
   card.addEventListener('click', event => {
+    if (event.target.closest('[data-heard-search]')) {
+      app.scripture?.focusSearch?.(heardReference)
+      hideHeardCard()
+      return
+    }
     if (event.target.closest('[data-heard-live]')) app.goLive()
     if (event.target.closest('[data-heard-live], [data-heard-dismiss]')) hideHeardCard()
   })
@@ -172,7 +182,10 @@ export function setupVoice() {
     getPreviewReference: app.previewReference,
     normalizeReference: parsed => findPassage(parsed, app.state.translation).parsed.reference,
     onDetection: handleDetection,
-    onListeningChange: () => app.updateFollow(),
+    onListeningChange: () => {
+      app.updateFollow()
+      app.updateHealth?.()
+    },
     onSamples: (samples, sampleRate) => app.followRecognizer.append(samples, sampleRate)
   })
 

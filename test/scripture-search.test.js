@@ -51,6 +51,21 @@ test('falls back to searching the words of the Bible', () => {
   assert.deepEqual(suggest('zzqx'), [])
 })
 
+test('suggests verses from the current chapter for operator shortcuts', () => {
+  const currentPassage = parseReference('John 3:16')
+  assert.equal(suggest('17', { currentPassage })[0].label, 'John 3:17')
+  assert.equal(suggest('verse 18', { currentPassage })[0].label, 'John 3:18')
+  const range = suggest('17-18', { currentPassage })[0]
+  assert.equal(range.label, 'John 3:17–18')
+  assert.equal(range.group, 'Current chapter')
+  assert.equal(range.context, 'John 3:16')
+})
+
+test('can return fast reference suggestions before slower word search', () => {
+  assert.deepEqual(suggest('god so loved', { includeTextSearch: false }), [])
+  assert.equal(suggest('John 3:16', { includeTextSearch: false })[0].label, 'John 3:16')
+})
+
 test('loads the bundled World English Bible and American Standard Version', async () => {
   const web = await loadTranslation('web')
   assert.equal(web.abbreviation, 'WEB')

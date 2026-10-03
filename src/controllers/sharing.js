@@ -59,7 +59,15 @@ function webFeed() {
     translation: app.show.live?.kind === 'scripture' ? translationInfo(app.show.live.translation).abbreviation : undefined
   }, app.show.live) : null
   const screens = { black: 'The screen is dark for a moment', clear: 'Waiting for the next slide…', logo: app.state.branding.line || app.churchName() || 'Welcome', countdown: 'The service will begin shortly' }
-  return { church: app.churchName(), logoFile: app.state.branding.logoFile, current, screen: current ? null : screens[app.show.mode], lowerThird: app.lowerThirdMessage({ web: true }) }
+  return {
+    church: app.churchName(),
+    logoFile: app.state.branding.logoFile,
+    handoutFile: app.state.conference?.handout?.file || null,
+    handoutTitle: app.state.conference?.handout?.title || '',
+    current,
+    screen: current ? null : screens[app.show.mode],
+    lowerThird: app.lowerThirdMessage({ web: true })
+  }
 }
 
 function sendWeb() {
@@ -69,11 +77,12 @@ function sendWeb() {
 
 function shareUrls(status) {
   const base = `http://${status.address}:${status.port}`
-  return { follow: `${base}/`, remote: `${base}/remote`, overlay: `${base}/overlay`, projector: `${base}/projector`, api: `${base}/api/control` }
+  return { follow: `${base}/`, remote: `${base}/remote`, overlay: `${base}/overlay`, projector: `${base}/projector`, handout: `${base}/handout`, api: `${base}/api/control` }
 }
 
 function renderPhoneDialog(status) {
   app.state.sharing = status.running
+  app.updateHealth?.()
   app.$('#shareCards').hidden = !status.running
   app.$('#phoneStatus').textContent = status.running
     ? `Sharing on the network at ${status.address}. Phones on the same Wi-Fi can connect.`
@@ -87,6 +96,7 @@ function renderPhoneDialog(status) {
     if (qr) qr.innerHTML = qrSvg(url, { size: 150 })
   }
   app.$('#remotePin').textContent = status.pin
+  app.renderPhoneHandout?.(status)
 }
 
 async function openPhoneDialog() {

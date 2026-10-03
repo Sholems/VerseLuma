@@ -84,6 +84,18 @@ function verseItem(book, chapter, start, end, translation) {
   }
 }
 
+function currentChapterItems(text, currentPassage, translation) {
+  if (!currentPassage?.book || !currentPassage.chapter) return []
+  const match = /^(?:(?:v|vs|verse|verses)\s*)?(\d{1,3})(?:\s*(?:-|–|to)\s*(\d{1,3}))?$/i.exec(String(text || '').trim())
+  if (!match) return []
+  const book = BOOKS.find(entry => entry.name === currentPassage.book)
+  if (!book) return []
+  const start = Number(match[1])
+  const end = match[2] ? Number(match[2]) : null
+  const item = verseItem(book, currentPassage.chapter, start, end, translation)
+  return item ? [{ ...item, group: 'Current chapter', context: currentPassage.reference }] : []
+}
+
 // "jn316" or "ps119105": numbers typed without a separator, split wherever the chapter and verse both exist.
 function splitNumbers(book, digits, translation) {
   const items = []
@@ -104,10 +116,11 @@ function numbersStartingWith(typed, max) {
   return result
 }
 
-export function suggest(input, { translation = 'kjv', limit = 8 } = {}) {
+export function suggest(input, { translation = 'kjv', limit = 8, currentPassage = null, includeTextSearch = true } = {}) {
   const text = String(input || '').trim()
   if (!text) return []
   const items = []
+  items.push(...currentChapterItems(text, currentPassage, translation))
   const shape = REFERENCE_SHAPE.exec(text)
   const books = shape ? matchBooks(shape[1], { fuzzy: Boolean(shape[2]) }) : []
 
@@ -116,7 +129,7 @@ export function suggest(input, { translation = 'kjv', limit = 8 } = {}) {
     if (!chapterText) {
       for (const book of books.slice(0, limit)) {
         const chapters = chapterCount(book.name, translation) || book.chapters
-        items.push({ kind: 'book', label: book.name, detail: `${chapters} chapter${chapters === 1 ? '' : 's'}`, completion: `${book.name} ` })
+        items.push({ kind: 'book', group: 'Books', label: book.name, detail: `${chapters} chapter${chapters === 1 ? '' : 's'}`, completion: `${book.name} ` })
       }
       return items
     }
@@ -148,12 +161,13 @@ export function suggest(input, { translation = 'kjv', limit = 8 } = {}) {
   if (spoken && !items.some(item => item?.label === spoken.reference)) {
     const book = BOOKS.find(entry => entry.name === spoken.book)
     const item = spoken.endVerse === null ? chapterItem(book, spoken.chapter, translation) : verseItem(book, spoken.chapter, spoken.startVerse, spoken.endVerse, translation)
-    if (item) items.unshift(item)
+    if (item) items.unshift({ ...item, group: 'Spoken reference' })
   }
 
   const seen = new Set()
   const references = items.filter(item => item && !seen.has(item.label) && seen.add(item.label)).slice(0, limit)
-  if (references.length || text.length < 3) return references
+    .map(item => ({ group: item.group || (item.kind === 'book' ? 'Books' : 'Reference'), ...item }))
+  if (references.length || text.length < 3 || !includeTextSearch) return references
 
   let search = searchVerses(text, translation, { limit })
   let foundIn = null
@@ -173,6 +187,7 @@ export function suggest(input, { translation = 'kjv', limit = 8 } = {}) {
   const { total, words, results, loose } = search
   return results.map((result, index) => ({
     kind: 'text',
+    group: loose ? 'Closest verse matches' : 'Quote and word matches',
     label: result.parsed.reference,
     detail: preview(result.text, 140),
     words,

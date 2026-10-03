@@ -11,7 +11,7 @@ const { followPage, overlayPage, remotePage, summaryPage } = require('./web-page
 const ASSET_TYPES = { '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.png': 'image/png', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json' }
 const LOGO_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.gif': 'image/gif', '.bmp': 'image/bmp' }
 // Pictures and videos behind projector slides, for the network projector page.
-const MEDIA_TYPES = { ...LOGO_TYPES, '.mp4': 'video/mp4', '.webm': 'video/webm', '.m4v': 'video/mp4', '.mov': 'video/quicktime' }
+const MEDIA_TYPES = { ...LOGO_TYPES, '.mp4': 'video/mp4', '.webm': 'video/webm', '.m4v': 'video/mp4', '.mov': 'video/quicktime', '.pdf': 'application/pdf' }
 const REMOTE_ACTIONS = new Set(['ping', 'next', 'previous', 'black', 'clear', 'logo', 'go-live', 'next-item', 'previous-item',
   // Lower thirds, for Stream Deck (Bitfocus Companion) and other controllers: show or hide the caption, take what is
   // in Preview, take the next graphic, hide the graphic, take or clear the caption.
@@ -33,13 +33,13 @@ function randomPin() {
 }
 
 // A file with byte ranges, so background videos can play and loop in a browser.
-function sendFile(request, response, file, type) {
+function sendFile(request, response, file, type, extraHeaders = {}) {
   fs.stat(file, (error, stats) => {
     if (error || !stats.isFile()) {
       response.writeHead(404, { 'Content-Type': 'text/plain' })
       return response.end('Not found')
     }
-    const headers = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'max-age=3600', 'X-Content-Type-Options': 'nosniff' }
+    const headers = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'max-age=3600', 'X-Content-Type-Options': 'nosniff', ...extraHeaders }
     const range = /^bytes=(\d*)-(\d*)$/.exec(request.headers.range || '')
     if (range && (range[1] || range[2])) {
       const start = range[1] ? Number(range[1]) : Math.max(0, stats.size - Number(range[2]))
@@ -68,6 +68,8 @@ class PresentationServer {
     this.resolveLogo = resolveLogo
     this.distPath = distPath
     this.logoPath = null
+    this.handoutPath = null
+    this.handoutTitle = ''
     this.server = null
     this.clients = new Set()
     this.feed = {}
@@ -87,9 +89,11 @@ class PresentationServer {
 
   // The feed names the church logo by its file in the media store; pages load it from /logo.
   update(feed, summary) {
-    const { logoFile, ...rest } = feed || {}
+    const { logoFile, handoutFile, handoutTitle, ...rest } = feed || {}
     this.logoPath = logoFile ? this.resolveLogo(logoFile) : null
-    this.feed = { ...rest, logo: this.logoPath ? `/logo?v=${encodeURIComponent(logoFile)}` : null }
+    this.handoutPath = handoutFile ? this.resolveMedia('media', handoutFile) : null
+    this.handoutTitle = String(handoutTitle || 'VerseLuma handout').trim().slice(0, 100) || 'VerseLuma handout'
+    this.feed = { ...rest, logo: this.logoPath ? `/logo?v=${encodeURIComponent(logoFile)}` : null, handout: this.handoutPath ? '/handout' : null }
     if (summary !== undefined) this.summary = summary
     const message = `event: feed\ndata: ${JSON.stringify(this.feed)}\n\n`
     for (const client of this.clients) client.write(message)
@@ -160,6 +164,11 @@ class PresentationServer {
       const type = this.logoPath && LOGO_TYPES[path.extname(this.logoPath).toLowerCase()]
       if (!type) return send(404, 'text/plain', 'Not found')
       return fs.readFile(this.logoPath, (error, data) => error ? send(404, 'text/plain', 'Not found') : send(200, type, data))
+    }
+    if (request.method === 'GET' && url.pathname === '/handout') {
+      if (!this.handoutPath) return send(404, 'text/plain', 'No handout is being shared.')
+      const name = this.handoutTitle.replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'VerseLuma handout'
+      return sendFile(request, response, this.handoutPath, 'application/pdf', { 'Content-Disposition': `inline; filename="${name}.pdf"` })
     }
     if (request.method === 'GET' && url.pathname === '/events') {
       response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' })

@@ -29,6 +29,7 @@ function highlight(text, words = []) {
 }
 
 const ICONS = { book: '📖', chapter: '▦', verse: '❝', text: '🔎' }
+const SEARCH_DELAY_MS = 90
 
 export function createScripturePanel(container, api) {
   container.innerHTML = `
@@ -82,6 +83,9 @@ export function createScripturePanel(container, api) {
 
   let items = []
   let active = -1
+  let searchPending = false
+  let searchTimer = null
+  let searchRevision = 0
   let browse = { testament: 'old', book: null, chapter: null }
   // The verses picked in the chapter list (highlighted), as [first, last].
   let selected = null
@@ -123,21 +127,29 @@ export function createScripturePanel(container, api) {
   function renderResults() {
     if (!items.length) {
       const text = input.value.trim()
-      results.innerHTML = text.length >= 2 ? `<p class="finder-empty">No book, reference or verse matches “${escapeHtml(text)}”.</p>` : ''
+      results.innerHTML = searchPending
+        ? `<p class="finder-empty">Searching Bible words for “${escapeHtml(text)}”…</p>`
+        : text.length >= 2 ? `<p class="finder-empty">No book, reference or verse matches “${escapeHtml(text)}”.</p>` : ''
       results.hidden = text.length < 2
       combobox.setAttribute('aria-expanded', String(!results.hidden))
       return
     }
     const total = items[0].total
+    let group = ''
     results.innerHTML = `
       ${items[0].kind === 'text' ? `<p class="finder-summary">${items[0].loose ? `No verse has every word · closest ${Math.min(total, items.length)}` : `${total} verse${total === 1 ? '' : 's'} contain these words${total > items.length ? ` · showing ${items.length}` : ''}`}${items[0].foundIn ? ` · found in ${escapeHtml(items[0].foundIn)}, shown in ${escapeHtml(translationInfo(api.translation()).abbreviation)}` : ''}</p>` : ''}
-      ${items.map((item, index) => `
+      ${items.map((item, index) => {
+        const heading = item.group && item.group !== group ? `<p class="finder-group">${escapeHtml(item.group)}</p>` : ''
+        group = item.group || group
+        return `${heading}
         <button type="button" role="option" class="finder-item kind-${item.kind}${index === active ? ' active' : ''}" data-index="${index}" aria-selected="${index === active}">
           <span class="finder-kind" aria-hidden="true">${ICONS[item.kind]}</span>
-          <span class="finder-text"><strong>${escapeHtml(item.label)}</strong><small>${item.kind === 'text' ? highlight(item.detail, item.words) : escapeHtml(item.detail)}</small></span>
+          <span class="finder-text"><strong>${escapeHtml(item.label)}</strong><small>${item.kind === 'text' ? highlight(item.detail, item.words) : escapeHtml(item.detail)}</small>${item.context ? `<em>From ${escapeHtml(item.context)}</em>` : ''}</span>
+          <span class="finder-hotkey">${index < 9 ? `Alt+${index + 1}` : ''}</span>
           ${item.kind === 'book' ? '<kbd>Tab</kbd>' : ''}
-        </button>`).join('')}
-      <p class="finder-keys"><kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> preview · <kbd>Shift</kbd><kbd>Enter</kbd> live · <kbd>Tab</kbd> complete · <kbd>Esc</kbd> close</p>`
+        </button>`
+      }).join('')}
+      <p class="finder-keys"><kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Alt</kbd><kbd>1</kbd> quick pick · <kbd>Enter</kbd> preview · <kbd>Shift</kbd><kbd>Enter</kbd> live · <kbd>Esc</kbd> close</p>`
     results.hidden = false
     combobox.setAttribute('aria-expanded', 'true')
     results.querySelector('.active')?.scrollIntoView({ block: 'nearest' })
@@ -162,11 +174,30 @@ export function createScripturePanel(container, api) {
     ghost.querySelector('.ghost-rest').textContent = item.label.slice(input.value.length)
   }
 
-  function refreshSuggestions() {
-    items = suggest(input.value, { translation: api.translation() })
+  function readSuggestions({ includeTextSearch = false } = {}) {
+    return suggest(input.value, { translation: api.translation(), currentPassage: api.currentPassage(), includeTextSearch })
+  }
+
+  function refreshSuggestions({ includeTextSearch = false } = {}) {
+    const revision = ++searchRevision
+    if (searchTimer) clearTimeout(searchTimer)
+    searchPending = false
+    items = readSuggestions({ includeTextSearch })
     active = items.length ? 0 : -1
     renderResults()
     renderGhost()
+    if (!includeTextSearch && !items.length && input.value.trim().length >= 3) {
+      searchPending = true
+      renderResults()
+      searchTimer = setTimeout(() => {
+        if (revision !== searchRevision) return
+        searchPending = false
+        items = readSuggestions({ includeTextSearch: true })
+        active = items.length ? 0 : -1
+        renderResults()
+        renderGhost()
+      }, SEARCH_DELAY_MS)
+    }
   }
 
   function pick(parsed) {
@@ -202,7 +233,7 @@ export function createScripturePanel(container, api) {
         closeResults()
         shown = pick(found)
       } else {
-        refreshSuggestions()
+        refreshSuggestions({ includeTextSearch: true })
         shown = choose(items[0])
       }
     }
@@ -215,6 +246,14 @@ export function createScripturePanel(container, api) {
   input.addEventListener('blur', () => { ghost.hidden = true })
   input.addEventListener('click', renderGhost)
   input.addEventListener('keydown', event => {
+    if (event.altKey && /^[1-9]$/.test(event.key) && !event.ctrlKey && !event.metaKey) {
+      const item = items[Number(event.key) - 1]
+      if (item && !results.hidden) {
+        event.preventDefault()
+        choose(item)
+      }
+      return
+    }
     const completion = ghostBook()
     if (completion && (event.key === ' ' || event.key === 'ArrowRight' || event.key === 'Tab') && !event.ctrlKey && !event.altKey) {
       event.preventDefault()
@@ -458,9 +497,11 @@ export function createScripturePanel(container, api) {
   renderBrowse()
 
   return {
-    focusSearch() {
+    focusSearch(value = '') {
+      if (value) input.value = value
       input.focus()
       input.select()
+      if (value) refreshSuggestions()
     },
     showInvalid() {
       input.classList.add('invalid')

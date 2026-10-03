@@ -137,7 +137,7 @@ export function setupDesign() {
 // The look and the church's branding are kept in the browser's storage for a quick start, and in the app's data
 // folder too, because the browser's storage is not written to disk straight away and a power cut could lose it.
 function saveSettings() {
-  writeStore('settings', { style: app.state.style, branding: app.state.branding, looks: app.state.looks, stage: app.state.stageSettings, stream: app.state.stream, lowerThirds: app.state.lowerThirdLibrary })
+  writeStore('settings', { style: app.state.style, branding: app.state.branding, looks: app.state.looks, stage: app.state.stageSettings, stream: app.state.stream, lowerThirds: app.state.lowerThirdLibrary, conference: app.state.conference })
 }
 
 function saveLooks() {
