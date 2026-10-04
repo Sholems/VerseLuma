@@ -320,3 +320,46 @@
 .motion-paper .m3 { inset: 0; background: radial-gradient(120% 100% at 50% 50%, transparent 60%, rgba(120, 85, 40, .22) 100%); }
 @keyframes stage-ink { 0% { clip-path: inset(0 100% 0 0); opacity: .55; } 55% { clip-path: inset(0 0 0 0); opacity: .55; } 85% { clip-path: inset(0 0 0 0); opacity: .55; } 100% { clip-path: inset(0 0 0 0); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .stage-motion, .stage-background.drift .stage-background-layer { animation: none; } }
+
+/* ——— Scripture layouts ——— */
+.stage-content.scripture .stage-key { background: none; color: var(--reference-color, #f5c518); font-weight: 800; }
+/* Headline: heavy type, the opening phrase in the accent colour, the reference above in small capitals */
+.layout-headline .stage-verses { font-weight: 800; letter-spacing: -.01em; line-height: 1.14; }
+.layout-headline .stage-lead { color: var(--reference-color, #f5c518); }
+.layout-headline .stage-reference { text-transform: uppercase; letter-spacing: .22em; font-weight: 700; }
+/* Key words */
+.layout-keyword .stage-verses { font-weight: 600; }
+.layout-keyword .stage-key { font-size: 1.08em; }
+/* Split screen */
+.layout-split .stage-body { flex-direction: row; align-items: center; justify-content: flex-start; gap: 70px; text-align: left; }
+.stage-split-ref { flex: 0 0 30%; display: grid; gap: 6px; padding-right: 60px; border-right: 6px solid var(--reference-color, #f5c518); color: var(--reference-color, #f5c518); font-family: var(--reference-font, var(--heading-font, "Segoe UI", sans-serif)); text-align: right; }
+.stage-split-book { font-size: 74px; font-weight: 800; line-height: 1; text-transform: uppercase; letter-spacing: .02em; overflow-wrap: anywhere; }
+.stage-split-numbers { font-size: 132px; font-weight: 800; line-height: 1; }
+.stage-split-version { font-size: 34px; font-weight: 600; letter-spacing: .2em; opacity: .75; }
+.stage-split-words { flex: 1 1 auto; min-width: 0; max-height: 100%; display: grid; gap: 30px; }
+.layout-split .stage-verses { text-align: left; }
+/* Cinema */
+.stage-letterbox { position: absolute; left: 0; right: 0; height: 11%; background: #000; z-index: 1; }
+.stage-letterbox.top { top: 0; }
+.stage-letterbox.bottom { bottom: 0; }
+.layout-cinema { padding-top: calc(var(--pad-y, 96px) + 9%); padding-bottom: calc(var(--pad-y, 96px) + 9%); }
+.layout-cinema .stage-verses { text-transform: uppercase; letter-spacing: .07em; font-weight: 600; line-height: 1.3; }
+.stage-reference.credit { margin-top: .9em; text-transform: uppercase; letter-spacing: .4em; font-weight: 500; opacity: .85; }
+/* Verse by verse */
+.layout-verses .stage-verse { display: block; margin-bottom: .32em; animation: stage-enter-rise .7s cubic-bezier(.16, 1, .3, 1) both; animation-delay: calc(var(--i) * 450ms); }
+.stage-verse-badge { display: inline-grid; place-items: center; min-width: 1.5em; height: 1.5em; margin-right: .45em; padding: 0 .3em; border-radius: 999px; background: var(--reference-color, #f5c518); color: #111; font-family: var(--heading-font, "Segoe UI", sans-serif); font-size: .5em; font-weight: 800; vertical-align: .35em; }
+/* Word by word */
+.layout-reveal .stage-word { display: inline-block; animation: stage-word-in .5s ease both; animation-delay: calc(var(--i) * var(--word-step, 90ms)); }
+@keyframes stage-word-in { from { opacity: 0; transform: translateY(.25em); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+/* Lower half */
+.layout-lower::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 52%; background: linear-gradient(180deg, transparent, rgba(0, 0, 0, .55) 35%, rgba(0, 0, 0, .7)); z-index: 0; pointer-events: none; }
+.layout-lower .stage-body { position: relative; z-index: 1; flex: 0 0 auto; height: 42%; margin-top: auto; justify-content: center; }
+/* Quote card */
+.layout-quote .stage-body { position: relative; }
+.stage-quote-mark { display: block; height: .55em; margin-bottom: .1em; color: var(--reference-color, #f5c518); font-family: Georgia, serif; font-size: 220px; line-height: 1; opacity: .9; }
+.layout-quote .stage-verses { font-style: italic; }
+.stage-reference.signed { margin-top: .8em; font-style: normal; letter-spacing: .06em; }
+/* Two languages */
+.stage-rule { display: block; width: 120px; height: 4px; margin: .5em auto; border-radius: 4px; background: var(--reference-color, #f5c518); opacity: .8; }
+.stage-verses.stage-second { color: var(--parallel-color, currentColor); font-family: var(--parallel-font, inherit); font-weight: 500; opacity: .85; }
+@media (prefers-reduced-motion: reduce) { .layout-verses .stage-verse, .layout-reveal .stage-word { animation: none; } }

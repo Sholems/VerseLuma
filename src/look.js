@@ -25,6 +25,22 @@ export const FONT_OPTIONS = [
   { id: 'merriweather', label: 'Merriweather — strong reading serif', stack: 'Merriweather, Georgia, serif' }
 ]
 
+// Scripture layouts: the same passage, presented in different bold ways.
+export const SCRIPTURE_LAYOUTS = [
+  { id: 'standard', label: 'Standard', hint: 'The passage as set in Text' },
+  { id: 'headline', label: 'Headline', hint: 'Heavy type, the opening phrase in the accent colour' },
+  { id: 'keyword', label: 'Key words', hint: 'Chosen words stand out in colour' },
+  { id: 'split', label: 'Split screen', hint: 'The reference large on the left, the passage on the right' },
+  { id: 'cinema', label: 'Cinema', hint: 'Letterbox bars, capitals and a film-credit reference' },
+  { id: 'verses', label: 'Verse by verse', hint: 'Each verse on its own line, arriving one after another' },
+  { id: 'reveal', label: 'Word by word', hint: 'The words appear one by one, for dramatic reading' },
+  { id: 'lower', label: 'Lower half', hint: 'The passage in a band across the lower part, the background clear above' },
+  { id: 'quote', label: 'Quote card', hint: 'Large quotation marks, italic text, the reference signed below' },
+  { id: 'bilingual', label: 'Two languages', hint: 'With a second version: the first large, the second smaller underneath' }
+]
+// Picked out by the Key words layout when no words are chosen.
+export const DEFAULT_KEY_WORDS = ['God', 'LORD', 'Lord', 'Jesus', 'Christ', 'Spirit', 'love', 'loved', 'faith', 'grace', 'strength', 'peace', 'hope', 'life', 'salvation', 'mercy']
+
 export const TEXT_COLORS = [
   { id: 'auto', label: 'Match background', value: null },
   { id: 'white', label: 'White', value: '#ffffff' },
@@ -109,6 +125,9 @@ export const DEFAULT_STYLE = {
   referenceGap: 90,
   // How the words arrive on a new slide: 'none' (a plain cross-fade), 'fade', 'rise' or 'zoom'. The reference follows.
   textEntrance: 'none',
+  // How a Scripture passage is laid out (see SCRIPTURE_LAYOUTS), and the words the Key words layout picks out.
+  scriptureLayout: 'standard',
+  highlightWords: '',
   // A label on song slides, placed and styled like a Scripture reference: 'none', 'section', 'title' or 'both'.
   songLabel: 'none',
   verseNumberFont: '',
@@ -190,6 +209,8 @@ export function normalizeStyle(value = {}, { legacyTheme } = {}) {
     referenceGap: clamp(input.referenceGap, 0, 300, DEFAULT_STYLE.referenceGap),
     textEntrance: pick(input.textEntrance, ['none', 'fade', 'rise', 'zoom'], DEFAULT_STYLE.textEntrance),
     songLabel: pick(input.songLabel, ['none', 'section', 'title', 'both'], DEFAULT_STYLE.songLabel),
+    scriptureLayout: pick(input.scriptureLayout, SCRIPTURE_LAYOUTS.map(layout => layout.id), DEFAULT_STYLE.scriptureLayout),
+    highlightWords: typeof input.highlightWords === 'string' ? input.highlightWords.slice(0, 160) : '',
     verseNumberFont: optionalFont(input.verseNumberFont),
     verseNumberSize: clamp(input.verseNumberSize, 20, 80, DEFAULT_STYLE.verseNumberSize),
     verseNumberOpacity: clamp(input.verseNumberOpacity, 20, 100, DEFAULT_STYLE.verseNumberOpacity),

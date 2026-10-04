@@ -828,3 +828,22 @@ input[type="range"]:disabled { opacity: .35; }
 .pack-sample { display: grid; place-content: center; gap: 2px; aspect-ratio: 16 / 9; border-radius: 6px; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, .5); }
 .pack-sample i { font-style: normal; font-size: 10px; font-weight: 700; }
 .pack-sample b { font-size: 13px; }
+
+/* Scripture layout picker */
+.layout-grid.segmented { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 0; border: 0; background: none; margin-bottom: 10px; }
+.layout-grid .layout-tile { display: flex; align-items: center; gap: 8px; min-height: 38px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); color: var(--text); font-size: 12px; font-weight: 600; text-align: left; }
+.layout-grid .layout-tile:hover { border-color: var(--accent); }
+.layout-grid .layout-tile[aria-pressed="true"], .layout-grid .layout-tile.active { border-color: var(--accent); background: rgba(227, 170, 62, .14); color: var(--accent-strong); }
+.layout-sample { position: relative; flex: 0 0 34px; height: 20px; border-radius: 4px; background: #0f1a33; overflow: hidden; }
+.layout-sample i { position: absolute; left: 6px; right: 6px; height: 2px; border-radius: 2px; background: #cfd6e6; }
+.layout-sample i:nth-child(1) { top: 5px; } .layout-sample i:nth-child(2) { top: 9px; } .layout-sample i:nth-child(3) { top: 13px; left: 10px; right: 10px; }
+.layout-tile-headline .layout-sample i { height: 3px; } .layout-tile-headline .layout-sample i:nth-child(1) { background: #f5c518; }
+.layout-tile-keyword .layout-sample i:nth-child(2) { background: linear-gradient(90deg, #cfd6e6 40%, #f5c518 40% 70%, #cfd6e6 70%); }
+.layout-tile-split .layout-sample i { left: 15px; } .layout-tile-split .layout-sample::before { content: ""; position: absolute; left: 4px; top: 4px; width: 7px; height: 12px; border-radius: 2px; background: #f5c518; }
+.layout-tile-cinema .layout-sample::before, .layout-tile-cinema .layout-sample::after { content: ""; position: absolute; left: 0; right: 0; height: 3px; background: #000; } .layout-tile-cinema .layout-sample::before { top: 0; } .layout-tile-cinema .layout-sample::after { bottom: 0; }
+.layout-tile-verses .layout-sample i { left: 10px; } .layout-tile-verses .layout-sample i::before { content: ""; position: absolute; left: -5px; top: -1px; width: 3px; height: 3px; border-radius: 50%; background: #f5c518; }
+.layout-tile-reveal .layout-sample i:nth-child(2) { right: 16px; } .layout-tile-reveal .layout-sample i:nth-child(3) { opacity: .3; }
+.layout-tile-lower .layout-sample i:nth-child(1) { top: 11px; } .layout-tile-lower .layout-sample i:nth-child(2) { top: 14px; } .layout-tile-lower .layout-sample i:nth-child(3) { top: 17px; } .layout-tile-lower .layout-sample { background: linear-gradient(180deg, #2c4a7a 45%, #0b1222 45%); }
+.layout-tile-quote .layout-sample::before { content: "“"; position: absolute; left: 3px; top: -4px; color: #f5c518; font: 700 16px Georgia, serif; } .layout-tile-quote .layout-sample i { left: 12px; }
+.layout-tile-bilingual .layout-sample i:nth-child(3) { opacity: .45; height: 1.5px; }
+.layout-words small { display: block; margin-top: 2px; color: var(--faint); font-weight: 500; }

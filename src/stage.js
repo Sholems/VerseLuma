@@ -2,7 +2,7 @@
 // use this, on a 1920-pixel-wide stage scaled to fit, so the monitors match the projector exactly.
 import './fonts.js'
 import './stage.css'
-import { fontStack, resolveStyleColor, resolveTextColor, textEffectVariables } from './look.js'
+import { DEFAULT_KEY_WORDS, fontStack, resolveStyleColor, resolveTextColor, textEffectVariables } from './look.js'
 import { ALERT_SPEED, formatDuration, remaining } from './timers.js'
 import { qrSvg } from './qr.js'
 import { platformIcon } from './social-links.js'
@@ -56,21 +56,108 @@ function buildBackgroundLayer(background, playVideo) {
   return layer
 }
 
+// The words a Key words layout picks out: the operator's own list, or names of God and great words of faith.
+function keyWordPattern(style) {
+  const chosen = String(style.highlightWords || '').split(/[,;\n]/).map(word => word.trim()).filter(Boolean)
+  const words = chosen.length ? chosen : DEFAULT_KEY_WORDS
+  const escaped = words.map(word => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).sort((a, b) => b.length - a.length)
+  return new RegExp(`\\b(${escaped.join('|')})\\b`, chosen.length ? 'gi' : 'g')
+}
+
+// Text with some words wrapped: Key words marks matches; Word by word puts each word in its own span.
+function appendText(span, text, style, counter) {
+  const layout = style.scriptureLayout
+  if (layout === 'reveal') {
+    for (const part of text.split(/(\s+)/)) {
+      if (!part) continue
+      if (/^\s+$/.test(part)) span.append(document.createTextNode(part))
+      else {
+        const word = element('span', 'stage-word', part)
+        word.style.setProperty('--i', String(counter.words++))
+        span.append(word)
+      }
+    }
+    return
+  }
+  if (layout === 'keyword') {
+    const pattern = keyWordPattern(style)
+    let last = 0
+    for (const match of text.matchAll(pattern)) {
+      span.append(document.createTextNode(text.slice(last, match.index)), element('mark', 'stage-key', match[0]))
+      last = match.index + match[0].length
+    }
+    span.append(document.createTextNode(text.slice(last)))
+    return
+  }
+  span.append(document.createTextNode(text))
+}
+
 function buildVerses(verses, style) {
   const paragraph = element('p', 'stage-verses')
-  for (const verse of verses) {
+  const counter = { words: 0 }
+  // Headline: the opening phrase, up to the first pause, in the accent colour.
+  let lead = style.scriptureLayout === 'headline'
+  verses.forEach((verse, index) => {
     const span = element('span', 'stage-verse')
-    if (style.verseNumbers) span.append(element('sup', null, String(verse.number)))
-    span.append(document.createTextNode(verse.text))
+    span.style.setProperty('--i', String(index))
+    if (style.scriptureLayout === 'verses') span.append(element('b', 'stage-verse-badge', String(verse.number)))
+    else if (style.verseNumbers) span.append(element('sup', null, String(verse.number)))
+    let text = verse.text
+    if (lead) {
+      const pause = /^(.{12,}?[,;:.!?])\s/.exec(text)
+      const opening = pause ? pause[1] : text
+      span.append(element('span', 'stage-lead', opening))
+      text = text.slice(opening.length)
+      lead = false
+    }
+    appendText(span, text, style, counter)
+    // Word by word: keep the verse number with its first word, so it never sits alone at a line end.
+    const number = span.querySelector(':scope > sup')
+    const firstWord = span.querySelector('.stage-word')
+    if (number && firstWord) firstWord.prepend(number)
     paragraph.append(span, document.createTextNode(' '))
-  }
+  })
+  // Word by word: spread the words over about four seconds, however long the passage.
+  if (counter.words) paragraph.style.setProperty('--word-step', `${Math.max(35, Math.min(110, Math.round(4000 / counter.words)))}ms`)
   return paragraph
 }
 
+// "John 3:16 · KJV" → { book: 'John', numbers: '3:16', version: 'KJV' }, for the Split screen layout.
+function splitReference(slide) {
+  const match = /^(.*?)\s+(\d[\d:–\-, ]*)$/.exec(slide.reference || '')
+  return { book: match ? match[1] : slide.reference || '', numbers: match ? match[2] : '', version: slide.translation || '' }
+}
+
 function buildScripture(slide, style) {
-  const content = element('div', 'stage-content scripture')
+  const layout = style.scriptureLayout || 'standard'
+  const content = element('div', `stage-content scripture layout-${layout}`)
   const body = element('div', 'stage-body')
-  if (slide.parallel) {
+  if (layout === 'split') {
+    // The reference large on the left; the passage on the right; no reference elsewhere.
+    const { book, numbers, version } = splitReference(slide)
+    const side = element('div', 'stage-split-ref')
+    side.append(element('span', 'stage-split-book', book), element('span', 'stage-split-numbers', numbers), element('span', 'stage-split-version', version))
+    const words = element('div', 'stage-split-words')
+    words.append(buildVerses(slide.verses, style))
+    if (slide.parallel) {
+      const second = buildVerses(slide.parallel.verses, style)
+      second.classList.add('stage-second')
+      second.dataset.scale = '0.6'
+      words.append(second)
+    }
+    body.append(side, words)
+    content.append(body)
+    return content
+  }
+  if (layout === 'cinema') content.append(element('i', 'stage-letterbox top'), element('i', 'stage-letterbox bottom'))
+  if (slide.parallel && layout === 'bilingual') {
+    // Two languages: the first version large, the second smaller underneath, verse for verse.
+    const first = buildVerses(slide.verses, style)
+    const second = buildVerses(slide.parallel.verses, { ...style, scriptureLayout: 'standard', verseNumbers: false })
+    second.classList.add('stage-second')
+    second.dataset.scale = '0.62'
+    body.append(first, element('i', 'stage-rule'), second)
+  } else if (slide.parallel) {
     // Two versions side by side, each headed by its abbreviation.
     const columns = element('div', 'stage-columns')
     ;[[slide.translation, slide.verses], [slide.parallel.abbreviation, slide.parallel.verses]].forEach(([abbreviation, verses], index) => {
@@ -84,7 +171,20 @@ function buildScripture(slide, style) {
   } else {
     body.append(buildVerses(slide.verses, style))
   }
-  placeReference(content, body, style, slide.parallel ? slide.reference : referenceLabel(slide))
+  const label = slide.parallel ? slide.reference : referenceLabel(slide)
+  if (layout === 'quote') {
+    // Quote card: decorative quotation marks, and the reference signed underneath.
+    body.prepend(element('span', 'stage-quote-mark', '“'))
+    body.append(element('p', 'stage-reference signed', `— ${label}`))
+    content.append(body)
+    return content
+  }
+  if (layout === 'cinema') {
+    body.append(element('p', 'stage-reference credit', label))
+    content.append(body)
+    return content
+  }
+  placeReference(content, body, layout === 'headline' && style.referencePosition === 'below' ? { ...style, referencePosition: 'above' } : style, label)
   return content
 }
 

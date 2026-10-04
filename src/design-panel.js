@@ -1,6 +1,6 @@
 // The Design tab: backgrounds, text style and slide layout. Controls are built once and kept in sync,
 // so a slider being dragged is never replaced mid-drag.
-import { BUILT_IN_BACKGROUNDS, FONT_OPTIONS, TEXT_COLORS } from './look.js'
+import { BUILT_IN_BACKGROUNDS, FONT_OPTIONS, TEXT_COLORS, SCRIPTURE_LAYOUTS } from './look.js'
 import { STYLE_PACKS, TEXT_PRESETS, presetStillApplies } from './text-presets.js'
 import { CORNER_POSITIONS, LOGO_LAYOUTS } from './branding.js'
 
@@ -70,6 +70,9 @@ export function createDesignPanel(container, { canImport, canUploadLogo, onStyle
         const font = FONT_OPTIONS.find(entry => entry.id === pack.font)
         return `<button type="button" class="pack-tile" data-style-pack="${pack.id}" title="${pack.hint}"><span class="pack-sample" style="background:${background.css}"><i style="color:${pack.referenceColor};font-family:${font.stack.replaceAll('"', "'")}">John 3:16</i><b style="font-family:${font.stack.replaceAll('"', "'")}">For God so loved</b></span><span>${pack.label}</span></button>`
       }).join('')}</div>
+      <p class="field-label pack-label">Scripture layout <small>how the passage is presented</small></p>
+      <div class="layout-grid segmented" data-setting="scriptureLayout" role="group" aria-label="Scripture layout">${SCRIPTURE_LAYOUTS.map(layout => `<button type="button" class="layout-tile layout-tile-${layout.id}" data-value="${layout.id}" title="${layout.hint}"><span class="layout-sample" aria-hidden="true"><i></i><i></i><i></i></span><span>${layout.label}</span></button>`).join('')}</div>
+      <label class="field layout-words"><span class="field-label">Key words <small>for the Key words layout, separated by commas — empty picks God, LORD, Jesus, love, faith…</small></span><input type="text" data-setting="highlightWords" maxlength="160" placeholder="loved, strength, peace"></label>
       <p class="field-label">Text style</p>
       <div class="preset-grid" role="group" aria-label="Text style">${TEXT_PRESETS.map(preset => `<button type="button" class="preset-tile preset-${preset.id}" data-preset="${preset.id}" title="${preset.hint}"><span class="preset-sample">Aa</span><span>${preset.label}</span></button>`).join('')}</div>
       <p class="readability-note" data-role="readability" hidden></p>
