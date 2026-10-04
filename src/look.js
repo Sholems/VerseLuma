@@ -128,6 +128,14 @@ export const DEFAULT_STYLE = {
   // How a Scripture passage is laid out (see SCRIPTURE_LAYOUTS), and the words the Key words layout picks out.
   scriptureLayout: 'standard',
   highlightWords: '',
+  // Songs and hymns: 'standard', 'hymnbook' (number and title above, verse number, author and tune below) or
+  // 'large' (extra large, high contrast). Choruses stand out, a section badge, the next line, ×2 for repeats, Amen.
+  songFormat: 'standard',
+  chorusHighlight: false,
+  sectionBadge: false,
+  nextLine: false,
+  repeatMarks: true,
+  amenEnding: false,
   // A label on song slides, placed and styled like a Scripture reference: 'none', 'section', 'title' or 'both'.
   songLabel: 'none',
   verseNumberFont: '',
@@ -209,6 +217,12 @@ export function normalizeStyle(value = {}, { legacyTheme } = {}) {
     referenceGap: clamp(input.referenceGap, 0, 300, DEFAULT_STYLE.referenceGap),
     textEntrance: pick(input.textEntrance, ['none', 'fade', 'rise', 'zoom'], DEFAULT_STYLE.textEntrance),
     songLabel: pick(input.songLabel, ['none', 'section', 'title', 'both'], DEFAULT_STYLE.songLabel),
+    songFormat: pick(input.songFormat, ['standard', 'hymnbook', 'large'], DEFAULT_STYLE.songFormat),
+    chorusHighlight: input.chorusHighlight === true,
+    sectionBadge: input.sectionBadge === true,
+    nextLine: input.nextLine === true,
+    repeatMarks: input.repeatMarks !== false,
+    amenEnding: input.amenEnding === true,
     scriptureLayout: pick(input.scriptureLayout, SCRIPTURE_LAYOUTS.map(layout => layout.id), DEFAULT_STYLE.scriptureLayout),
     highlightWords: typeof input.highlightWords === 'string' ? input.highlightWords.slice(0, 160) : '',
     verseNumberFont: optionalFont(input.verseNumberFont),

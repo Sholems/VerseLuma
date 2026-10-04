@@ -11,7 +11,8 @@ const SEGMENTS = {
   versesPerSlide: [['auto', 'Auto'], ['1', '1'], ['2', '2'], ['3', '3']],
   referencePosition: [['above', 'Above'], ['below', 'Below'], ['top', 'Top edge'], ['bottom', 'Bottom edge'], ['hidden', 'Hidden']],
   textEntrance: [['none', 'None'], ['fade', 'Fade'], ['rise', 'Rise'], ['zoom', 'Zoom']],
-  songLabel: [['none', 'Nothing'], ['section', 'Verse name'], ['title', 'Song title'], ['both', 'Both']]
+  songLabel: [['none', 'Nothing'], ['section', 'Verse name'], ['title', 'Song title'], ['both', 'Both']],
+  songFormat: [['standard', 'Standard'], ['hymnbook', 'Hymn book'], ['large', 'Large print']]
 }
 
 function segmented(setting, label) {
@@ -171,6 +172,14 @@ export function createDesignPanel(container, { canImport, canUploadLogo, onStyle
       ${rangeControl('referenceGap', 'Space between passage and reference (Above / Below)', 0, 300, 10, '%')}
       ${segmented('textEntrance', 'Text entrance (the reference follows the words)')}
       ${segmented('songLabel', 'On song slides, show (where the reference goes)')}
+      ${segmented('songFormat', 'Songs and hymns')}
+      <div class="switches">
+        <label class="switch"><input type="checkbox" data-setting="chorusHighlight"><span></span>Chorus stands out (bold, in the accent colour)</label>
+        <label class="switch"><input type="checkbox" data-setting="sectionBadge"><span></span>Section badge in the corner (VERSE 2, CHORUS)</label>
+        <label class="switch"><input type="checkbox" data-setting="nextLine"><span></span>Show the next line at the bottom</label>
+        <label class="switch"><input type="checkbox" data-setting="repeatMarks"><span></span>Show repeated lines once with ×2</label>
+        <label class="switch"><input type="checkbox" data-setting="amenEnding"><span></span>“Amen.” on the last slide</label>
+      </div>
       ${rangeControl('maxLines', 'Max lines per slide', 0, 12, 1)}
       <p class="hint">"Auto" lets VerseLuma decide. Fewer lines means bigger text and more slides.</p>
     </section>

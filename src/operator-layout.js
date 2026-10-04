@@ -178,6 +178,11 @@ export function operatorLayout({ desktop, topbarLogo }) {
             <label class="field"><span class="field-label">CCLI song number</span><input name="ccli" maxlength="12" inputmode="numeric" autocomplete="off"></label>
             <label class="field"><span class="field-label">Key</span><input name="key" maxlength="6" autocomplete="off" placeholder="G"></label>
           </div>
+          <div class="row three">
+            <label class="field"><span class="field-label">Hymn number</span><input name="number" maxlength="10" autocomplete="off" placeholder="245"></label>
+            <label class="field"><span class="field-label">Tune</span><input name="tune" maxlength="60" autocomplete="off" placeholder="NEW BRITAIN"></label>
+            <label class="switch song-repeat-chorus"><input type="checkbox" name="repeatChorus"><span></span>Sing the chorus after every verse</label>
+          </div>
           <div class="row two">
             <label class="field"><span class="field-label">Usual order (optional)</span><input name="arrangement" autocomplete="off" spellcheck="false" placeholder="V1 C V2 C B C"></label>
             <label class="field"><span class="field-label">Look</span><select name="lookId"></select></label>
@@ -192,6 +197,8 @@ export function operatorLayout({ desktop, topbarLogo }) {
             <li>Type a label again on its own, such as <b>Chorus</b>, to repeat that section there.</li>
             <li>Or set the <b>usual order</b> with codes: <b>V1</b> verse 1, <b>C</b> chorus, <b>P</b> pre-chorus, <b>B</b> bridge, <b>T</b> tag, <b>E</b> ending. A service can use its own order (♫ in the Service tab).</li>
             <li>Long sections are split into slides of up to six lines.</li>
+            <li>Repeated lines: add <b>(x2)</b> at the end, or just type the line twice — the projector can show <b>×2</b>.</li>
+            <li>Call and response: start a line with <b>Leader:</b> or <b>All:</b>.</li>
             <li>Chords go in square brackets before the word: <b>[G]Amazing [C]grace</b>. The projector never shows them; the stage display can, for the band.</li>
           </ul>
           <p class="slide-count" data-slide-count></p>

@@ -122,11 +122,29 @@ export function songSectionLabels(song) {
 function arrangedSections(song, arrangement) {
   const written = parseLyrics(song.lyrics)
   const order = parseArrangement(arrangement)
-  if (!order.length) return written
+  if (!order.length) return song.repeatChorus ? withChorusAfterVerses(written) : written
   const byLabel = new Map()
   for (const section of written) if (!byLabel.has(section.label.toLowerCase())) byLabel.set(section.label.toLowerCase(), section)
   const arranged = order.map(label => byLabel.get(label.toLowerCase())).filter(Boolean)
   return arranged.length ? arranged : written
+}
+
+// Hymns written with the refrain once: sing it after every verse (unless it is already there).
+function isChorusLabel(label) {
+  return /^(chorus|refrain)\b/i.test(label || '')
+}
+function withChorusAfterVerses(sections) {
+  const chorus = sections.find(section => isChorusLabel(section.label))
+  if (!chorus) return sections
+  const result = []
+  sections.forEach((section, index) => {
+    if (section === chorus && result.some(entry => isChorusLabel(entry.label))) return
+    result.push(section)
+    const next = sections[index + 1]
+    if (/^verse\b/i.test(section.label) && !isChorusLabel(next?.label)) result.push({ ...chorus, repeat: true })
+  })
+  // The written chorus is now sung after the first verse; drop a leading copy if the song started with it.
+  return result
 }
 
 export function songSlides(song, { maxLines = DEFAULT_MAX_LINES, arrangement = song.arrangement } = {}) {
@@ -143,7 +161,15 @@ export function songSlides(song, { maxLines = DEFAULT_MAX_LINES, arrangement = s
       ...(lines.some(hasChords) ? { chordLines: lines } : {})
     }))
   }
-  return slides.map((slide, index) => ({ ...slide, index, total: slides.length, title: song.title, footer: songFooter(song), key: song.key || '' }))
+  return slides.map((slide, index) => ({
+    ...slide, index, total: slides.length, title: song.title, footer: songFooter(song), key: song.key || '',
+    // For formatting: choruses, the hymn number and tune, the first line of the next slide and the last slide.
+    chorus: isChorusLabel(slide.section),
+    ...(song.number ? { hymnNumber: song.number } : {}),
+    ...(song.tune ? { tune: song.tune } : {}),
+    ...(song.author ? { author: song.author } : {}),
+    ...(slides[index + 1] ? { next: slides[index + 1].lines[0] || '' } : { last: true })
+  }))
 }
 
 export function songFooter(song) {
@@ -162,6 +188,10 @@ export function normalizeSong(input = {}) {
     copyright: String(input.copyright || '').trim().slice(0, 160),
     ccli: String(input.ccli || '').replace(/\D/g, '').slice(0, 12),
     key: String(input.key || '').trim().slice(0, 6),
+    // Hymn-book details: its number in the church's hymn book, and the tune name.
+    number: String(input.number || '').trim().slice(0, 10),
+    tune: String(input.tune || '').trim().slice(0, 60),
+    repeatChorus: input.repeatChorus === true,
     lyrics: String(input.lyrics || '').replace(/\r\n?/g, '\n').trim(),
     collection: String(input.collection || '').trim().slice(0, 100),
     source: String(input.source || '').trim().slice(0, 200),

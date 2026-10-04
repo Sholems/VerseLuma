@@ -116,9 +116,11 @@ export function setupSongs() {
   songForm = app.ui.songDialog.querySelector('form')
 
   songForm.elements.lyrics.addEventListener('input', updateSlideCount)
+  songForm.elements.repeatChorus.addEventListener('change', updateSlideCount)
 
   songForm.addEventListener('submit', () => {
-    const values = Object.fromEntries(['title', 'author', 'copyright', 'ccli', 'key', 'lyrics', 'arrangement', 'lookId'].map(field => [field, songForm.elements[field].value]))
+    const values = Object.fromEntries(['title', 'author', 'copyright', 'ccli', 'key', 'number', 'tune', 'lyrics', 'arrangement', 'lookId'].map(field => [field, songForm.elements[field].value]))
+    values.repeatChorus = songForm.elements.repeatChorus.checked
     const song = normalizeSong({ ...values, id: editingSongId || undefined, updatedAt: new Date().toISOString() })
     app.state.songs = editingSongId ? app.state.songs.map(entry => (entry.id === song.id ? song : entry)) : [...app.state.songs, song]
     saveSongs()
@@ -217,7 +219,7 @@ async function openMigrationDialog() {
 }
 
 function updateSlideCount() {
-  const count = songSlides({ lyrics: songForm.elements.lyrics.value }).length
+  const count = songSlides({ lyrics: songForm.elements.lyrics.value, repeatChorus: songForm.elements.repeatChorus.checked }).length
   app.ui.songDialog.querySelector('[data-slide-count]').textContent = count ? `${count} slide${count === 1 ? '' : 's'}` : 'No slides yet'
 }
 
@@ -225,7 +227,8 @@ function openSongEditor(song) {
   editingSongId = song?.builtIn ? null : (song?.id || null)
   app.ui.songDialog.querySelector('[data-song-heading]').textContent = song?.builtIn ? 'Copy hymn' : song ? 'Edit song' : 'New song'
   app.ui.songDialog.querySelector('[data-delete-song]').hidden = !editingSongId
-  for (const field of ['title', 'author', 'copyright', 'ccli', 'key', 'lyrics']) songForm.elements[field].value = song?.[field] || ''
+  for (const field of ['title', 'author', 'copyright', 'ccli', 'key', 'number', 'tune', 'lyrics']) songForm.elements[field].value = song?.[field] || ''
+  songForm.elements.repeatChorus.checked = Boolean(song?.repeatChorus)
   songForm.elements.arrangement.value = arrangementCodes(song?.arrangement || [])
   songForm.elements.lookId.innerHTML = app.lookOptions().map(([id, name]) => `<option value="${escapeHtml(id)}">${escapeHtml(name)}</option>`).join('')
   songForm.elements.lookId.value = findLook(app.state.looks, song?.lookId) ? song.lookId : ''

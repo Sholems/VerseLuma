@@ -208,18 +208,80 @@ function songLabel(slide, style) {
   return ''
 }
 
-// Song lyrics: one line per sung line, with the song's credits on its first slide.
+// "Hallelujah (x2)", "Hallelujah x3", "Hallelujah [2x]" → the words and how many times.
+const REPEAT_MARK = /\s*[(\[]\s*(?:[x×]\s*(\d)|(\d)\s*[x×])\s*[)\]]\s*$|\s+[x×]\s*(\d)\s*$/i
+// "Leader: …", "All: …" — call and response.
+const ROLE_MARK = /^\s*(leader|lead|minister|all|congregation|people|choir|men|women)\s*:\s*/i
+
+// A song's lines as shown: repeat marks become ×2, a line sung twice in a row is shown once with ×2, and lines
+// marked Leader: or All: are told apart.
+export function lyricLines(lines, { repeatMarks = true } = {}) {
+  const result = []
+  for (const raw of lines) {
+    let text = String(raw)
+    let role = ''
+    const roleMatch = ROLE_MARK.exec(text)
+    if (roleMatch) {
+      role = /^(all|congregation|people)$/i.test(roleMatch[1]) ? 'all' : 'leader'
+      text = text.slice(roleMatch[0].length)
+    }
+    let times = 1
+    const repeat = REPEAT_MARK.exec(text)
+    if (repeat) {
+      times = Number(repeat[1] || repeat[2] || repeat[3]) || 1
+      text = text.slice(0, repeat.index)
+    }
+    const previous = result.at(-1)
+    if (repeatMarks && previous && previous.text.toLowerCase() === text.toLowerCase() && previous.role === role) {
+      previous.times += times
+      continue
+    }
+    result.push({ text, role, times })
+  }
+  return repeatMarks ? result : result.flatMap(line => Array.from({ length: line.times }, () => ({ ...line, times: 1 })))
+}
+
+// Song lyrics: one line per sung line, with the song's credits on its first slide. Hymn-book and large-print formats,
+// a highlighted chorus, a section badge, the next line, repeat marks and an Amen ending, as the design asks.
 function buildLyrics(slide, style = {}) {
-  const content = element('div', 'stage-content lyrics')
+  const format = style.songFormat || 'standard'
+  const content = element('div', `stage-content lyrics song-${format}${style.chorusHighlight && slide.chorus ? ' is-chorus' : ''}`)
   const body = element('div', 'stage-body')
   const lines = element('p', 'stage-verses stage-lines')
-  slide.lines.forEach((line, index) => {
+  lyricLines(slide.lines, style).forEach((line, index) => {
     if (index) lines.append(element('br'))
-    lines.append(document.createTextNode(line))
+    const span = element('span', `stage-line${line.role ? ` role-${line.role}` : ''}`, line.text)
+    if (line.times > 1) span.append(element('b', 'stage-repeat', `×${line.times}`))
+    lines.append(span)
   })
-  body.append(lines)
-  placeReference(content, body, style, songLabel(slide, style))
-  if (slide.index === 0 && slide.footer) content.append(element('div', 'stage-credits', slide.footer))
+  if (style.amenEnding && slide.last) {
+    lines.append(element('br'), element('span', 'stage-line stage-amen', 'Amen.'))
+  }
+  // Hymn book: the verse number in a circle beside the words.
+  const verse = format === 'hymnbook' && /^verse\s+(\d+)/i.exec(slide.section || '')
+  if (verse) {
+    const row = element('div', 'stage-hymn-row')
+    row.append(element('span', 'stage-hymn-verse', verse[1]), lines)
+    body.append(row)
+  } else {
+    if (format === 'hymnbook' && slide.chorus) body.append(element('p', 'stage-hymn-refrain', 'Refrain'))
+    body.append(lines)
+  }
+  if (format === 'hymnbook') {
+    content.append(element('div', 'stage-hymn-head', [slide.hymnNumber ? `Hymn ${slide.hymnNumber}` : '', slide.title].filter(Boolean).join('  ·  ')))
+    content.append(body)
+    const credit = [slide.author, slide.tune ? `Tune: ${slide.tune}` : ''].filter(Boolean).join('  ·  ')
+    if (credit) content.append(element('div', 'stage-hymn-foot', credit))
+  } else {
+    placeReference(content, body, style, songLabel(slide, style))
+    if (slide.index === 0 && slide.footer) content.append(element('div', 'stage-credits', slide.footer))
+  }
+  if (style.sectionBadge && slide.section) content.append(element('div', 'stage-section-badge', slide.section))
+  if (style.nextLine && slide.next) {
+    const next = element('div', 'stage-next-line')
+    next.append(element('small', null, 'Next'), document.createTextNode(slide.next.replace(REPEAT_MARK, '').replace(ROLE_MARK, '')))
+    content.append(next)
+  }
   return content
 }
 
@@ -455,7 +517,8 @@ function fitText(content, maxSize, minSize = MIN_FONT_SIZE) {
 // Size of the largest text for a slide: lyrics can be scaled on their own.
 function largestSize(style, slide) {
   const base = BASE_FONT_SIZE * style.size / 100
-  return Math.round(slide?.kind === 'lyrics' ? base * style.lyricsSize / 100 : base)
+  const large = slide?.kind === 'lyrics' && style.songFormat === 'large' ? 1.25 : 1
+  return Math.round(slide?.kind === 'lyrics' ? base * style.lyricsSize / 100 * large : base)
 }
 
 function rgba(hex, opacity) {

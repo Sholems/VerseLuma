@@ -166,7 +166,7 @@ export function captionParts(payload, settings = normalizeStreamSettings(payload
   }
   if (slide.kind === 'lyrics') {
     if (!settings.lyrics) return null
-    return { kind: 'lyrics', title: slide.title || '', lines: [...(slide.lines || [])] }
+    return { kind: 'lyrics', title: [slide.hymnNumber ? `Hymn ${slide.hymnNumber}` : '', slide.title || ''].filter(Boolean).join(' · '), lines: [...(slide.lines || [])] }
   }
   if (!settings.text) return null
   if (slide.kind === 'text' || slide.kind === 'giving') {

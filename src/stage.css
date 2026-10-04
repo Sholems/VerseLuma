@@ -363,3 +363,29 @@
 .stage-rule { display: block; width: 120px; height: 4px; margin: .5em auto; border-radius: 4px; background: var(--reference-color, #f5c518); opacity: .8; }
 .stage-verses.stage-second { color: var(--parallel-color, currentColor); font-family: var(--parallel-font, inherit); font-weight: 500; opacity: .85; }
 @media (prefers-reduced-motion: reduce) { .layout-verses .stage-verse, .layout-reveal .stage-word { animation: none; } }
+
+/* ——— Songs and hymns ——— */
+.stage-content.lyrics .stage-lines { text-wrap: balance; }
+.stage-line.role-leader { font-style: italic; font-weight: 400; opacity: .82; }
+.stage-line.role-all { font-weight: 800; }
+.stage-repeat { display: inline-block; margin-left: .45em; padding: .04em .38em; border-radius: .3em; background: var(--reference-color, #f5c518); color: #111; font-family: var(--heading-font, "Segoe UI", sans-serif); font-size: .5em; font-weight: 800; font-style: normal; vertical-align: .32em; }
+.stage-amen { display: inline-block; margin-top: .3em; color: var(--reference-color, currentColor); font-style: italic; letter-spacing: .08em; }
+/* Chorus stands out */
+.stage-content.is-chorus .stage-lines { font-weight: 800; color: var(--reference-color, currentColor); }
+/* Section badge */
+.stage-section-badge { position: absolute; top: 46px; right: 56px; padding: 10px 22px; border-radius: 999px; border: 2px solid var(--reference-color, #f5c518); color: var(--reference-color, #f5c518); font-family: var(--heading-font, "Segoe UI", sans-serif); font-size: 28px; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; background: rgba(0, 0, 0, .35); }
+/* Next line */
+.stage-next-line { position: absolute; left: 0; right: 0; bottom: 34px; text-align: center; font-size: 34px; font-style: italic; opacity: .55; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 120px; }
+.stage-next-line small { margin-right: .7em; font-family: var(--heading-font, "Segoe UI", sans-serif); font-size: .65em; font-style: normal; font-weight: 800; letter-spacing: .2em; text-transform: uppercase; color: var(--reference-color, currentColor); }
+/* Hymn book */
+.stage-content.song-hymnbook { padding-top: calc(var(--pad-y, 96px) + 70px); padding-bottom: calc(var(--pad-y, 96px) + 60px); }
+.stage-hymn-head { position: absolute; top: 44px; left: 0; right: 0; text-align: center; color: var(--reference-color, currentColor); font-family: var(--reference-font, var(--heading-font, "Segoe UI", sans-serif)); font-size: 40px; font-weight: 700; letter-spacing: .06em; }
+.stage-hymn-head::after { content: ""; display: block; width: 140px; height: 3px; margin: 16px auto 0; border-radius: 3px; background: currentColor; opacity: .6; }
+.stage-hymn-foot { position: absolute; bottom: 40px; left: 0; right: 0; text-align: center; font-size: 26px; font-style: italic; opacity: .65; }
+.stage-hymn-row { display: flex; align-items: flex-start; justify-content: center; gap: .55em; min-height: 0; }
+.stage-hymn-verse { flex: 0 0 auto; display: grid; place-items: center; width: 92px; height: 92px; margin-top: 8px; border-radius: 50%; border: 4px solid var(--reference-color, #f5c518); color: var(--reference-color, #f5c518); font-family: var(--heading-font, Georgia, serif); font-size: 52px; font-weight: 800; }
+.stage-hymn-row .stage-lines { min-width: 0; }
+.stage-hymn-refrain { margin: 0 0 .3em; color: var(--reference-color, currentColor); font-size: 34px; font-style: italic; letter-spacing: .12em; text-transform: uppercase; }
+/* Large print */
+.stage-content.song-large .stage-lines { font-family: Georgia, "Lora Variable", serif; font-weight: 700; line-height: 1.22; }
+.stage-content.song-large { --shadow-blur: 0px; }
