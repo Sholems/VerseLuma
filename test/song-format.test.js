@@ -34,3 +34,17 @@ test('the livestream shows the hymn number with the title', () => {
   const parts = captionParts({ mode: 'content', slide: songSlides(hymn)[0] })
   assert.equal(parts.title, 'Hymn 245 · Blessed Assurance')
 })
+
+test('seasonal one-click styles set background, Scripture layout and song format together', async () => {
+  const { STYLE_PACKS, applyStylePack } = await import('../src/text-presets.js')
+  const { BUILT_IN_BACKGROUNDS } = await import('../src/look.js')
+  for (const id of ['easter-sunrise', 'pentecost-fire', 'christmas-night', 'living-water', 'cathedral', 'youth-night', 'comfort']) {
+    const pack = STYLE_PACKS.find(entry => entry.id === id)
+    assert.ok(pack, id)
+    assert.ok(BUILT_IN_BACKGROUNDS.some(background => background.id === pack.backgroundId), id + ' background')
+  }
+  const cathedral = applyStylePack(normalizeStyle({}), 'cathedral')
+  assert.deepEqual([cathedral.backgroundId, cathedral.scriptureLayout, cathedral.songFormat, cathedral.amenEnding], ['motion-glass', 'verses', 'hymnbook', true])
+  const back = applyStylePack(cathedral, 'royal')
+  assert.deepEqual([back.scriptureLayout, back.songFormat, back.amenEnding], ['standard', 'standard', false])
+})

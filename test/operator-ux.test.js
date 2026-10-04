@@ -83,7 +83,7 @@ test('song slides can carry a label like a Scripture reference, and the styles u
   assert.equal(normalizeStyle({}).songLabel, 'none', 'existing designs are unchanged')
   assert.equal(normalizeStyle({ songLabel: 'both' }).songLabel, 'both')
   assert.equal(normalizeStyle({ songLabel: 'everything' }).songLabel, 'none')
-  assert.equal(STYLE_PACKS.length, 7)
+  assert.equal(STYLE_PACKS.length, 14)
   const hymnal = applyStylePack(normalizeStyle(), 'hymnal')
   assert.deepEqual([hymnal.backgroundId, hymnal.font, hymnal.textColor, hymnal.songLabel], ['parchment', 'playfair', 'ink', 'both'])
   for (const pack of STYLE_PACKS) assert.equal(applyStylePack(normalizeStyle(), pack.id).titleColor, pack.changes.titleColor, `${pack.id} colours headings`)
