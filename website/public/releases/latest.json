@@ -1,6 +1,13 @@
 {
-  "version": "0.11.0",
-  "releaseDate": "2026-10-01",
+  "version": "0.12.0",
+  "releaseDate": "2026-10-04",
   "storeUrl": "ms-windows-store://pdp/?productid=9NXCSGKCRZJT",
-  "notes": []
+  "notes": [
+    "Conference mode with a live health light",
+    "Share a PDF handout by QR code",
+    "Network projector for a second screen or smart TV",
+    "Smarter Scripture search: loose quotes, misspellings, Alt+1-9 quick picks",
+    "Six moving backgrounds and gently moving pictures",
+    "Lower thirds: sermon title, matching look, speaker presets"
+  ]
 }
