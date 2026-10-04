@@ -34,7 +34,7 @@
       <p class="sub">VerseLuma listens for Bible references as the preacher speaks and has the passage ready before the congregation opens their Bibles — beautifully designed, with songs, a stage display and broadcast-ready livestream graphics.</p>
       <div class="actions">
         <a class="button store" href="https://apps.microsoft.com/detail/9NXCSGKCRZJT" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h8.5v8.5H3zm9.5 0H21v8.5h-8.5zM3 12.5h8.5V21H3zm9.5 0H21V21h-8.5z"/></svg>Get it from Microsoft</a>
-        <a class="button ghost" href="#styles">See the styles</a>
+        <a class="button ghost" href="#new">See what's new</a>
       </div>
       <p class="note">Windows 10 and 11 · Works offline · No account needed</p>
     </div>
@@ -52,6 +52,58 @@
   <span>Imports <b>EasyWorship</b>, OpenLP and OpenLyrics</span>
   <span>Native <b>NDI</b> with transparency</span>
 </div>
+
+<section class="section showcase-section" id="new">
+  <div class="wrap">
+    <div class="section-head">
+      <span class="eyebrow">New in VerseLuma 0.12</span>
+      <h2>Made for Sundays — and conferences</h2>
+      <p>Smarter Scripture search, moving backgrounds, broadcast lower thirds, conference mode and slides on any screen. Free in the Microsoft Store.</p>
+    </div>
+    <div class="showcase">
+      <div class="showcase-stage">
+        <figure class="showcase-slide active" data-slide="0"><img src="img/new-scripture.jpg" alt="Scripture the moment it is spoken: Voice detection puts the passage up as the preacher speaks." width="1600" height="900"></figure>
+        <figure class="showcase-slide" data-slide="1"><img src="img/new-search.jpg" alt="Find a verse from a loose quote: Misspellings and other Bible versions understood." loading="lazy" width="1600" height="900"></figure>
+        <figure class="showcase-slide" data-slide="2"><img src="img/new-backgrounds.jpg" alt="Six moving backgrounds: Drawn live by VerseLuma — no video files." loading="lazy" width="1600" height="900"></figure>
+        <figure class="showcase-slide" data-slide="3"><img src="img/new-styles.jpg" alt="Beautiful styles in one click: Scripture, hymns, songs and announcements." loading="lazy" width="1600" height="900"></figure>
+        <figure class="showcase-slide" data-slide="4"><img src="img/new-lower-thirds.jpg" alt="Broadcast lower thirds: OBS, vMix, NDI and ATEM, matched to your projector." loading="lazy" width="1600" height="900"></figure>
+        <figure class="showcase-slide" data-slide="5"><img src="img/new-conference.jpg" alt="Conference mode: A live health light and a PDF handout by QR code." loading="lazy" width="1600" height="900"></figure>
+        <figure class="showcase-slide" data-slide="6"><img src="img/new-network-projector.jpg" alt="Your slides on any screen: The network projector for TVs and laptops." loading="lazy" width="1600" height="900"></figure>
+      </div>
+      <div class="showcase-thumbs" role="tablist" aria-label="New features">
+        <button type="button" class="showcase-thumb active" data-shot="0" aria-label="Scripture the moment it is spoken"><img src="img/new-scripture.jpg" alt="" loading="lazy" width="1600" height="900"><span>Scripture the moment it is spoken</span></button>
+        <button type="button" class="showcase-thumb" data-shot="1" aria-label="Find a verse from a loose quote"><img src="img/new-search.jpg" alt="" loading="lazy" width="1600" height="900"><span>Find a verse from a loose quote</span></button>
+        <button type="button" class="showcase-thumb" data-shot="2" aria-label="Six moving backgrounds"><img src="img/new-backgrounds.jpg" alt="" loading="lazy" width="1600" height="900"><span>Six moving backgrounds</span></button>
+        <button type="button" class="showcase-thumb" data-shot="3" aria-label="Beautiful styles in one click"><img src="img/new-styles.jpg" alt="" loading="lazy" width="1600" height="900"><span>Beautiful styles in one click</span></button>
+        <button type="button" class="showcase-thumb" data-shot="4" aria-label="Broadcast lower thirds"><img src="img/new-lower-thirds.jpg" alt="" loading="lazy" width="1600" height="900"><span>Broadcast lower thirds</span></button>
+        <button type="button" class="showcase-thumb" data-shot="5" aria-label="Conference mode"><img src="img/new-conference.jpg" alt="" loading="lazy" width="1600" height="900"><span>Conference mode</span></button>
+        <button type="button" class="showcase-thumb" data-shot="6" aria-label="Your slides on any screen"><img src="img/new-network-projector.jpg" alt="" loading="lazy" width="1600" height="900"><span>Your slides on any screen</span></button>
+      </div>
+    </div>
+  </div>
+</section>
+<script>
+(() => {
+  const slides = [...document.querySelectorAll('.showcase-slide')]
+  const thumbs = [...document.querySelectorAll('.showcase-thumb')]
+  let current = 0
+  let timer = null
+  const show = index => {
+    current = (index + slides.length) % slides.length
+    slides.forEach((slide, i) => slide.classList.toggle('active', i === current))
+    thumbs.forEach((thumb, i) => { thumb.classList.toggle('active', i === current); thumb.setAttribute('aria-selected', String(i === current)) })
+  }
+  const play = () => {
+    clearInterval(timer)
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(() => show(current + 1), 5000)
+  }
+  thumbs.forEach((thumb, i) => thumb.addEventListener('click', () => { show(i); play() }))
+  const showcase = document.querySelector('.showcase')
+  showcase.addEventListener('mouseenter', () => clearInterval(timer))
+  showcase.addEventListener('mouseleave', play)
+  play()
+})()
+</script>
 
 <section class="section styles-section" id="styles">
   <div class="wrap">

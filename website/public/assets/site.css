@@ -324,3 +324,20 @@ footer.site .wrap:first-child { grid-template-columns: 1.6fr 1fr 1fr 1fr 1fr; }
 .stars-input label { font-size: 34px; line-height: 1; color: var(--line); cursor: pointer; transition: color .15s; }
 .stars-input label:hover, .stars-input label:hover ~ label, .stars-input input:checked ~ label { color: #f2b632; }
 .stars-input input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
+
+/* What's new showcase */
+.showcase-section { background: radial-gradient(900px 500px at 80% 0%, rgba(124, 77, 255, .12), transparent 70%), var(--bg); }
+.showcase { display: grid; gap: 16px; }
+.showcase-stage { position: relative; aspect-ratio: 16 / 9; border-radius: 18px; overflow: hidden; background: #0d1638; box-shadow: 0 30px 80px rgba(20, 20, 70, .35); border: 1px solid var(--line); }
+.showcase-slide { position: absolute; inset: 0; margin: 0; opacity: 0; transition: opacity .6s ease; }
+.showcase-slide.active { opacity: 1; }
+.showcase-slide img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.showcase-thumbs { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; }
+.showcase-thumb { display: grid; gap: 6px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; font-size: 13px; font-weight: 600; line-height: 1.3; text-align: left; cursor: pointer; }
+.showcase-thumb img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 9px; border: 2px solid transparent; opacity: .65; transition: opacity .2s, border-color .2s; }
+.showcase-thumb:hover img { opacity: .9; }
+.showcase-thumb.active { color: var(--ink); }
+.showcase-thumb.active img { opacity: 1; border-color: var(--accent); }
+.showcase-thumb:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 10px; }
+@media (max-width: 900px) { .showcase-thumbs { grid-template-columns: repeat(4, 1fr); } }
+@media (max-width: 560px) { .showcase-thumbs { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 30%; overflow-x: auto; padding-bottom: 6px; scroll-snap-type: x mandatory; } .showcase-thumb { scroll-snap-align: start; } .showcase-thumb span { display: none; } }
