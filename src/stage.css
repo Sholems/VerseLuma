@@ -229,4 +229,94 @@
 .motion-shimmer .m3 { inset: 0; background: radial-gradient(60% 50% at 50% 50%, color-mix(in srgb, var(--glow) 12%, transparent), transparent 70%); animation: stage-breathe 9s ease-in-out infinite alternate; }
 @keyframes stage-sheen { 0% { transform: translateX(-35%); } 100% { transform: translateX(35%); } }
 @keyframes stage-breathe { from { opacity: .4; } to { opacity: 1; } }
+/* ——— More moving backgrounds (0.12.1). Seamless loops; only transform and opacity animate. ——— */
+@keyframes stage-glow { from { opacity: .16; } to { opacity: .34; } }
+@keyframes stage-pulse { from { transform: scale(1); opacity: .5; } to { transform: scale(1.12); opacity: .9; } }
+@keyframes stage-spin { to { transform: rotate(360deg); } }
+@keyframes stage-twinkle { from { opacity: .35; } to { opacity: 1; } }
+
+/* Cross of light: a faint glowing cross that breathes, a halo and slow rays */
+.motion-cross .m1 { left: 50%; top: 50%; width: 300px; height: 760px; margin: -400px 0 0 -150px; background: linear-gradient(var(--glow), var(--glow)) 50% 0 / 24px 100% no-repeat, linear-gradient(var(--glow), var(--glow)) 50% 30% / 100% 24px no-repeat; filter: blur(9px); animation: stage-glow 7s ease-in-out infinite alternate; }
+.motion-cross .m2 { left: 50%; top: 42%; width: 1000px; height: 1000px; margin: -500px 0 0 -500px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--glow) 22%, transparent) 0%, color-mix(in srgb, var(--glow) 8%, transparent) 35%, transparent 62%); animation: stage-pulse 9s ease-in-out infinite alternate; }
+.motion-cross .m3 { inset: -40%; transform-origin: 50% 46%; background: repeating-conic-gradient(from 0deg at 50% 46%, transparent 0deg 9deg, color-mix(in srgb, var(--glow) 7%, transparent) 11deg 13deg, transparent 15deg 24deg); -webkit-mask-image: radial-gradient(circle at 50% 46%, #000 0%, transparent 45%); mask-image: radial-gradient(circle at 50% 46%, #000 0%, transparent 45%); animation: stage-spin 160s linear infinite; }
+
+/* Dove descending: soft feathers drifting down through a beam of light */
+.motion-dove .m1, .motion-dove .m2 { left: 0; right: 0; top: -560px; bottom: 0; background-image: radial-gradient(14px 5px at 10% 12%, color-mix(in srgb, var(--glow) 85%, transparent), transparent), radial-gradient(10px 4px at 27% 48%, color-mix(in srgb, var(--glow) 70%, transparent), transparent), radial-gradient(16px 6px at 46% 22%, color-mix(in srgb, var(--glow) 80%, transparent), transparent), radial-gradient(11px 4px at 63% 71%, color-mix(in srgb, var(--glow) 70%, transparent), transparent), radial-gradient(14px 5px at 82% 35%, color-mix(in srgb, var(--glow) 85%, transparent), transparent), radial-gradient(9px 3px at 92% 86%, color-mix(in srgb, var(--glow) 60%, transparent), transparent); background-size: 520px 560px; animation: stage-fall-560 26s linear infinite; opacity: .75; }
+.motion-dove .m2 { background-size: 760px 560px; animation-duration: 40s; opacity: .45; filter: blur(1.5px); }
+.motion-dove .m3 { left: 28%; width: 44%; top: -10%; height: 115%; background: linear-gradient(180deg, color-mix(in srgb, var(--glow) 34%, transparent) 0%, color-mix(in srgb, var(--glow) 10%, transparent) 55%, transparent 88%); -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent); animation: stage-glow-soft 8s ease-in-out infinite alternate; }
+@keyframes stage-fall-560 { from { transform: translate(0, 0); } 50% { transform: translate(12px, 280px); } to { transform: translate(0, 560px); } }
+
+/* Starfield: twinkling stars and an occasional shooting star */
+.motion-stars .m1, .motion-stars .m2 { inset: 0; background-image:
+  radial-gradient(1.5px 1.5px at 7% 14%, var(--glow), transparent), radial-gradient(1px 1px at 19% 61%, var(--glow), transparent),
+  radial-gradient(2px 2px at 33% 29%, var(--glow), transparent), radial-gradient(1px 1px at 48% 83%, var(--glow), transparent),
+  radial-gradient(1.5px 1.5px at 61% 9%, var(--glow), transparent), radial-gradient(1px 1px at 72% 47%, var(--glow), transparent),
+  radial-gradient(2px 2px at 86% 72%, var(--glow), transparent), radial-gradient(1px 1px at 95% 24%, var(--glow), transparent);
+  background-size: 520px 460px; animation: stage-twinkle 4s ease-in-out infinite alternate; }
+.motion-stars .m2 { background-size: 730px 610px; animation-duration: 5.5s; animation-delay: -2.5s; }
+.motion-stars .m3 { left: -15%; top: 8%; width: 280px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, var(--glow)); box-shadow: 0 0 8px color-mix(in srgb, var(--glow) 60%, transparent); opacity: 0; animation: stage-shoot 13s ease-in infinite; }
+@keyframes stage-shoot { 0% { transform: rotate(16deg) translateX(0); opacity: 0; } 3% { opacity: 1; } 11% { transform: rotate(16deg) translateX(1700px); opacity: 0; } 100% { transform: rotate(16deg) translateX(1700px); opacity: 0; } }
+
+/* Living water: rippling light, like sun on water */
+.motion-water .m1, .motion-water .m2 { inset: -20%; background-image: radial-gradient(90px 40px at 10% 20%, color-mix(in srgb, var(--glow) 46%, transparent), transparent 70%), radial-gradient(60px 30px at 35% 60%, color-mix(in srgb, var(--glow) 38%, transparent), transparent 70%), radial-gradient(110px 46px at 62% 30%, color-mix(in srgb, var(--glow) 42%, transparent), transparent 70%), radial-gradient(70px 34px at 85% 72%, color-mix(in srgb, var(--glow) 38%, transparent), transparent 70%), radial-gradient(50px 26px at 48% 88%, color-mix(in srgb, var(--glow) 34%, transparent), transparent 70%), radial-gradient(80px 36px at 20% 80%, color-mix(in srgb, var(--glow) 38%, transparent), transparent 70%); background-size: 420px 300px; filter: blur(6px); mix-blend-mode: screen; animation: stage-ripple-a 14s ease-in-out infinite alternate; }
+.motion-water .m2 { background-size: 560px 380px; animation: stage-ripple-b 18s ease-in-out infinite alternate; opacity: .75; }
+.motion-water .m3 { inset: 0; background: radial-gradient(70% 45% at 50% 0%, color-mix(in srgb, var(--glow) 20%, transparent), transparent 70%); animation: stage-glow 6s ease-in-out infinite alternate; }
+@keyframes stage-ripple-a { from { transform: translate(-2%, -1%) scale(1); } to { transform: translate(2%, 1.5%) scale(1.08); } }
+@keyframes stage-ripple-b { from { transform: translate(3%, 1%) scale(1.04); } to { transform: translate(-3%, -2%) scale(1); } }
+
+/* Flame: embers rising over a low, flickering glow */
+.motion-flame .m1, .motion-flame .m2 { left: 0; right: 0; top: 0; bottom: -360px; background-image: radial-gradient(6px 6px at 12% 20%, #ffc06a, transparent), radial-gradient(4px 4px at 31% 64%, var(--glow), transparent), radial-gradient(7px 7px at 52% 38%, #ffd08a, transparent), radial-gradient(4px 4px at 70% 82%, #ff8a3c, transparent), radial-gradient(6px 6px at 88% 47%, var(--glow), transparent), radial-gradient(3px 3px at 44% 10%, #ffe2a8, transparent); background-size: 300px 360px; animation: stage-rise-360 9s linear infinite; opacity: .9; }
+.motion-flame .m2 { background-size: 460px 360px; animation-duration: 14s; opacity: .5; filter: blur(1px); }
+.motion-flame .m3 { left: -10%; right: -10%; bottom: -12%; height: 60%; transform-origin: 50% 100%; background: radial-gradient(50% 60% at 50% 100%, color-mix(in srgb, var(--glow) 75%, transparent), color-mix(in srgb, var(--glow) 28%, transparent) 42%, transparent 72%); animation: stage-flicker 2.8s ease-in-out infinite alternate; }
+@keyframes stage-rise-360 { from { transform: translate(0, 0); } 50% { transform: translate(10px, -180px); } to { transform: translate(0, -360px); } }
+@keyframes stage-flicker { 0% { opacity: .6; transform: scaleY(.94); } 40% { opacity: .85; transform: scaleY(1.03); } 70% { opacity: .7; transform: scaleY(.98); } 100% { opacity: .9; transform: scaleY(1.06); } }
+
+/* Aurora ribbons: wide bands of green and violet light flowing across the sky */
+.motion-ribbons .m1, .motion-ribbons .m2 { left: -30%; width: 160%; top: 2%; height: 48%; border-radius: 50%; background: linear-gradient(100deg, transparent 10%, rgba(93, 255, 193, .32) 32%, rgba(139, 92, 255, .32) 58%, transparent 82%); filter: blur(42px); animation: stage-ribbon 22s ease-in-out infinite alternate; }
+.motion-ribbons .m2 { top: 30%; height: 40%; background: linear-gradient(80deg, transparent 15%, rgba(63, 208, 255, .26) 40%, rgba(186, 92, 255, .28) 62%, transparent 85%); animation-duration: 29s; animation-delay: -9s; }
+.motion-ribbons .m3 { inset: 0; background-image: radial-gradient(1px 1px at 15% 20%, #fff, transparent), radial-gradient(1px 1px at 45% 70%, #fff, transparent), radial-gradient(1.5px 1.5px at 80% 35%, #fff, transparent); background-size: 600px 500px; opacity: .45; }
+@keyframes stage-ribbon { from { transform: translateX(-6%) skewY(-6deg); } to { transform: translateX(6%) skewY(4deg); } }
+
+/* Golden swirl: gold specks turning slowly around the centre */
+.motion-vortex .m1, .motion-vortex .m2 { left: 50%; top: 50%; width: 2400px; height: 2400px; margin: -1200px 0 0 -1200px; background-image: radial-gradient(4px 4px at 20% 30%, var(--glow), transparent), radial-gradient(3px 3px at 60% 15%, var(--glow), transparent), radial-gradient(5px 5px at 80% 70%, var(--glow), transparent), radial-gradient(3px 3px at 35% 85%, var(--glow), transparent), radial-gradient(2.5px 2.5px at 50% 50%, var(--glow), transparent), radial-gradient(3.5px 3.5px at 8% 62%, var(--glow), transparent); background-size: 240px 240px; -webkit-mask-image: radial-gradient(circle, #000 12%, transparent 58%); mask-image: radial-gradient(circle, #000 12%, transparent 58%); animation: stage-spin 90s linear infinite; }
+.motion-vortex .m2 { width: 1800px; height: 1800px; margin: -900px 0 0 -900px; background-size: 200px 200px; animation-duration: 140s; animation-direction: reverse; opacity: .5; }
+.motion-vortex .m3 { left: 50%; top: 50%; width: 1000px; height: 1000px; margin: -500px 0 0 -500px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--glow) 28%, transparent), transparent 65%); animation: stage-pulse 8s ease-in-out infinite alternate; }
+
+/* Stained glass: a cathedral window with light moving through it */
+.motion-glass .m1 { left: 50%; width: 960px; margin-left: -480px; top: 5%; bottom: -2%; border-radius: 480px 480px 0 0; opacity: .13; filter: blur(3px) saturate(1.3); background:
+  repeating-linear-gradient(45deg, #0a0614 0 7px, transparent 7px 170px), repeating-linear-gradient(-45deg, #0a0614 0 7px, transparent 7px 170px),
+  conic-gradient(from 45deg, #b8283c 0 25%, #2f5fbf 0 50%, #d4a12a 0 75%, #2e8f5e 0) 0 0 / 240px 240px; }
+.motion-glass .m2 { left: 50%; width: 960px; margin-left: -480px; top: 5%; bottom: -2%; border-radius: 480px 480px 0 0; overflow: hidden; background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--glow) 30%, transparent) 50%, transparent 65%) -100% 0 / 200% 100% no-repeat; mix-blend-mode: screen; animation: stage-glass-sweep 14s ease-in-out infinite; }
+.motion-glass .m3 { inset: 0; background: radial-gradient(55% 45% at 50% 48%, rgba(5, 3, 12, .6), transparent 80%); }
+@keyframes stage-glass-sweep { 0% { transform: translateX(-50%); opacity: 0; } 20% { opacity: 1; } 80% { opacity: 1; } 100% { transform: translateX(50%); opacity: 0; } }
+
+/* Mountain sunrise: the sun rising slowly behind layered mountains */
+.motion-sunrise .m3 { z-index: 0; left: 50%; top: 70%; width: 560px; height: 560px; margin: -280px 0 0 -280px; border-radius: 50%; background: radial-gradient(circle, #fff3c4 0 16%, color-mix(in srgb, var(--glow) 65%, transparent) 28%, color-mix(in srgb, var(--glow) 18%, transparent) 46%, transparent 64%); animation: stage-sunrise 40s ease-in-out infinite alternate; }
+.motion-sunrise .m1 { z-index: 1; left: -5%; right: -5%; bottom: 0; height: 30%; background: #2d1f47; clip-path: polygon(0 62%, 9% 40%, 18% 55%, 30% 22%, 41% 50%, 52% 30%, 63% 52%, 75% 18%, 86% 46%, 100% 30%, 100% 100%, 0 100%); opacity: .92; animation: stage-drift-x 50s ease-in-out infinite alternate; }
+.motion-sunrise .m2 { z-index: 2; left: -5%; right: -5%; bottom: 0; height: 19%; background: #130c22; clip-path: polygon(0 45%, 12% 65%, 24% 35%, 37% 60%, 50% 40%, 61% 68%, 73% 38%, 85% 62%, 100% 44%, 100% 100%, 0 100%); animation: stage-drift-x 36s ease-in-out infinite alternate-reverse; }
+@keyframes stage-sunrise { from { transform: translateY(140px); opacity: .75; } to { transform: translateY(-30px); opacity: 1; } }
+@keyframes stage-drift-x { from { transform: translateX(-1.5%); } to { transform: translateX(1.5%); } }
+
+/* Rain on glass: drops sliding down a window with warm city light behind */
+.motion-rain .m3 { inset: 0; background:
+  radial-gradient(160px 160px at 18% 30%, rgba(255, 207, 138, .22), transparent 70%), radial-gradient(220px 220px at 72% 22%, rgba(140, 180, 255, .16), transparent 70%),
+  radial-gradient(180px 180px at 58% 68%, rgba(255, 170, 110, .18), transparent 70%), radial-gradient(140px 140px at 88% 74%, rgba(255, 220, 160, .18), transparent 70%),
+  radial-gradient(200px 200px at 32% 82%, rgba(160, 200, 255, .14), transparent 70%);
+  animation: stage-glow-soft 9s ease-in-out infinite alternate; }
+.motion-rain .m1, .motion-rain .m2 { left: 0; right: 0; top: -420px; bottom: 0; background: radial-gradient(4px 9px at 12% 18%, rgba(255, 255, 255, 0.5), transparent), radial-gradient(3px 7px at 34% 52%, rgba(255, 255, 255, 0.4), transparent), radial-gradient(5px 11px at 57% 30%, rgba(255, 255, 255, 0.45), transparent), radial-gradient(3px 7px at 78% 76%, rgba(255, 255, 255, 0.4), transparent), radial-gradient(4px 9px at 92% 44%, rgba(255, 255, 255, 0.45), transparent), radial-gradient(2.5px 6px at 46% 88%, rgba(255, 255, 255, 0.35), transparent); background-size: 340px 420px; animation: stage-fall-420 7s linear infinite; }
+.motion-rain .m2 { background-size: 520px 420px; animation-duration: 11s; opacity: .6; }
+@keyframes stage-fall-420 { from { transform: translateY(0); } to { transform: translateY(420px); } }
+@keyframes stage-glow-soft { from { opacity: .7; } to { opacity: 1; } }
+
+/* Light tunnel: rings of light flowing gently outward */
+.motion-tunnel .m1, .motion-tunnel .m2 { left: 50%; top: 50%; width: 2200px; height: 2200px; margin: -1100px 0 0 -1100px; background: repeating-radial-gradient(circle, transparent 0 70px, color-mix(in srgb, var(--glow) 22%, transparent) 76px, transparent 84px 140px); -webkit-mask-image: radial-gradient(circle, transparent 4%, #000 18%, #000 30%, transparent 48%); mask-image: radial-gradient(circle, transparent 4%, #000 18%, #000 30%, transparent 48%); animation: stage-tunnel 10s linear infinite; }
+.motion-tunnel .m2 { animation-delay: -5s; }
+.motion-tunnel .m3 { left: 50%; top: 50%; width: 700px; height: 700px; margin: -350px 0 0 -350px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--glow) 30%, transparent), transparent 65%); animation: stage-pulse 6s ease-in-out infinite alternate; }
+@keyframes stage-tunnel { 0% { transform: scale(.6); opacity: 0; } 25% { opacity: 1; } 75% { opacity: 1; } 100% { transform: scale(1.6); opacity: 0; } }
+
+/* Paper and ink: cream paper, faint lines and a flourish drawing itself */
+.motion-paper .m1 { inset: 0; background: repeating-linear-gradient(180deg, transparent 0 62px, rgba(122, 90, 46, .1) 62px 64px); -webkit-mask-image: radial-gradient(80% 70% at 50% 50%, #000, transparent 90%); mask-image: radial-gradient(80% 70% at 50% 50%, #000, transparent 90%); }
+.motion-paper .m2 { left: 10%; right: 10%; bottom: 8%; height: 180px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 200'%3E%3Cpath d='M20 120 C 220 20, 380 200, 560 110 S 900 30, 1060 120 S 1380 190, 1580 80' fill='none' stroke='%237a5a2e' stroke-width='5' stroke-linecap='round'/%3E%3Cpath d='M760 112 c 30 -40 70 -40 80 0 c -10 40 -50 40 -80 0z' fill='none' stroke='%237a5a2e' stroke-width='4'/%3E%3C/svg%3E") center / contain no-repeat; opacity: .55; animation: stage-ink 14s ease-in-out infinite; }
+.motion-paper .m3 { inset: 0; background: radial-gradient(120% 100% at 50% 50%, transparent 60%, rgba(120, 85, 40, .22) 100%); }
+@keyframes stage-ink { 0% { clip-path: inset(0 100% 0 0); opacity: .55; } 55% { clip-path: inset(0 0 0 0); opacity: .55; } 85% { clip-path: inset(0 0 0 0); opacity: .55; } 100% { clip-path: inset(0 0 0 0); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .stage-motion, .stage-background.drift .stage-background-layer { animation: none; } }

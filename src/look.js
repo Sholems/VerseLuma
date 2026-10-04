@@ -54,7 +54,19 @@ export const BUILT_IN_BACKGROUNDS = [
   { id: 'motion-rays', name: 'Rays of light', kind: 'gradient', motion: 'rays', glow: '#fff1c9', text: '#ffffff', css: 'radial-gradient(130% 100% at 50% -10%, #5a4a2c 0%, #23201a 50%, #0b0a08 100%)' },
   { id: 'motion-clouds', name: 'Heavenly clouds', kind: 'gradient', motion: 'clouds', glow: '#e9f1ff', text: '#ffffff', css: 'linear-gradient(180deg, #1c3b6b 0%, #2d5b93 55%, #6b8fc0 100%)' },
   { id: 'motion-waves', name: 'Worship waves', kind: 'gradient', motion: 'waves', glow: '#c7a6ff', text: '#ffffff', css: 'linear-gradient(160deg, #1a0d33 0%, #33175e 50%, #120824 100%)' },
-  { id: 'motion-shimmer', name: 'Gold shimmer', kind: 'gradient', motion: 'shimmer', glow: '#f2cf78', text: '#ffffff', css: 'radial-gradient(120% 100% at 50% 50%, #2a2112 0%, #120e07 60%, #050403 100%)' }
+  { id: 'motion-shimmer', name: 'Gold shimmer', kind: 'gradient', motion: 'shimmer', glow: '#f2cf78', text: '#ffffff', css: 'radial-gradient(120% 100% at 50% 50%, #2a2112 0%, #120e07 60%, #050403 100%)' },
+  { id: 'motion-cross', name: 'Cross of light', kind: 'gradient', motion: 'cross', glow: '#ffe7b0', text: '#ffffff', css: 'radial-gradient(90% 80% at 50% 45%, #2a2350 0%, #120f26 60%, #06050d 100%)' },
+  { id: 'motion-dove', name: 'Dove descending', kind: 'gradient', motion: 'dove', glow: '#ffffff', text: '#ffffff', css: 'linear-gradient(180deg, #16223f 0%, #26395f 55%, #3f5480 100%)' },
+  { id: 'motion-stars', name: 'Starfield', kind: 'gradient', motion: 'stars', glow: '#ffffff', text: '#ffffff', css: 'radial-gradient(120% 90% at 50% 110%, #1b2a5c 0%, #0a1230 50%, #03060f 100%)' },
+  { id: 'motion-water', name: 'Living water', kind: 'gradient', motion: 'water', glow: '#9fe7ff', text: '#ffffff', css: 'linear-gradient(180deg, #0b3b4f 0%, #0a2a3d 55%, #06141f 100%)' },
+  { id: 'motion-flame', name: 'Flame', kind: 'gradient', motion: 'flame', glow: '#ffa64d', text: '#ffffff', css: 'radial-gradient(120% 80% at 50% 115%, #5a1a08 0%, #250a05 50%, #0a0302 100%)' },
+  { id: 'motion-ribbons', name: 'Aurora ribbons', kind: 'gradient', motion: 'ribbons', glow: '#5dffc1', text: '#ffffff', css: 'linear-gradient(180deg, #040a1a 0%, #0a1531 60%, #0f1e42 100%)' },
+  { id: 'motion-vortex', name: 'Golden swirl', kind: 'gradient', motion: 'vortex', glow: '#f6c560', text: '#ffffff', css: 'radial-gradient(80% 80% at 50% 50%, #2a1f0c 0%, #120c05 60%, #050302 100%)' },
+  { id: 'motion-glass', name: 'Stained glass', kind: 'gradient', motion: 'glass', glow: '#ffe3a3', text: '#ffffff', css: 'linear-gradient(160deg, #170d29 0%, #0c1226 100%)' },
+  { id: 'motion-sunrise', name: 'Mountain sunrise', kind: 'gradient', motion: 'sunrise', glow: '#ffcf7a', text: '#ffffff', css: 'linear-gradient(180deg, #141b40 0%, #3b2a5e 40%, #9a4f63 72%, #e08a5c 100%)' },
+  { id: 'motion-rain', name: 'Rain on glass', kind: 'gradient', motion: 'rain', glow: '#ffcf8a', text: '#ffffff', css: 'linear-gradient(180deg, #19212e 0%, #10161f 100%)' },
+  { id: 'motion-tunnel', name: 'Light tunnel', kind: 'gradient', motion: 'tunnel', glow: '#8fa8ff', text: '#ffffff', css: 'radial-gradient(circle at 50% 50%, #1b1046 0%, #0a0820 55%, #030208 100%)' },
+  { id: 'motion-paper', name: 'Paper and ink', kind: 'gradient', motion: 'paper', glow: '#7a5a2e', text: '#2d2214', css: 'radial-gradient(120% 100% at 50% 0%, #fffaf0 0%, #f3e6c8 65%, #e2cc9a 100%)' }
 ]
 
 export const DEFAULT_STYLE = {
