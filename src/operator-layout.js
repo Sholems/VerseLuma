@@ -223,6 +223,7 @@ export function operatorLayout({ desktop, topbarLogo }) {
           <label class="field"><span class="field-label">Layout</span><select name="textLayout"></select></label>
           <label class="field"><span class="field-label">Frame</span><select name="textFrame"></select></label>
         </div>
+        <label class="field" data-text-fields hidden><span class="field-label">Move to the next slide</span><select name="textAdvance"><option value="0">When I press →</option><option value="6">By itself after 6 seconds</option><option value="8">By itself after 8 seconds</option><option value="10">By itself after 10 seconds</option><option value="15">By itself after 15 seconds</option></select></label>
         <label class="field"><span class="field-label" data-title-label>Heading</span><input name="title" maxlength="80" autocomplete="off"></label>
         <label class="field"><span class="field-label" data-body-label>Text</span><textarea name="body" rows="8"></textarea></label>
         <p class="hint text-format-help" data-text-fields hidden><b>**bold**</b> · <i>*italic*</i> · <span class="accent-sample">==accent colour==</span> · <code># heading</code> · <code>- bullet</code> · <code>1. numbered</code> · <code>||</code> on its own line splits two columns · a blank line starts a new slide</p>
@@ -237,6 +238,7 @@ export function operatorLayout({ desktop, topbarLogo }) {
       </div>
       <footer class="dialog-foot">
         <button type="button" class="link-button" data-save-text-template hidden>Save as template…</button>
+        <button type="button" class="link-button" data-save-text-pictures hidden>Save as picture…</button>
         <span class="spacer"></span>
         <button type="button" class="button" data-close>Cancel</button>
         <button type="submit" class="button accent" value="save">Save to service</button>

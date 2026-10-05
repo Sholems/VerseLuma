@@ -66,14 +66,15 @@ export function normalizeTextTemplates(value) {
 }
 
 // **bold**, *italic*, ==accent== → [{ text, bold, italic, accent }]
-const INLINE = /(\*\*[^*]+\*\*|==[^=]+==|\*[^*\s][^*]*\*)/g
+const INLINE = /(\*\*\*[^*]+\*\*\*|\*\*[^*]+\*\*|==[^=]+==|\*[^*\s][^*]*\*)/g
 export function inlineParts(line) {
   const parts = []
   let last = 0
   for (const match of String(line).matchAll(INLINE)) {
     if (match.index > last) parts.push({ text: line.slice(last, match.index) })
     const token = match[0]
-    if (token.startsWith('**')) parts.push({ text: token.slice(2, -2), bold: true })
+    if (token.startsWith('***')) parts.push({ text: token.slice(3, -3), bold: true, italic: true })
+    else if (token.startsWith('**')) parts.push({ text: token.slice(2, -2), bold: true })
     else if (token.startsWith('==')) parts.push({ text: token.slice(2, -2), accent: true })
     else parts.push({ text: token.slice(1, -1), italic: true })
     last = match.index + token.length

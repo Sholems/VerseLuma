@@ -860,3 +860,23 @@ input[type="range"]:disabled { opacity: .35; }
 .text-format-help .accent-sample { color: var(--accent-strong); font-weight: 700; }
 .text-picture-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .text-picture-row .field-label { margin: 0; }
+
+/* Birthdays dialog */
+.members-dialog { width: min(1040px, calc(100vw - 32px)); }
+.members-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; padding: 16px 18px 18px; max-height: calc(100vh - 140px); overflow: auto; }
+.members-column { display: grid; gap: 10px; align-content: start; }
+.members-column .dialog-section small { color: var(--faint); font-weight: 600; text-transform: none; letter-spacing: 0; }
+.member-list { display: grid; gap: 4px; max-height: 280px; overflow: auto; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); }
+.upcoming-list { max-height: 300px; }
+.member-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 8px; }
+.member-row:hover { background: var(--panel-2); }
+.member-row.upcoming { cursor: pointer; }
+.member-photo { flex: 0 0 auto; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--raised) center / cover no-repeat; color: var(--muted); font-weight: 800; font-size: 14px; }
+.member-photo.large { width: 92px; height: 92px; font-size: 11px; font-weight: 600; text-align: center; border: 2px solid var(--line-strong); }
+.member-name { flex: 1 1 auto; min-width: 0; display: grid; }
+.member-name small { color: var(--muted); font-size: 11.5px; }
+.member-form { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.member-form-grid { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: start; }
+.field.inline { display: flex; align-items: center; gap: 8px; }
+.file-button { position: relative; cursor: pointer; }
+.members-column > .row input[type=search] { flex: 1; }

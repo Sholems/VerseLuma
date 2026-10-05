@@ -482,6 +482,48 @@ function registerBackgroundHandlers() {
     if (result.canceled || !result.filePaths.length) return null
     return readSongSources(result.filePaths)
   })
+  // Slides as JPG pictures (birthday greetings for WhatsApp and social media): each one is drawn by a hidden
+  // projector window at 1920 × 1080 and captured once its entrance has played.
+  ipcMain.handle('slides:save-images', async (event, slides) => {
+    if (!fromOperator(event)) throw new Error('Pictures are saved from the operator window.')
+    const list = (Array.isArray(slides) ? slides : []).slice(0, 60)
+    if (!list.length) return null
+    const safe = name => String(name || 'VerseLuma slide').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 80) || 'VerseLuma slide'
+    let folder = null
+    let single = null
+    if (list.length === 1) {
+      single = process.env.SPOKEN_WORD_TEST_SAVE || (await dialog.showSaveDialog(operatorWindow, {
+        title: 'Save slide as picture',
+        defaultPath: path.join(app.getPath('pictures'), `${safe(list[0].name)}.jpg`),
+        filters: [{ name: 'JPEG picture', extensions: ['jpg'] }]
+      })).filePath
+      if (!single) return null
+    } else {
+      const result = process.env.SPOKEN_WORD_TEST_SAVE ? { canceled: false, filePaths: [process.env.SPOKEN_WORD_TEST_SAVE] } : await dialog.showOpenDialog(operatorWindow, {
+        title: 'Choose a folder for the pictures', defaultPath: app.getPath('pictures'), properties: ['openDirectory', 'createDirectory']
+      })
+      if (result.canceled || !result.filePaths.length) return null
+      folder = result.filePaths[0]
+    }
+    const window = new BrowserWindow(secureWindowOptions({ show: false, width: 1920, height: 1080, useContentSize: true, enableLargerThanScreen: true, backgroundColor: '#000000',
+      webPreferences: { ...secureWindowOptions().webPreferences, offscreen: true, backgroundThrottling: false } }))
+    const saved = []
+    try {
+      window.setContentSize(1920, 1080)
+      await loadPage(window, 'output.html')
+      for (const [index, entry] of list.entries()) {
+        window.webContents.send('presenter:output-message', entry.payload)
+        await new Promise(resolve => setTimeout(resolve, 2600))
+        const image = await window.webContents.capturePage({ x: 0, y: 0, width: 1920, height: 1080 })
+        const target = single || path.join(folder, `${String(index + 1).padStart(2, '0')} ${safe(entry.name)}.jpg`)
+        await fs.promises.writeFile(target, image.toJPEG(92))
+        saved.push(target)
+      }
+    } finally {
+      window.destroy()
+    }
+    return { count: saved.length, folder: folder || path.dirname(single) }
+  })
   ipcMain.handle('print:save-pdf', async (event, html, suggestedName) => {
     if (!fromOperator(event)) throw new Error('Printing is managed from the operator window.')
     if (typeof html !== 'string' || html.length > 20_000_000) throw new Error('This page is too large to save.')

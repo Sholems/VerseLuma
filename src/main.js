@@ -32,6 +32,7 @@ import * as midi from './controllers/midi.js'
 import * as follow from './controllers/follow.js'
 import * as media from './controllers/media.js'
 import * as updates from './controllers/updates.js'
+import * as members from './controllers/members.js'
 import * as voice from './controllers/voice.js'
 import * as stageTools from './controllers/stage.js'
 import * as lowerThirds from './controllers/lower-thirds.js'
@@ -83,6 +84,7 @@ midi.register(app)
 follow.register(app)
 media.register(app)
 updates.register(app)
+members.register(app)
 
 
 const desktop = window.spokenWordDesktop
@@ -160,6 +162,7 @@ const state = {
   videoCommand: null,
   loop: null,
   update: null,
+  members: [],
   textTemplates: [],
   liveOrigin: 0,
   restoring: false
@@ -372,6 +375,7 @@ function renderSlideStrip() {
   ui.slideStrip.querySelector('.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
 }
 
+let advanceTimer = null
 function refreshShow(change) {
   if (change === 'preview' || change === 'live') {
     const slide = show.previewSlide
@@ -410,6 +414,12 @@ function refreshShow(change) {
     for (const button of document.querySelectorAll('.mode-button')) button.classList.toggle('active', button.dataset.mode === show.mode)
     $('#previousSlide').disabled = !show.live || show.live.index === 0
     $('#nextSlide').disabled = !show.live || (show.live.kind !== 'scripture' && show.live.index >= show.live.slides.length - 1)
+    // Slides that move on by themselves (celebrations): after their time, the next one; the last one stays.
+    clearTimeout(advanceTimer)
+    if (show.mode === 'content' && liveSlide?.advance && show.live.index < show.live.slides.length - 1) {
+      const key = `${show.live.key}|${show.live.index}`
+      advanceTimer = setTimeout(() => { if (`${show.live?.key}|${show.live?.index}` === key && show.mode === 'content') show.step(1) }, liveSlide.advance * 1000)
+    }
     // Sending anything else live ends the pre-service loop.
     if (state.loop && show.live?.key !== state.loop.key) app.stopLoop()
     app.logLiveScripture()
@@ -632,6 +642,7 @@ app.runAction = runAction
 
 palette.setupPalette()
 updates.setupUpdates()
+members.setupMembers()
 
 // ——— Toast notifications ——— (src/controllers/toast.js)
 
@@ -691,6 +702,8 @@ const storesReady = Promise.all([readStore('songs', []), readStore('services', n
   if (settings?.lowerThirds) app.setLowerThirdLibrary(settings.lowerThirds, { save: false })
   if (settings?.conference) app.setConferenceSettings(settings.conference, { save: false })
   if (Array.isArray(settings?.textTemplates)) state.textTemplates = settings.textTemplates
+  if (Array.isArray(settings?.members)) app.setMembers(settings.members, { save: false })
+  setTimeout(() => members.remindBirthdays(), 5000)
   if (Array.isArray(settings?.looks) && JSON.stringify(normalizeLooks(settings.looks)) !== JSON.stringify(state.looks)) {
     changed = true
     state.looks = normalizeLooks(settings.looks)

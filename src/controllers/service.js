@@ -120,7 +120,7 @@ export function setupEntryEditor() {
 
   textForm.addEventListener('submit', () => {
     const { type, index } = editingEntry
-    const values = { title: textForm.elements.title.value, body: textForm.elements.body.value, qr: textForm.elements.qr.value, ...connectValues(), ...(type === 'text' ? { layout: textForm.elements.textLayout.value, frame: textForm.elements.textFrame.value, picture: textPicture } : {}) }
+    const values = { title: textForm.elements.title.value, body: textForm.elements.body.value, qr: textForm.elements.qr.value, ...connectValues(), ...(type === 'text' ? { layout: textForm.elements.textLayout.value, frame: textForm.elements.textFrame.value, picture: textPicture, advance: Number(textForm.elements.textAdvance.value) || 0 } : {}) }
     const fresh = ENTRY_BUILDERS[type](values)
     if (index === null) return addToService(fresh)
     const id = currentService().items[index].id
@@ -153,6 +153,7 @@ export function setupEntryEditor() {
       if (title?.trim()) updateService(service => { service.items[index].title = title.trim() })
     },
     newEntry: type => openEntryEditor(type),
+    birthdays: () => app.openMembers(),
     addSection: async () => {
       const title = await app.askText({ title: 'Add section', label: 'Section name', value: 'Worship', confirm: 'Add section' })
       if (title?.trim()) addToService(sectionEntry(title))
@@ -366,6 +367,7 @@ async function refreshServiceEntry(entryId) {
 // ——— The text slide editor: templates, layouts, a picture and a live preview ———
 
 let textPicture = ''
+let editingCelebrants = null
 let textPreview = null
 
 function textTemplates() {
@@ -387,7 +389,7 @@ function setTextPicture(file) {
 
 function renderTextPreview() {
   if (editingEntry.type !== 'text' || !textPreview) return
-  const entry = { id: 'preview', title: textForm.elements.title.value, body: textForm.elements.body.value, layout: textForm.elements.textLayout.value, frame: textForm.elements.textFrame.value, qr: textForm.elements.qr.value.trim(), picture: textPicture }
+  const entry = { id: 'preview', celebrants: editingCelebrants, title: textForm.elements.title.value, body: textForm.elements.body.value, layout: textForm.elements.textLayout.value, frame: textForm.elements.textFrame.value, qr: textForm.elements.qr.value.trim(), picture: textPicture }
   const item = textItem(entry)
   // A List shows every line in the preview; on the projector they arrive one press at a time.
   const slide = item.slides.at(-1)
@@ -428,6 +430,17 @@ function setupTextEditor() {
       setTextPicture('')
       renderTextPreview()
     }
+    if (event.target.closest('[data-save-text-pictures]')) {
+      const entry = { id: 'picture', celebrants: editingCelebrants, title: textForm.elements.title.value, body: textForm.elements.body.value, layout: textForm.elements.textLayout.value, frame: textForm.elements.textFrame.value, qr: textForm.elements.qr.value.trim(), picture: textPicture }
+      const item = textItem(entry)
+      const slides = item.slides.filter(slide => !slide.shown || slide.shown === slide.total).map(slide => ({ name: slide.label && slide.label !== 'Text' ? slide.label : item.title, payload: app.payloadFor('content', slide, null, item) }))
+      app.showToast(slides.length > 1 ? `Saving ${slides.length} pictures…` : 'Saving the picture…', { duration: 0 })
+      try {
+        const result = await app.desktop.saveSlideImages(slides)
+        app.showToast(result ? `${result.count} picture${result.count === 1 ? '' : 's'} saved in ${result.folder}. Share them on WhatsApp or social media.` : 'Not saved.')
+      } catch (error) { app.showToast(`Could not save: ${app.cleanError(error)}`) }
+      return
+    }
     if (event.target.closest('[data-save-text-template]')) {
       const name = await app.askText({ title: 'Save as template', label: 'Template name', value: textForm.elements.title.value || 'My slide', confirm: 'Save template' })
       if (!name?.trim()) return
@@ -453,6 +466,7 @@ function openEntryEditor(type, index = null) {
   app.ui.textDialog.querySelector('[data-qr-field]').hidden = !config.qr && type !== 'text'
   for (const node of app.ui.textDialog.querySelectorAll('[data-text-fields]')) node.hidden = type !== 'text'
   app.ui.textDialog.querySelector('[data-save-text-template]').hidden = type !== 'text'
+  app.ui.textDialog.querySelector('[data-save-text-pictures]').hidden = type !== 'text' || !app.desktop?.saveSlideImages
   app.ui.textDialog.classList.toggle('wide', type === 'text')
   app.ui.textDialog.querySelector('[data-connect-fields]').hidden = !config.connect
   textForm.elements.body.rows = config.connect ? 3 : 8
@@ -466,10 +480,13 @@ function openEntryEditor(type, index = null) {
   textForm.elements.body.value = entry?.body || ''
   textForm.elements.qr.value = entry?.qr || ''
   if (type === 'text') {
+    editingCelebrants = null
     renderTemplateChoices()
     textForm.elements.template.value = ''
     textForm.elements.textLayout.value = entry?.layout || 'standard'
     textForm.elements.textFrame.value = entry?.frame || 'none'
+    textForm.elements.textAdvance.value = String(entry?.advance || 0)
+    editingCelebrants = entry?.celebrants || null
     setTextPicture(entry?.picture || '')
   }
   app.ui.textDialog.showModal()
@@ -526,6 +543,7 @@ function describeEntryText(entry) {
     const song = app.state.songs.find(item => item.id === entry.songId)
     return song ? { title: song.title, detail: song.author } : { title: entry.title || 'Missing song', detail: 'Not in the song library', missing: true }
   }
+  if (entry.type === 'text' && entry.celebrants?.length) return { title: `🎉 ${entry.title || 'Celebrations'}`, detail: entry.celebrants.map(person => person.name).join(', ') }
   if (entry.type === 'text') return { title: entry.title || 'Text slide', detail: plainText(entry.body).split('\n')[0] }
   if (entry.type === 'points') return { title: entry.title || 'Sermon points', detail: `${entry.body.split('\n').filter(Boolean).length} points` }
   if (entry.type === 'giving') return { title: entry.title || 'Giving', detail: entry.qr ? 'With QR code' : entry.body.split('\n')[0] }

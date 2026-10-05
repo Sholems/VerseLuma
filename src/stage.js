@@ -289,7 +289,11 @@ function buildLyrics(slide, style = {}) {
 // **bold**, *italic* and ==accent== inside a line.
 function appendInline(parent, line) {
   for (const part of inlineParts(line)) {
-    if (part.bold) parent.append(element('strong', null, part.text))
+    if (part.bold && part.italic) {
+      const strong = element('strong')
+      strong.append(element('em', null, part.text))
+      parent.append(strong)
+    } else if (part.bold) parent.append(element('strong', null, part.text))
     else if (part.italic) parent.append(element('em', null, part.text))
     else if (part.accent) parent.append(element('mark', 'stage-accent', part.text))
     else parent.append(document.createTextNode(part.text))
@@ -397,7 +401,12 @@ function buildTextContent(slide) {
   if (layout === 'celebration') {
     // Birthdays and anniversaries: confetti, a round photo with a gold ring, a script title and the name large.
     content.append(confetti())
-    if (slide.pictureUrl) body.append(roundPhoto(slide.pictureUrl))
+    if (slide.pictureUrl || slide.badge) {
+      const holder = element('div', 'stage-photo-holder')
+      if (slide.pictureUrl) holder.append(roundPhoto(slide.pictureUrl))
+      if (slide.badge) holder.append(element('span', `stage-milestone${slide.pictureUrl ? '' : ' alone'}`, slide.badge))
+      body.append(holder)
+    }
     if (title) body.append(title)
     if (String(rich).trim()) body.append(buildRichText(rich))
     content.append(body)

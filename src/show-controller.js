@@ -3,6 +3,7 @@
 import { buildSlides, findSlideForVerse } from './slides.js'
 import { songSlides } from './songs.js'
 import { plainText, textSlideParts } from './text-format.js'
+import { fillPlaceholders } from './members.js'
 import { pointsSlides } from './points.js'
 import { resolveConnectLinks } from './social-links.js'
 
@@ -45,6 +46,7 @@ export function songItem(song, { maxLines = 0 } = {}) {
 // A text slide from the service: blank lines split the body into several slides, and a List reveals a line at a
 // time. body is the plain words (for the stage display, phones and the livestream); rich keeps the formatting.
 export function textItem(entry) {
+  if (Array.isArray(entry.celebrants) && entry.celebrants.length) return celebrationItem(entry)
   const parts = textSlideParts(entry)
   const slides = parts.map((part, index) => {
     const lines = part.body.split('\n')
@@ -56,7 +58,25 @@ export function textItem(entry) {
       label: part.shown ? `${part.shown} of ${lines.length}` : parts.length > 1 ? `Part ${index + 1}` : (entry.title || 'Text')
     }
   })
-  return { kind: 'text', key: `text|${entry.id}|${entry.title}|${entry.body}|${entry.layout || ''}|${entry.qr || ''}|${entry.picture || ''}|${entry.frame || ''}`, title: entry.title || 'Text slide', slides }
+  if (entry.advance) for (const slide of slides) slide.advance = entry.advance
+  return { kind: 'text', key: `text|${entry.id}|${entry.title}|${entry.body}|${entry.layout || ''}|${entry.advance || 0}|${entry.qr || ''}|${entry.picture || ''}|${entry.frame || ''}`, title: entry.title || 'Text slide', slides }
+}
+
+// Birthdays and anniversaries: one slide per person, from the same words with {name}, {years}, {day} and {greeting}.
+function celebrationItem(entry) {
+  const total = entry.celebrants.length
+  const slides = entry.celebrants.map((person, index) => {
+    const rich = fillPlaceholders(entry.body || '# {name}\n{greeting}', person)
+    const title = entry.title && !/^happy (birthday|anniversary)!?$/i.test(entry.title) ? fillPlaceholders(entry.title, person) : person.kind === 'anniversary' ? 'Happy Anniversary' : 'Happy Birthday'
+    return {
+      kind: 'text', index, total, title, body: plainText(rich), rich, layout: entry.layout || 'celebration', frame: entry.frame || 'none',
+      ...(person.photo ? { pictureUrl: `sw-media://media/${person.photo}` } : {}),
+      ...(person.milestone ? { badge: String(person.milestone) } : {}),
+      ...(entry.advance ? { advance: entry.advance } : {}),
+      label: person.name
+    }
+  })
+  return { kind: 'text', key: `celebrate|${entry.id}|${entry.title}|${entry.body}|${entry.frame}|${entry.advance || 0}|${JSON.stringify(entry.celebrants)}`, title: entry.title || 'Celebrations', slides }
 }
 
 export function pointsItem(entry) {

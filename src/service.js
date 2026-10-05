@@ -28,8 +28,8 @@ export function songEntry(song) {
   return { id: makeId('item'), type: 'song', songId: song.id, title: song.title }
 }
 
-export function textEntry({ title = '', body = '', layout = 'standard', qr = '', picture = '', frame = 'none' } = {}) {
-  return { id: makeId('item'), type: 'text', title: String(title).trim(), body: String(body).trim(), layout: normalizeTextLayout(layout), frame: normalizeTextFrame(frame), qr: String(qr || '').trim().slice(0, 300), picture: String(picture || '').slice(0, 200) }
+export function textEntry({ title = '', body = '', layout = 'standard', qr = '', picture = '', frame = 'none', advance = 0 } = {}) {
+  return { id: makeId('item'), type: 'text', advance: [6, 8, 10, 15].includes(Number(advance)) ? Number(advance) : 0, title: String(title).trim(), body: String(body).trim(), layout: normalizeTextLayout(layout), frame: normalizeTextFrame(frame), qr: String(qr || '').trim().slice(0, 300), picture: String(picture || '').slice(0, 200) }
 }
 
 export function sectionEntry(title = 'Section') {

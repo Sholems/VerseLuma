@@ -430,6 +430,7 @@
 .text-card .stage-text-picture { flex-basis: 30%; }
 /* Celebration */
 .text-celebration { overflow: hidden; }
+.text-celebration .stage-body { overflow: visible; }
 .text-celebration .stage-body { align-items: center; text-align: center; z-index: 1; }
 .text-celebration .stage-text-photo { width: 360px; height: 360px; border-width: 10px; box-shadow: 0 0 0 8px rgba(245, 197, 24, .25), 0 0 90px rgba(245, 197, 24, .45), 0 24px 70px rgba(0, 0, 0, .5); animation: stage-photo-in 1s cubic-bezier(.16, 1, .3, 1) both; }
 .text-celebration.has-photo .stage-text-photo { width: 330px; height: 330px; }
@@ -485,3 +486,9 @@
 /* Sparkling stars */
 .frame-stars .star { position: absolute; color: #fff3c4; text-shadow: 0 0 14px #f5c518; animation: stage-twinkle 2s ease-in-out infinite alternate; }
 @media (prefers-reduced-motion: reduce) { .stage-frame * { animation: none !important; } }
+
+/* Milestone badge */
+.stage-photo-holder { position: relative; display: flex; justify-content: center; align-self: center; width: max-content; margin: 0 auto; }
+.stage-milestone { position: absolute; right: -60px; bottom: 30px; display: grid; place-items: center; width: 170px; height: 170px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3c4, #f5c518 45%, #b8860b); color: #3a2400; font-family: "Playfair Display Variable", Georgia, serif; font-size: 92px; font-weight: 800; box-shadow: 0 12px 40px rgba(0, 0, 0, .45), 0 0 0 6px rgba(255, 255, 255, .25); animation: stage-badge-in 1.1s .5s cubic-bezier(.34, 1.56, .64, 1) both; }
+.stage-milestone.alone { position: relative; right: auto; bottom: auto; margin-bottom: 26px; width: 220px; height: 220px; font-size: 120px; }
+@keyframes stage-badge-in { from { opacity: 0; transform: scale(.2) rotate(-30deg); } to { opacity: 1; transform: none; } }

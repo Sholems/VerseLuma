@@ -77,6 +77,7 @@ contextBridge.exposeInMainWorld('spokenWordDesktop', {
   saveMediaPages: pages => ipcRenderer.invoke('media:save-pages', pages),
   chooseLogo: () => ipcRenderer.invoke('branding:choose-logo'),
   choosePicture: () => ipcRenderer.invoke('media:choose-picture'),
+  saveSlideImages: slides => ipcRenderer.invoke('slides:save-images', slides),
   savePdf: (html, name) => ipcRenderer.invoke('print:save-pdf', html, name),
   importSongbook: options => ipcRenderer.invoke('songs:import-songbook', options),
   planBackup: options => ipcRenderer.invoke('backup:plan', options),

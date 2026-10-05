@@ -38,6 +38,7 @@ export function createServicePanel(container, api) {
       </div>
       <div class="panel-actions compact">
         <button type="button" class="button" data-add-type="text">+ Text</button>
+        <button type="button" class="button" data-birthdays>🎂 Birthdays</button>
         <button type="button" class="button" data-add-type="points">+ Sermon points</button>
         <button type="button" class="button" data-add-type="giving">+ Giving</button>
         <button type="button" class="button" data-add-type="connect">+ Connect</button>
@@ -176,6 +177,7 @@ export function createServicePanel(container, api) {
     const type = event.target.closest('[data-add-type]')?.dataset.addType
     if (type) api.newEntry(type)
     if (event.target.closest('[data-add-section]')) api.addSection()
+    if (event.target.closest('[data-birthdays]')) api.birthdays?.()
     if (event.target.closest('[data-add-media]')) api.addMedia()
     if (event.target.closest('[data-loop]')) api.openLoop()
     if (event.target.closest('[data-summary]')) api.openSummary()
