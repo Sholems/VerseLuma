@@ -218,8 +218,15 @@ export function operatorLayout({ desktop, topbarLogo }) {
       <header><h2 data-entry-heading>Text slide</h2><button type="button" class="icon-button" data-close aria-label="Close">×</button></header>
       <div class="editor-fields padded">
         <p class="hint first" data-entry-help hidden></p>
+        <div class="text-editor-top" data-text-fields hidden>
+          <label class="field"><span class="field-label">Start from</span><select name="template"></select></label>
+          <label class="field"><span class="field-label">Layout</span><select name="textLayout"></select></label>
+        </div>
         <label class="field"><span class="field-label" data-title-label>Heading</span><input name="title" maxlength="80" autocomplete="off"></label>
         <label class="field"><span class="field-label" data-body-label>Text</span><textarea name="body" rows="8"></textarea></label>
+        <p class="hint text-format-help" data-text-fields hidden><b>**bold**</b> · <i>*italic*</i> · <span class="accent-sample">==accent colour==</span> · <code># heading</code> · <code>- bullet</code> · <code>1. numbered</code> · <code>||</code> on its own line splits two columns · a blank line starts a new slide</p>
+        <div class="text-picture-row" data-text-fields hidden><span class="field-label">Picture <small>(Picture and text layout)</small></span><span data-picture-name class="hint">None</span><button type="button" class="button" data-choose-picture>Choose picture…</button><button type="button" class="link-button danger" data-clear-picture hidden>Remove</button></div>
+        <div class="text-preview" data-text-fields hidden><span class="field-label">Preview</span><div class="text-preview-stage" data-text-preview></div></div>
         <label class="field" data-qr-field hidden><span class="field-label">QR code (payment link or details to scan) — optional</span><input name="qr" maxlength="300" autocomplete="off" placeholder="https://…"></label>
         <div data-connect-fields hidden>
           <label class="field"><span class="field-label">Layout</span><select name="layout">${CONNECT_LAYOUTS.map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select></label>
@@ -228,6 +235,7 @@ export function operatorLayout({ desktop, topbarLogo }) {
         </div>
       </div>
       <footer class="dialog-foot">
+        <button type="button" class="link-button" data-save-text-template hidden>Save as template…</button>
         <span class="spacer"></span>
         <button type="button" class="button" data-close>Cancel</button>
         <button type="submit" class="button accent" value="save">Save to service</button>

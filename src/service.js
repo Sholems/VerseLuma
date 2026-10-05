@@ -1,3 +1,4 @@
+import { normalizeTextLayout } from './text-format.js'
 // The order of service: a saved list of songs, scripture passages and text slides, run in order during the service.
 import { normalizeConnect } from './social-links.js'
 
@@ -27,8 +28,8 @@ export function songEntry(song) {
   return { id: makeId('item'), type: 'song', songId: song.id, title: song.title }
 }
 
-export function textEntry({ title = '', body = '' } = {}) {
-  return { id: makeId('item'), type: 'text', title: String(title).trim(), body: String(body).trim() }
+export function textEntry({ title = '', body = '', layout = 'standard', qr = '', picture = '' } = {}) {
+  return { id: makeId('item'), type: 'text', title: String(title).trim(), body: String(body).trim(), layout: normalizeTextLayout(layout), qr: String(qr || '').trim().slice(0, 300), picture: String(picture || '').slice(0, 200) }
 }
 
 export function sectionEntry(title = 'Section') {

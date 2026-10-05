@@ -160,6 +160,7 @@ const state = {
   videoCommand: null,
   loop: null,
   update: null,
+  textTemplates: [],
   liveOrigin: 0,
   restoring: false
 }
@@ -689,6 +690,7 @@ const storesReady = Promise.all([readStore('songs', []), readStore('services', n
   if (settings?.stream) app.setStreamSettings(settings.stream, { save: false })
   if (settings?.lowerThirds) app.setLowerThirdLibrary(settings.lowerThirds, { save: false })
   if (settings?.conference) app.setConferenceSettings(settings.conference, { save: false })
+  if (Array.isArray(settings?.textTemplates)) state.textTemplates = settings.textTemplates
   if (Array.isArray(settings?.looks) && JSON.stringify(normalizeLooks(settings.looks)) !== JSON.stringify(state.looks)) {
     changed = true
     state.looks = normalizeLooks(settings.looks)

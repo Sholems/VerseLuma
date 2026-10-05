@@ -378,6 +378,18 @@ function registerBackgroundHandlers() {
     return { title: path.basename(filePath, path.extname(filePath)).slice(0, 80), file: await mediaStore.copyIn(filePath) }
   })
   // The church's own logo, for the logo screen, the corner of the projector and the phone pages.
+  ipcMain.handle('media:choose-picture', async event => {
+    if (!fromOperator(event)) throw new Error('Media is managed from the operator window.')
+    const result = process.env.SPOKEN_WORD_TEST_FILES ? { canceled: false, filePaths: process.env.SPOKEN_WORD_TEST_FILES.split('|') } : await dialog.showOpenDialog(operatorWindow, {
+      title: 'Choose a picture for this slide',
+      properties: ['openFile'],
+      filters: [{ name: 'Pictures', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'bmp'] }]
+    })
+    if (result.canceled || !result.filePaths.length) return null
+    const filePath = result.filePaths[0]
+    if (!/[.](png|jpe?g|webp|gif|bmp)$/i.test(filePath)) throw new Error(`${path.basename(filePath)} is not a picture.`)
+    return mediaStore.copyIn(filePath)
+  })
   ipcMain.handle('branding:choose-logo', async event => {
     if (!fromOperator(event)) throw new Error('Branding is managed from the operator window.')
     const result = process.env.SPOKEN_WORD_TEST_FILES ? { canceled: false, filePaths: process.env.SPOKEN_WORD_TEST_FILES.split('|') } : await dialog.showOpenDialog(operatorWindow, {

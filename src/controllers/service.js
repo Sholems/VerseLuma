@@ -7,6 +7,8 @@ import { createServicePanel } from '../service-panel.js'
 import { escapeHtml } from '../html.js'
 import { findLook } from '../looks.js'
 import { connectItem, givingItem, pointsItem, scriptureItem, textItem } from '../show-controller.js'
+import { STARTER_TEXT_TEMPLATES, TEXT_LAYOUTS, normalizeTextTemplates, plainText } from '../text-format.js'
+import { createStage } from '../stage.js'
 import { writeStore } from '../storage.js'
 import { platformIcon, platformInfo, linkText } from '../social-links.js'
 
@@ -114,9 +116,11 @@ export function setupEntryEditor() {
 
   textForm = app.ui.textDialog.querySelector('form')
 
+  setupTextEditor()
+
   textForm.addEventListener('submit', () => {
     const { type, index } = editingEntry
-    const values = { title: textForm.elements.title.value, body: textForm.elements.body.value, qr: textForm.elements.qr.value, ...connectValues() }
+    const values = { title: textForm.elements.title.value, body: textForm.elements.body.value, qr: textForm.elements.qr.value, ...connectValues(), ...(type === 'text' ? { layout: textForm.elements.textLayout.value, picture: textPicture } : {}) }
     const fresh = ENTRY_BUILDERS[type](values)
     if (index === null) return addToService(fresh)
     const id = currentService().items[index].id
@@ -359,6 +363,80 @@ async function refreshServiceEntry(entryId) {
   if (fresh) app.show.refreshItem(item => item.entry?.id === entryId, () => fresh)
 }
 
+// ——— The text slide editor: templates, layouts, a picture and a live preview ———
+
+let textPicture = ''
+let textPreview = null
+
+function textTemplates() {
+  return [...STARTER_TEXT_TEMPLATES, ...normalizeTextTemplates(app.state.textTemplates)]
+}
+
+function renderTemplateChoices() {
+  const own = normalizeTextTemplates(app.state.textTemplates)
+  textForm.elements.template.innerHTML = '<option value="">Blank — keep what is here</option>'
+    + `<optgroup label="Ready-made">${STARTER_TEXT_TEMPLATES.map(entry => `<option value="${entry.id}">${escapeHtml(entry.name)}</option>`).join('')}</optgroup>`
+    + (own.length ? `<optgroup label="Your templates">${own.map(entry => `<option value="${escapeHtml(entry.id)}">${escapeHtml(entry.name)}</option>`).join('')}</optgroup>` : '')
+}
+
+function setTextPicture(file) {
+  textPicture = file || ''
+  app.ui.textDialog.querySelector('[data-picture-name]').textContent = textPicture ? 'Picture chosen' : 'None'
+  app.ui.textDialog.querySelector('[data-clear-picture]').hidden = !textPicture
+}
+
+function renderTextPreview() {
+  if (editingEntry.type !== 'text' || !textPreview) return
+  const entry = { id: 'preview', title: textForm.elements.title.value, body: textForm.elements.body.value, layout: textForm.elements.textLayout.value, qr: textForm.elements.qr.value.trim(), picture: textPicture }
+  const item = textItem(entry)
+  // A List shows every line in the preview; on the projector they arrive one press at a time.
+  const slide = item.slides.at(-1)
+  try { textPreview.render(app.payloadFor('content', slide, null, item)) } catch {}
+}
+
+function setupTextEditor() {
+  textForm.elements.textLayout.innerHTML = TEXT_LAYOUTS.map(layout => `<option value="${layout.id}" title="${escapeHtml(layout.hint)}">${escapeHtml(layout.label)}</option>`).join('')
+  textPreview = createStage(app.ui.textDialog.querySelector('[data-text-preview]'), { playVideo: false })
+  for (const name of ['title', 'body', 'qr']) textForm.elements[name].addEventListener('input', renderTextPreview)
+  textForm.elements.textLayout.addEventListener('change', renderTextPreview)
+  textForm.elements.template.addEventListener('change', () => {
+    const template = textTemplates().find(entry => entry.id === textForm.elements.template.value)
+    if (!template) return
+    textForm.elements.title.value = template.title
+    textForm.elements.body.value = template.body
+    textForm.elements.textLayout.value = template.layout
+    textForm.elements.qr.value = template.qr || ''
+    setTextPicture(template.picture || '')
+    renderTextPreview()
+  })
+  app.ui.textDialog.addEventListener('click', async event => {
+    if (event.target.closest('[data-choose-picture]')) {
+      if (!app.desktop?.choosePicture) return app.showToast('Pictures can be added in the desktop app.')
+      try {
+        const file = await app.desktop.choosePicture()
+        if (file) {
+          setTextPicture(file)
+          if (textForm.elements.textLayout.value === 'standard') textForm.elements.textLayout.value = 'picture'
+          renderTextPreview()
+        }
+      } catch (error) { app.showToast(app.cleanError(error)) }
+    }
+    if (event.target.closest('[data-clear-picture]')) {
+      setTextPicture('')
+      renderTextPreview()
+    }
+    if (event.target.closest('[data-save-text-template]')) {
+      const name = await app.askText({ title: 'Save as template', label: 'Template name', value: textForm.elements.title.value || 'My slide', confirm: 'Save template' })
+      if (!name?.trim()) return
+      const template = { id: `tpl-${Date.now().toString(36)}`, name: name.trim(), layout: textForm.elements.textLayout.value, title: textForm.elements.title.value, body: textForm.elements.body.value, qr: textForm.elements.qr.value, picture: textPicture }
+      app.state.textTemplates = normalizeTextTemplates([...normalizeTextTemplates(app.state.textTemplates).filter(entry => entry.name.toLowerCase() !== template.name.toLowerCase()), template])
+      app.saveSettings()
+      renderTemplateChoices()
+      app.showToast(`Template “${template.name}” saved. Find it under “Start from”.`)
+    }
+  })
+}
+
 function openEntryEditor(type, index = null) {
   const config = ENTRY_EDITORS[type]
   const entry = index === null ? null : currentService().items[index]
@@ -369,7 +447,10 @@ function openEntryEditor(type, index = null) {
   const help = app.ui.textDialog.querySelector('[data-entry-help]')
   help.hidden = !config.help
   help.textContent = config.help || ''
-  app.ui.textDialog.querySelector('[data-qr-field]').hidden = !config.qr
+  app.ui.textDialog.querySelector('[data-qr-field]').hidden = !config.qr && type !== 'text'
+  for (const node of app.ui.textDialog.querySelectorAll('[data-text-fields]')) node.hidden = type !== 'text'
+  app.ui.textDialog.querySelector('[data-save-text-template]').hidden = type !== 'text'
+  app.ui.textDialog.classList.toggle('wide', type === 'text')
   app.ui.textDialog.querySelector('[data-connect-fields]').hidden = !config.connect
   textForm.elements.body.rows = config.connect ? 3 : 8
   if (config.connect) {
@@ -381,7 +462,14 @@ function openEntryEditor(type, index = null) {
   textForm.elements.title.value = entry?.title || (type === 'giving' ? 'Tithes & Offerings' : type === 'connect' ? 'Connect with us' : '')
   textForm.elements.body.value = entry?.body || ''
   textForm.elements.qr.value = entry?.qr || ''
+  if (type === 'text') {
+    renderTemplateChoices()
+    textForm.elements.template.value = ''
+    textForm.elements.textLayout.value = entry?.layout || 'standard'
+    setTextPicture(entry?.picture || '')
+  }
   app.ui.textDialog.showModal()
+  if (type === 'text') renderTextPreview()
   textForm.elements.title.focus()
 }
 
@@ -434,7 +522,7 @@ function describeEntryText(entry) {
     const song = app.state.songs.find(item => item.id === entry.songId)
     return song ? { title: song.title, detail: song.author } : { title: entry.title || 'Missing song', detail: 'Not in the song library', missing: true }
   }
-  if (entry.type === 'text') return { title: entry.title || 'Text slide', detail: entry.body.split('\n')[0] }
+  if (entry.type === 'text') return { title: entry.title || 'Text slide', detail: plainText(entry.body).split('\n')[0] }
   if (entry.type === 'points') return { title: entry.title || 'Sermon points', detail: `${entry.body.split('\n').filter(Boolean).length} points` }
   if (entry.type === 'giving') return { title: entry.title || 'Giving', detail: entry.qr ? 'With QR code' : entry.body.split('\n')[0] }
   if (entry.type === 'connect') {

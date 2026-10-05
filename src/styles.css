@@ -847,3 +847,16 @@ input[type="range"]:disabled { opacity: .35; }
 .layout-tile-quote .layout-sample::before { content: "“"; position: absolute; left: 3px; top: -4px; color: #f5c518; font: 700 16px Georgia, serif; } .layout-tile-quote .layout-sample i { left: 12px; }
 .layout-tile-bilingual .layout-sample i:nth-child(3) { opacity: .45; height: 1.5px; }
 .layout-words small { display: block; margin-top: 2px; color: var(--faint); font-weight: 500; }
+
+/* Text slide editor */
+#textDialog.wide { width: min(980px, calc(100vw - 32px)); }
+#textDialog.wide .editor-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 18px; }
+#textDialog.wide .editor-fields > * { grid-column: 1; }
+#textDialog.wide .text-preview { grid-column: 2; grid-row: 1 / span 8; align-self: start; position: sticky; top: 0; }
+.text-editor-top { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.text-preview-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; border: 1px solid var(--line-strong); }
+.text-format-help { margin: -4px 0 10px; font-size: 11.5px; line-height: 1.6; }
+.text-format-help code { padding: 0 4px; border-radius: 4px; background: var(--bg); }
+.text-format-help .accent-sample { color: var(--accent-strong); font-weight: 700; }
+.text-picture-row { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.text-picture-row .field-label { margin: 0; }

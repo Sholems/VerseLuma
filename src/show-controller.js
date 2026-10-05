@@ -2,6 +2,7 @@
 // An item is a passage of scripture, a song or a text slide, each already split into slides.
 import { buildSlides, findSlideForVerse } from './slides.js'
 import { songSlides } from './songs.js'
+import { plainText, textSlideParts } from './text-format.js'
 import { pointsSlides } from './points.js'
 import { resolveConnectLinks } from './social-links.js'
 
@@ -41,12 +42,21 @@ export function songItem(song, { maxLines = 0 } = {}) {
   return { kind: 'song', key: `song|${song.id}|${song.updatedAt}|${maxLines}`, title: song.title, songId: song.id, slides: songSlides(song, maxLines ? { maxLines } : {}) }
 }
 
-// A text slide from the service: blank lines split the body into several slides.
+// A text slide from the service: blank lines split the body into several slides, and a List reveals a line at a
+// time. body is the plain words (for the stage display, phones and the livestream); rich keeps the formatting.
 export function textItem(entry) {
-  const parts = String(entry.body || '').split(/\n\s*\n/).map(part => part.trim()).filter(Boolean)
-  const bodies = parts.length ? parts : ['']
-  const slides = bodies.map((body, index) => ({ kind: 'text', index, total: bodies.length, title: entry.title || '', body, label: bodies.length > 1 ? `Part ${index + 1}` : (entry.title || 'Text') }))
-  return { kind: 'text', key: `text|${entry.id}|${entry.title}|${entry.body}`, title: entry.title || 'Text slide', slides }
+  const parts = textSlideParts(entry)
+  const slides = parts.map((part, index) => {
+    const lines = part.body.split('\n')
+    const shownRich = part.shown ? lines.slice(0, part.shown).join('\n') : part.body
+    return {
+      kind: 'text', index, total: parts.length, title: entry.title || '', body: plainText(shownRich), rich: part.body,
+      layout: part.layout, ...(part.shown ? { shown: part.shown } : {}),
+      ...(entry.qr ? { qr: entry.qr } : {}), ...(entry.picture ? { pictureUrl: `sw-media://media/${entry.picture}` } : {}),
+      label: part.shown ? `${part.shown} of ${lines.length}` : parts.length > 1 ? `Part ${index + 1}` : (entry.title || 'Text')
+    }
+  })
+  return { kind: 'text', key: `text|${entry.id}|${entry.title}|${entry.body}|${entry.layout || ''}|${entry.qr || ''}|${entry.picture || ''}`, title: entry.title || 'Text slide', slides }
 }
 
 export function pointsItem(entry) {

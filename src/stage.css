@@ -331,12 +331,12 @@
 .layout-keyword .stage-verses { font-weight: 600; }
 .layout-keyword .stage-key { font-size: 1.08em; }
 /* Split screen */
-.layout-split .stage-body { flex-direction: row; align-items: center; justify-content: flex-start; gap: 70px; text-align: left; }
+.layout-split .stage-body { flex-direction: row; align-items: safe center; justify-content: flex-start; gap: 70px; text-align: left; }
 .stage-split-ref { flex: 0 0 30%; display: grid; gap: 6px; padding-right: 60px; border-right: 6px solid var(--reference-color, #f5c518); color: var(--reference-color, #f5c518); font-family: var(--reference-font, var(--heading-font, "Segoe UI", sans-serif)); text-align: right; }
 .stage-split-book { font-size: 74px; font-weight: 800; line-height: 1; text-transform: uppercase; letter-spacing: .02em; overflow-wrap: anywhere; }
 .stage-split-numbers { font-size: 132px; font-weight: 800; line-height: 1; }
 .stage-split-version { font-size: 34px; font-weight: 600; letter-spacing: .2em; opacity: .75; }
-.stage-split-words { flex: 1 1 auto; min-width: 0; max-height: 100%; display: grid; gap: 30px; }
+.stage-split-words { flex: 1 1 auto; min-width: 0; display: grid; gap: 30px; }
 .layout-split .stage-verses { text-align: left; }
 /* Cinema */
 .stage-letterbox { position: absolute; left: 0; right: 0; height: 11%; background: #000; z-index: 1; }
@@ -389,3 +389,38 @@
 /* Large print */
 .stage-content.song-large .stage-lines { font-family: Georgia, "Lora Variable", serif; font-weight: 700; line-height: 1.22; }
 .stage-content.song-large { --shadow-blur: 0px; }
+
+/* ——— Text slides ——— */
+.stage-rich { display: grid; gap: .18em; }
+.stage-rich.two-columns { grid-template-columns: 1fr 1fr; gap: 0 1.4em; align-items: start; text-align: left; }
+.stage-rich-column { display: grid; gap: .18em; }
+.stage-rich-line { display: flex; justify-content: inherit; gap: .45em; align-items: baseline; }
+.text-slide .stage-rich-line { justify-content: center; }
+.text-slide .stage-rich.two-columns .stage-rich-line, .text-picture .stage-rich-line, .text-card .stage-rich-line, .text-list .stage-rich-line { justify-content: flex-start; text-align: left; }
+.stage-rich-line.hidden { visibility: hidden; }
+.stage-rich-line.newest { animation: stage-enter-rise .55s cubic-bezier(.16, 1, .3, 1) both; }
+.stage-rich-line.heading { font-size: 1.12em; font-weight: 800; color: var(--title-color, currentColor); margin-top: .2em; }
+.stage-rich-gap { height: .5em; }
+.stage-rich-mark { flex: 0 0 auto; color: var(--reference-color, currentColor); font-weight: 800; }
+.stage-rich-mark.number { min-width: 1.2em; }
+.stage-rich-icon { flex: 0 0 auto; font-size: .85em; }
+.stage-rich strong { font-weight: 800; }
+.stage-rich mark.stage-accent, .stage-title mark.stage-accent { background: none; color: var(--reference-color, #f5c518); font-weight: 800; }
+/* Title only */
+.text-title .stage-title { font-size: calc(var(--title-size, 66px) * 2.1); line-height: 1.05; margin-bottom: .25em; }
+.text-title .stage-rich { font-size: .8em; opacity: .9; }
+/* Big statement */
+.text-statement .stage-rich { font-weight: 800; line-height: 1.08; letter-spacing: -.01em; }
+/* Picture and text, announcement card */
+.stage-text-row { display: flex; align-items: center; gap: 70px; min-height: 0; max-height: 100%; }
+.stage-text-picture { flex: 0 0 38%; aspect-ratio: 4 / 5; max-height: 100%; border-radius: 26px; background: center / cover no-repeat; box-shadow: 0 24px 60px rgba(0, 0, 0, .45); }
+.stage-text-words { flex: 1 1 auto; min-width: 0; text-align: left; }
+.stage-text-words .stage-title { text-align: left; }
+.text-card .stage-text-row { padding: 56px 64px; border-radius: 30px; background: rgba(0, 0, 0, .38); border: 2px solid color-mix(in srgb, var(--reference-color, #f5c518) 55%, transparent); }
+.text-card .stage-title { font-size: calc(var(--title-size, 66px) * 1.4); color: var(--reference-color, currentColor); }
+.text-card .stage-qr svg, .text-picture .stage-qr svg { width: 300px; height: 300px; }
+.stage-text-qr { position: absolute; right: 70px; bottom: 60px; padding: 14px; }
+.stage-text-qr svg { width: 200px; height: 200px; }
+/* List, one at a time */
+.text-list .stage-body { align-items: center; }
+.text-list .stage-rich { text-align: left; }

@@ -2,6 +2,7 @@
 // use this, on a 1920-pixel-wide stage scaled to fit, so the monitors match the projector exactly.
 import './fonts.js'
 import './stage.css'
+import { inlineParts, textLines } from './text-format.js'
 import { DEFAULT_KEY_WORDS, fontStack, resolveStyleColor, resolveTextColor, textEffectVariables } from './look.js'
 import { ALERT_SPEED, formatDuration, remaining } from './timers.js'
 import { qrSvg } from './qr.js'
@@ -285,16 +286,88 @@ function buildLyrics(slide, style = {}) {
   return content
 }
 
+// **bold**, *italic* and ==accent== inside a line.
+function appendInline(parent, line) {
+  for (const part of inlineParts(line)) {
+    if (part.bold) parent.append(element('strong', null, part.text))
+    else if (part.italic) parent.append(element('em', null, part.text))
+    else if (part.accent) parent.append(element('mark', 'stage-accent', part.text))
+    else parent.append(document.createTextNode(part.text))
+  }
+}
+
+// The formatted words of a text slide: headings, bullets and numbered lines; a List shows the lines so far.
+function buildRichText(rich, shown = 0) {
+  const text = element('div', 'stage-verses stage-rich')
+  const columns = [element('div', 'stage-rich-column')]
+  let count = 0
+  for (const line of textLines(rich)) {
+    if (line.kind === 'split') { columns.push(element('div', 'stage-rich-column')); continue }
+    if (!line.text.trim() && line.kind === 'line') { columns.at(-1).append(element('div', 'stage-rich-gap')); continue }
+    count++
+    const row = element('div', `stage-rich-line ${line.kind}${shown && count > shown ? ' hidden' : ''}${shown && count === shown ? ' newest' : ''}`)
+    if (line.kind === 'bullet') row.append(element('span', 'stage-rich-mark', '•'))
+    if (line.kind === 'number') row.append(element('span', 'stage-rich-mark number', `${line.number}.`))
+    // Announcement cards: "Date:", "Time:" and "Place:" lines get a small icon.
+    const label = /^(date|day|time|place|venue|where|when|location|contact|phone)\s*:\s*/i.exec(line.text)
+    const words = element('span', 'stage-rich-words')
+    if (label) {
+      row.classList.add('detail', `detail-${label[1].toLowerCase()}`)
+      row.prepend(element('span', 'stage-rich-icon', { date: '📅', day: '📅', when: '📅', time: '🕒', place: '📍', venue: '📍', where: '📍', location: '📍', contact: '📞', phone: '📞' }[label[1].toLowerCase()]))
+      appendInline(words, line.text.slice(label[0].length))
+    } else appendInline(words, line.text)
+    row.append(words)
+    columns.at(-1).append(row)
+  }
+  if (columns.length > 1) {
+    text.classList.add('two-columns')
+    text.append(...columns.slice(0, 2))
+  } else text.append(columns[0])
+  return text
+}
+
 function buildText(slide) {
-  const content = element('div', 'stage-content text-slide')
+  const layout = slide.layout || 'standard'
+  const content = element('div', `stage-content text-slide text-${layout}`)
   const body = element('div', 'stage-body')
-  if (slide.title) body.append(element('p', 'stage-title', slide.title))
-  const text = element('p', 'stage-verses stage-lines')
-  String(slide.body).split('\n').forEach((line, index) => {
-    if (index) text.append(element('br'))
-    text.append(document.createTextNode(line))
-  })
-  body.append(text)
+  const rich = slide.rich ?? slide.body
+  const title = slide.title ? element('p', 'stage-title') : null
+  if (title) appendInline(title, slide.title)
+  if (layout === 'title') {
+    // Title only: the heading large, the words (if any) as a quiet line under it.
+    if (title) body.append(title)
+    if (String(rich).trim()) body.append(buildRichText(rich))
+  } else if (layout === 'statement') {
+    // Big statement: about twice the usual size, shrinking only if it does not fit.
+    const statement = buildRichText(rich || slide.title)
+    statement.dataset.scale = '1.9'
+    body.append(statement)
+  } else if (layout === 'picture' || layout === 'card') {
+    const row = element('div', 'stage-text-row')
+    if (layout === 'picture' && slide.pictureUrl) {
+      const picture = element('div', 'stage-text-picture')
+      picture.style.backgroundImage = `url("${slide.pictureUrl}")`
+      row.append(picture)
+    }
+    const words = element('div', 'stage-text-words')
+    if (title) words.append(title)
+    words.append(buildRichText(rich, slide.shown))
+    row.append(words)
+    if (slide.qr) {
+      const code = element('div', 'stage-qr')
+      code.innerHTML = qrSvg(slide.qr, { size: 360 })
+      row.append(code)
+    }
+    body.append(row)
+  } else {
+    if (title) body.append(title)
+    body.append(buildRichText(rich, slide.shown))
+    if (slide.qr) {
+      const code = element('div', 'stage-qr stage-text-qr')
+      code.innerHTML = qrSvg(slide.qr, { size: 220 })
+      content.append(code)
+    }
+  }
   content.append(body)
   return content
 }
