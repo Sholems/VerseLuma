@@ -7,7 +7,7 @@ import { createServicePanel } from '../service-panel.js'
 import { escapeHtml } from '../html.js'
 import { findLook } from '../looks.js'
 import { connectItem, givingItem, pointsItem, scriptureItem, textItem } from '../show-controller.js'
-import { STARTER_TEXT_TEMPLATES, TEXT_LAYOUTS, normalizeTextTemplates, plainText } from '../text-format.js'
+import { STARTER_TEXT_TEMPLATES, TEXT_FRAMES, TEXT_LAYOUTS, normalizeTextTemplates, plainText } from '../text-format.js'
 import { createStage } from '../stage.js'
 import { writeStore } from '../storage.js'
 import { platformIcon, platformInfo, linkText } from '../social-links.js'
@@ -120,7 +120,7 @@ export function setupEntryEditor() {
 
   textForm.addEventListener('submit', () => {
     const { type, index } = editingEntry
-    const values = { title: textForm.elements.title.value, body: textForm.elements.body.value, qr: textForm.elements.qr.value, ...connectValues(), ...(type === 'text' ? { layout: textForm.elements.textLayout.value, picture: textPicture } : {}) }
+    const values = { title: textForm.elements.title.value, body: textForm.elements.body.value, qr: textForm.elements.qr.value, ...connectValues(), ...(type === 'text' ? { layout: textForm.elements.textLayout.value, frame: textForm.elements.textFrame.value, picture: textPicture } : {}) }
     const fresh = ENTRY_BUILDERS[type](values)
     if (index === null) return addToService(fresh)
     const id = currentService().items[index].id
@@ -387,7 +387,7 @@ function setTextPicture(file) {
 
 function renderTextPreview() {
   if (editingEntry.type !== 'text' || !textPreview) return
-  const entry = { id: 'preview', title: textForm.elements.title.value, body: textForm.elements.body.value, layout: textForm.elements.textLayout.value, qr: textForm.elements.qr.value.trim(), picture: textPicture }
+  const entry = { id: 'preview', title: textForm.elements.title.value, body: textForm.elements.body.value, layout: textForm.elements.textLayout.value, frame: textForm.elements.textFrame.value, qr: textForm.elements.qr.value.trim(), picture: textPicture }
   const item = textItem(entry)
   // A List shows every line in the preview; on the projector they arrive one press at a time.
   const slide = item.slides.at(-1)
@@ -399,12 +399,15 @@ function setupTextEditor() {
   textPreview = createStage(app.ui.textDialog.querySelector('[data-text-preview]'), { playVideo: false })
   for (const name of ['title', 'body', 'qr']) textForm.elements[name].addEventListener('input', renderTextPreview)
   textForm.elements.textLayout.addEventListener('change', renderTextPreview)
+  textForm.elements.textFrame.innerHTML = TEXT_FRAMES.map(frame => `<option value="${frame.id}">${escapeHtml(frame.label)}</option>`).join('')
+  textForm.elements.textFrame.addEventListener('change', renderTextPreview)
   textForm.elements.template.addEventListener('change', () => {
     const template = textTemplates().find(entry => entry.id === textForm.elements.template.value)
     if (!template) return
     textForm.elements.title.value = template.title
     textForm.elements.body.value = template.body
     textForm.elements.textLayout.value = template.layout
+    textForm.elements.textFrame.value = template.frame || 'none'
     textForm.elements.qr.value = template.qr || ''
     setTextPicture(template.picture || '')
     renderTextPreview()
@@ -428,7 +431,7 @@ function setupTextEditor() {
     if (event.target.closest('[data-save-text-template]')) {
       const name = await app.askText({ title: 'Save as template', label: 'Template name', value: textForm.elements.title.value || 'My slide', confirm: 'Save template' })
       if (!name?.trim()) return
-      const template = { id: `tpl-${Date.now().toString(36)}`, name: name.trim(), layout: textForm.elements.textLayout.value, title: textForm.elements.title.value, body: textForm.elements.body.value, qr: textForm.elements.qr.value, picture: textPicture }
+      const template = { id: `tpl-${Date.now().toString(36)}`, name: name.trim(), layout: textForm.elements.textLayout.value, frame: textForm.elements.textFrame.value, title: textForm.elements.title.value, body: textForm.elements.body.value, qr: textForm.elements.qr.value, picture: textPicture }
       app.state.textTemplates = normalizeTextTemplates([...normalizeTextTemplates(app.state.textTemplates).filter(entry => entry.name.toLowerCase() !== template.name.toLowerCase()), template])
       app.saveSettings()
       renderTemplateChoices()
@@ -466,6 +469,7 @@ function openEntryEditor(type, index = null) {
     renderTemplateChoices()
     textForm.elements.template.value = ''
     textForm.elements.textLayout.value = entry?.layout || 'standard'
+    textForm.elements.textFrame.value = entry?.frame || 'none'
     setTextPicture(entry?.picture || '')
   }
   app.ui.textDialog.showModal()

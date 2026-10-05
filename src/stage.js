@@ -326,13 +326,85 @@ function buildRichText(rich, shown = 0) {
   return text
 }
 
+function roundPhoto(url) {
+  const photo = element('div', 'stage-text-photo')
+  photo.style.backgroundImage = `url("${url}")`
+  return photo
+}
+
+// Falling confetti for the Celebration layout: a few dozen pieces, each with its own place, colour and speed.
+function confetti() {
+  const layer = element('div', 'stage-confetti')
+  const colours = ['#f5c518', '#ff6b8b', '#5ad1ff', '#8bff9c', '#c79bff', '#ffffff']
+  for (let index = 0; index < 46; index++) {
+    const piece = element('i')
+    const seed = (index * 37) % 100
+    piece.style.left = `${(index * 21.7) % 100}%`
+    piece.style.background = colours[index % colours.length]
+    piece.style.animationDuration = `${7 + (seed % 7)}s`
+    piece.style.animationDelay = `${-((index * 1.3) % 12)}s`
+    piece.style.setProperty('--spin', `${(seed % 2 ? 1 : -1) * (360 + seed * 6)}deg`)
+    piece.style.setProperty('--sway', `${(seed % 5) * 14 - 28}px`)
+    if (index % 3 === 0) piece.classList.add('round')
+    layer.append(piece)
+  }
+  return layer
+}
+
+// The decoration a frame adds around the slide.
+function frameDecor(frame) {
+  const decor = element('div', `stage-frame frame-${frame}`)
+  if (frame === 'gold' || frame === 'floral') for (const corner of ['tl', 'tr', 'bl', 'br']) decor.append(element('i', `corner ${corner}`))
+  if (frame === 'balloons') {
+    const colours = ['#ff5a7a', '#f5c518', '#5ad1ff', '#8bff9c', '#c79bff', '#ff9f43']
+    ;[[4, 0], [11, 3.5], [17, 1.6], [83, 2.4], [89, 0.6], [95, 4.2]].forEach(([left, delay], index) => {
+      const balloon = element('i', 'balloon')
+      balloon.style.left = `${left}%`
+      balloon.style.setProperty('--colour', colours[index])
+      balloon.style.animationDelay = `${-delay}s`
+      decor.append(balloon)
+    })
+  }
+  if (frame === 'ribbon') decor.append(element('i', 'sash tl'), element('i', 'sash br'))
+  if (frame === 'stars') for (let index = 0; index < 18; index++) {
+    const star = element('i', 'star', '✦')
+    star.style.left = `${(index * 53) % 96 + 2}%`
+    star.style.top = `${(index * 29) % 90 + 4}%`
+    star.style.animationDelay = `${-(index * 0.7) % 4}s`
+    star.style.fontSize = `${20 + (index * 13) % 34}px`
+    decor.append(star)
+  }
+  return decor
+}
+
 function buildText(slide) {
+  const content = buildTextContent(slide)
+  const frame = slide.frame && slide.frame !== 'none' ? slide.frame : ''
+  if (frame) {
+    content.classList.add('framed', `framed-${frame}`)
+    content.prepend(frameDecor(frame))
+  }
+  return content
+}
+
+function buildTextContent(slide) {
   const layout = slide.layout || 'standard'
-  const content = element('div', `stage-content text-slide text-${layout}`)
+  const content = element('div', `stage-content text-slide text-${layout}${slide.pictureUrl ? ' has-photo' : ''}`)
   const body = element('div', 'stage-body')
   const rich = slide.rich ?? slide.body
   const title = slide.title ? element('p', 'stage-title') : null
   if (title) appendInline(title, slide.title)
+  if (layout === 'celebration') {
+    // Birthdays and anniversaries: confetti, a round photo with a gold ring, a script title and the name large.
+    content.append(confetti())
+    if (slide.pictureUrl) body.append(roundPhoto(slide.pictureUrl))
+    if (title) body.append(title)
+    if (String(rich).trim()) body.append(buildRichText(rich))
+    content.append(body)
+    return content
+  }
+  // Any other layout with a picture (other than Picture and text, which places it itself): a round photo on top.
+  if (slide.pictureUrl && !['picture', 'card'].includes(layout)) body.append(roundPhoto(slide.pictureUrl))
   if (layout === 'title') {
     // Title only: the heading large, the words (if any) as a quiet line under it.
     if (title) body.append(title)
@@ -344,7 +416,7 @@ function buildText(slide) {
     body.append(statement)
   } else if (layout === 'picture' || layout === 'card') {
     const row = element('div', 'stage-text-row')
-    if (layout === 'picture' && slide.pictureUrl) {
+    if (slide.pictureUrl) {
       const picture = element('div', 'stage-text-picture')
       picture.style.backgroundImage = `url("${slide.pictureUrl}")`
       row.append(picture)

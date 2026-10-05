@@ -36,3 +36,15 @@ test('templates: ready-made ones and the operator\'s own', () => {
   assert.equal(own.length, 1)
   assert.equal(own[0].name, 'Monthly')
 })
+
+test('birthday and anniversary templates use the Celebration layout', () => {
+  const names = STARTER_TEXT_TEMPLATES.filter(entry => entry.layout === 'celebration').map(entry => entry.name)
+  assert.deepEqual(names, ['Birthday', 'Birthday · balloons', 'Birthday · photo print', 'Birthdays this week', 'Wedding anniversary', 'Welcome new members'])
+  assert.equal(textEntry({ layout: 'celebration' }).layout, 'celebration')
+})
+
+test('text slides keep their frame', () => {
+  assert.equal(textEntry({ frame: 'balloons' }).frame, 'balloons')
+  assert.equal(textEntry({ frame: 'nonsense' }).frame, 'none')
+  assert.equal(textItem(textEntry({ frame: 'gold', layout: 'celebration' })).slides[0].frame, 'gold')
+})

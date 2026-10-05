@@ -51,12 +51,12 @@ export function textItem(entry) {
     const shownRich = part.shown ? lines.slice(0, part.shown).join('\n') : part.body
     return {
       kind: 'text', index, total: parts.length, title: entry.title || '', body: plainText(shownRich), rich: part.body,
-      layout: part.layout, ...(part.shown ? { shown: part.shown } : {}),
+      layout: part.layout, frame: entry.frame || 'none', ...(part.shown ? { shown: part.shown } : {}),
       ...(entry.qr ? { qr: entry.qr } : {}), ...(entry.picture ? { pictureUrl: `sw-media://media/${entry.picture}` } : {}),
       label: part.shown ? `${part.shown} of ${lines.length}` : parts.length > 1 ? `Part ${index + 1}` : (entry.title || 'Text')
     }
   })
-  return { kind: 'text', key: `text|${entry.id}|${entry.title}|${entry.body}|${entry.layout || ''}|${entry.qr || ''}|${entry.picture || ''}`, title: entry.title || 'Text slide', slides }
+  return { kind: 'text', key: `text|${entry.id}|${entry.title}|${entry.body}|${entry.layout || ''}|${entry.qr || ''}|${entry.picture || ''}|${entry.frame || ''}`, title: entry.title || 'Text slide', slides }
 }
 
 export function pointsItem(entry) {

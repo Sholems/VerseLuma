@@ -853,7 +853,7 @@ input[type="range"]:disabled { opacity: .35; }
 #textDialog.wide .editor-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0 18px; }
 #textDialog.wide .editor-fields > * { grid-column: 1; }
 #textDialog.wide .text-preview { grid-column: 2; grid-row: 1 / span 8; align-self: start; position: sticky; top: 0; }
-.text-editor-top { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.text-editor-top { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
 .text-preview-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 10px; overflow: hidden; border: 1px solid var(--line-strong); }
 .text-format-help { margin: -4px 0 10px; font-size: 11.5px; line-height: 1.6; }
 .text-format-help code { padding: 0 4px; border-radius: 4px; background: var(--bg); }
