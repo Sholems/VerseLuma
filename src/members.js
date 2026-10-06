@@ -60,7 +60,9 @@ export function normalizeMembers(value) {
       name: clean(entry.name, 80),
       birthday: birthday && validDay(birthday.month, birthday.day) ? { month: birthday.month, day: birthday.day, year: Number(birthday.year) || 0 } : null,
       wedding: wedding && validDay(wedding.month, wedding.day) ? { month: wedding.month, day: wedding.day, year: Number(wedding.year) || 0 } : null,
-      photo: clean(entry.photo, 200)
+      photo: clean(entry.photo, 200),
+      // A personal message that takes the place of the automatic greeting on this person's slide.
+      message: String(entry.message ?? '').trim().slice(0, 300)
     }
   })
 }
@@ -75,9 +77,10 @@ export function membersFromCsv(text) {
   let name = find(['name', 'member'])
   let birthday = find(['birth', 'dob', 'born'])
   let wedding = find(['wedding', 'anniversary', 'married'])
+  const message = find(['message', 'greeting', 'note'])
   const hasHeader = name >= 0 || birthday >= 0
   if (!hasHeader) { name = 0; birthday = 1; wedding = 2 }
-  return normalizeMembers(rows.slice(hasHeader ? 1 : 0).map(row => ({ name: row[name], birthday: row[birthday], wedding: wedding >= 0 ? row[wedding] : '' })))
+  return normalizeMembers(rows.slice(hasHeader ? 1 : 0).map(row => ({ name: row[name], birthday: row[birthday], wedding: wedding >= 0 ? row[wedding] : '', message: message >= 0 ? row[message] : '' })))
 }
 
 function splitCsv(line) {
@@ -139,7 +142,7 @@ export function celebrantFor(celebration) {
     years: years || 0,
     milestone: milestone ? years : 0,
     day: `${WEEKDAYS[when.getDay()]} ${when.getDate()} ${MONTHS[when.getMonth()][0].toUpperCase()}${MONTHS[when.getMonth()].slice(1)}`,
-    greeting: birthday
+    greeting: member.message ? member.message : birthday
       ? (milestone ? `**Celebrating ${years} years** of God's faithfulness` : 'May the Lord bless you and keep you')
       : (years ? `**${years} years** of love and God's faithfulness` : 'Celebrating your love and God\'s faithfulness')
   }

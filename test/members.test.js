@@ -50,3 +50,10 @@ test('celebration slides: one per person, with photo, badge and timing', () => {
 test('***bold italic*** is understood', () => {
   assert.deepEqual(inlineParts('health and ***God\'s favour***'), [{ text: 'health and ' }, { text: 'God\'s favour', bold: true, italic: true }])
 })
+
+test('a personal message replaces the automatic greeting', () => {
+  const [member] = membersFromCsv(['Name,Birthday,Message', 'Grace,7/10/1956,Thank you for 30 years in the choir!'].join('\n'))
+  assert.equal(member.message, 'Thank you for 30 years in the choir!')
+  const [entry] = upcomingCelebrations([member], { from: new Date(2026, 9, 5), days: 7 })
+  assert.equal(celebrantFor(entry).greeting, 'Thank you for 30 years in the choir!')
+})

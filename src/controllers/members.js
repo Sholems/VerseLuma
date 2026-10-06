@@ -40,7 +40,7 @@ function render() {
   list.innerHTML = shown.map(member => `
     <div class="member-row">
       <span class="member-photo"${member.photo ? ` style="background-image:url('${photoUrl(member.photo)}')"` : ''}>${member.photo ? '' : escapeHtml(member.name.slice(0, 1))}</span>
-      <span class="member-name"><strong>${escapeHtml(member.name)}</strong><small>${member.birthday ? `🎂 ${escapeHtml(formatDay(member.birthday))}` : 'No birthday'}${member.wedding ? ` · 💍 ${escapeHtml(formatDay(member.wedding))}` : ''}</small></span>
+      <span class="member-name"><strong>${escapeHtml(member.name)}</strong><small>${member.birthday ? `🎂 ${escapeHtml(formatDay(member.birthday))}` : 'No birthday'}${member.wedding ? ` · 💍 ${escapeHtml(formatDay(member.wedding))}` : ''}${member.message ? ' · ✉ message' : ''}</small></span>
       <button type="button" class="link-button" data-edit-member="${escapeHtml(member.id)}">Edit</button>
       <button type="button" class="link-button danger" data-delete-member="${escapeHtml(member.id)}">Delete</button>
     </div>`).join('') || `<p class="hint">${members.length ? 'No member matches.' : 'No members yet. Add them below, or import a spreadsheet.'}</p>`
@@ -76,6 +76,7 @@ function startEdit(member) {
   form.querySelector('[name=memberName]').value = member?.name || ''
   form.querySelector('[name=memberBirthday]').value = member?.birthday ? formatDay(member.birthday) : ''
   form.querySelector('[name=memberWedding]').value = member?.wedding ? formatDay(member.wedding) : ''
+  form.querySelector('[name=memberMessage]').value = member?.message || ''
   renderForm()
   if (member) form.querySelector('[name=memberName]').focus()
 }
@@ -90,7 +91,8 @@ function saveMember() {
   const wedding = parseDay(weddingText)
   if (birthdayText && !birthday) return app.showToast(`“${birthdayText}” is not a date VerseLuma understands. Try 12 March 1960 or 12/03.`)
   if (weddingText && !wedding) return app.showToast(`“${weddingText}” is not a date VerseLuma understands. Try 4 June 2015.`)
-  const entry = { id: editingId || undefined, name, birthday, wedding, photo: newPhoto }
+  const message = form.querySelector('[name=memberMessage]').value.trim()
+  const entry = { id: editingId || undefined, name, birthday, wedding, photo: newPhoto, message }
   setMembers(editingId ? app.state.members.map(member => member.id === editingId ? { ...member, ...entry, id: editingId } : member) : [...app.state.members, entry])
   startEdit(null)
 }
@@ -153,11 +155,12 @@ function buildDialog() {
                 <label class="field"><span class="field-label">Birthday</span><input name="memberBirthday" placeholder="12 March 1960 (year optional)" autocomplete="off"></label>
                 <label class="field"><span class="field-label">Wedding anniversary</span><input name="memberWedding" placeholder="4 June 2015" autocomplete="off"></label>
               </div>
+              <label class="field"><span class="field-label">Personal message <small>(optional — replaces the automatic greeting on their slide)</small></span><input name="memberMessage" maxlength="300" placeholder="Thank you for 30 years in the choir! **God bless you**" autocomplete="off"></label>
             </div>
           </div>
           <div class="row"><button type="button" class="button" data-member-photo>Choose photo…</button><button type="button" class="link-button danger" data-clear-photo hidden>Remove photo</button><span class="spacer"></span><button type="button" class="link-button" data-cancel-edit hidden>Cancel</button><button type="button" class="button accent" data-save-member>Add member</button></div>
         </div>
-        <p class="hint">Excel or Google Sheets: save as <b>CSV</b> with columns <b>Name</b>, <b>Birthday</b> and (optional) <b>Wedding</b>. Dates like 12/03/1960 are read day first.</p>
+        <p class="hint">Excel or Google Sheets: save as <b>CSV</b> with columns <b>Name</b>, <b>Birthday</b> and (optional) <b>Wedding</b> and <b>Message</b>. Dates like 12/03/1960 are read day first.</p>
       </section>
     </div>`
   document.body.append(dialog)
