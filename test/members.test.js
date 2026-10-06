@@ -57,3 +57,18 @@ test('a personal message replaces the automatic greeting', () => {
   const [entry] = upcomingCelebrations([member], { from: new Date(2026, 9, 5), days: 7 })
   assert.equal(celebrantFor(entry).greeting, 'Thank you for 30 years in the choir!')
 })
+
+test('separate birthday and anniversary messages, and a message for everyone', async () => {
+  const { greetingFor } = await import('../src/members.js')
+  const [member] = membersFromCsv(['Name,Birthday,Wedding,Birthday message,Anniversary message', 'Eze,7/10/1956,8/10/2016,Happy birthday Papa,Ten blessed years'].join('\n'))
+  assert.deepEqual([member.message, member.anniversaryMessage], ['Happy birthday Papa', 'Ten blessed years'])
+  assert.deepEqual(member.wedding, { month: 10, day: 8, year: 2016 })
+  const [birthday, anniversary] = upcomingCelebrations([member], { from: new Date(2026, 9, 5), days: 7 })
+  assert.equal(celebrantFor(birthday).greeting, 'Happy birthday Papa')
+  assert.equal(celebrantFor(anniversary).greeting, 'Ten blessed years')
+  const other = celebrantFor(upcomingCelebrations(normalizeMembers([{ name: 'Ada', birthday: '9 Oct' }]), { from: new Date(2026, 9, 5) })[0], 'We celebrate you!')
+  assert.equal(other.greeting, 'We celebrate you!')
+  // Slides already in the service follow the member's latest message.
+  assert.equal(greetingFor(other, { message: 'Updated later' }, 'We celebrate you!'), 'Updated later')
+  assert.equal(greetingFor(other, {}, ''), other.automatic)
+})

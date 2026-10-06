@@ -9,6 +9,7 @@ import { findLook } from '../looks.js'
 import { connectItem, givingItem, pointsItem, scriptureItem, textItem } from '../show-controller.js'
 import { STARTER_TEXT_TEMPLATES, TEXT_FRAMES, TEXT_LAYOUTS, normalizeTextTemplates, plainText } from '../text-format.js'
 import { createStage } from '../stage.js'
+import { greetingFor } from '../members.js'
 import { writeStore } from '../storage.js'
 import { platformIcon, platformInfo, linkText } from '../social-links.js'
 
@@ -27,6 +28,7 @@ export function register(context) {
     currentService: { get: () => currentService, enumerable: true },
     updateService: { get: () => updateService, enumerable: true },
     addToService: { get: () => addToService, enumerable: true },
+    refreshCelebrations: { get: () => () => { for (const entry of currentService().items) if (entry.celebrants?.length) refreshServiceEntry(entry.id) }, enumerable: true },
     itemForEntry: { get: () => itemForEntry, enumerable: true },
     previewServiceItem: { get: () => previewServiceItem, enumerable: true },
     stepService: { get: () => stepService, enumerable: true },
@@ -296,6 +298,11 @@ async function baseItemForEntry(entry) {
   if (entry.type === 'song') {
     const song = app.state.songs.find(item => item.id === entry.songId)
     return song ? app.songItemFor(song, entry) : null
+  }
+  if (entry.type === 'text' && entry.celebrants?.length) {
+    const members = new Map((app.state.members || []).map(member => [member.id, member]))
+    const celebrants = entry.celebrants.map(person => ({ ...person, greeting: greetingFor(person, members.get(person.memberId), entry.everyone) }))
+    return { ...textItem({ ...entry, celebrants }), entry }
   }
   if (entry.type === 'text') return { ...textItem(entry), entry }
   if (entry.type === 'points') return { ...pointsItem(entry), entry }

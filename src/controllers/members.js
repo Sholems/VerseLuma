@@ -1,7 +1,7 @@
 // Members' birthdays and anniversaries: the list, importing it from a spreadsheet, and turning this week's
 // celebrations into greeting slides with one click.
 import { escapeHtml } from '../html.js'
-import { celebrantFor, formatDay, membersFromCsv, normalizeMembers, parseDay, upcomingCelebrations } from '../members.js'
+import { automaticGreeting, celebrantFor, formatDay, membersFromCsv, normalizeMembers, parseDay, personalMessage, upcomingCelebrations } from '../members.js'
 import { TEXT_FRAMES } from '../text-format.js'
 import { textEntry } from '../service.js'
 
@@ -21,7 +21,10 @@ export function register(context) {
 
 function setMembers(list, { save = true } = {}) {
   app.state.members = normalizeMembers(list)
-  if (save) app.saveSettings()
+  if (save) {
+    app.saveSettings()
+    app.refreshCelebrations?.()
+  }
   render()
 }
 
@@ -40,7 +43,7 @@ function render() {
   list.innerHTML = shown.map(member => `
     <div class="member-row">
       <span class="member-photo"${member.photo ? ` style="background-image:url('${photoUrl(member.photo)}')"` : ''}>${member.photo ? '' : escapeHtml(member.name.slice(0, 1))}</span>
-      <span class="member-name"><strong>${escapeHtml(member.name)}</strong><small>${member.birthday ? `🎂 ${escapeHtml(formatDay(member.birthday))}` : 'No birthday'}${member.wedding ? ` · 💍 ${escapeHtml(formatDay(member.wedding))}` : ''}${member.message ? ' · ✉ message' : ''}</small></span>
+      <span class="member-name"><strong>${escapeHtml(member.name)}</strong><small>${member.birthday ? `🎂 ${escapeHtml(formatDay(member.birthday))}` : 'No birthday'}${member.wedding ? ` · 💍 ${escapeHtml(formatDay(member.wedding))}` : ''}${member.message || member.anniversaryMessage ? ' · ✉ message' : ''}</small></span>
       <button type="button" class="link-button" data-edit-member="${escapeHtml(member.id)}">Edit</button>
       <button type="button" class="link-button danger" data-delete-member="${escapeHtml(member.id)}">Delete</button>
     </div>`).join('') || `<p class="hint">${members.length ? 'No member matches.' : 'No members yet. Add them below, or import a spreadsheet.'}</p>`
@@ -51,7 +54,8 @@ function render() {
     <label class="member-row upcoming">
       <input type="checkbox" data-celebrant="${escapeHtml(entry.member.id)}|${entry.kind}" checked>
       <span class="member-photo"${entry.member.photo ? ` style="background-image:url('${photoUrl(entry.member.photo)}')"` : ''}>${entry.member.photo ? '' : escapeHtml(entry.member.name.slice(0, 1))}</span>
-      <span class="member-name"><strong>${entry.kind === 'birthday' ? '🎂' : '💍'} ${escapeHtml(entry.member.name)}</strong><small>${escapeHtml(celebrantFor(entry).day)}${entry.offset === 0 ? ' · today' : ''}${entry.years ? ` · ${entry.years} ${entry.kind === 'birthday' ? 'years old' : 'years married'}` : ''}${entry.milestone ? ' · ⭐ milestone' : ''}</small></span>
+      <span class="member-name"><strong>${entry.kind === 'birthday' ? '🎂' : '💍'} ${escapeHtml(entry.member.name)}</strong><small>${escapeHtml(celebrantFor(entry).day)}${entry.offset === 0 ? ' · today' : ''}${entry.years ? ` · ${entry.years} ${entry.kind === 'birthday' ? 'years old' : 'years married'}` : ''}${entry.milestone ? ' · ⭐ milestone' : ''}</small>
+        <input class="upcoming-message" data-upcoming-message="${escapeHtml(entry.member.id)}|${entry.kind}" value="${escapeHtml(personalMessage(entry.member, entry.kind))}" maxlength="300" placeholder="${escapeHtml(automaticGreeting(entry.kind, entry.years, entry.milestone).replace(/\*\*/g, ''))}"></span>
     </label>`).join('') || '<p class="hint">Nobody celebrates in these days.</p>'
   dialog.querySelector('[data-make-slides]').disabled = !coming.length
   renderForm()
@@ -77,6 +81,7 @@ function startEdit(member) {
   form.querySelector('[name=memberBirthday]').value = member?.birthday ? formatDay(member.birthday) : ''
   form.querySelector('[name=memberWedding]').value = member?.wedding ? formatDay(member.wedding) : ''
   form.querySelector('[name=memberMessage]').value = member?.message || ''
+  form.querySelector('[name=memberAnniversaryMessage]').value = member?.anniversaryMessage || ''
   renderForm()
   if (member) form.querySelector('[name=memberName]').focus()
 }
@@ -92,7 +97,8 @@ function saveMember() {
   if (birthdayText && !birthday) return app.showToast(`“${birthdayText}” is not a date VerseLuma understands. Try 12 March 1960 or 12/03.`)
   if (weddingText && !wedding) return app.showToast(`“${weddingText}” is not a date VerseLuma understands. Try 4 June 2015.`)
   const message = form.querySelector('[name=memberMessage]').value.trim()
-  const entry = { id: editingId || undefined, name, birthday, wedding, photo: newPhoto, message }
+  const anniversaryMessage = form.querySelector('[name=memberAnniversaryMessage]').value.trim()
+  const entry = { id: editingId || undefined, name, birthday, wedding, photo: newPhoto, message, anniversaryMessage }
   setMembers(editingId ? app.state.members.map(member => member.id === editingId ? { ...member, ...entry, id: editingId } : member) : [...app.state.members, entry])
   startEdit(null)
 }
@@ -109,19 +115,42 @@ async function importCsv(file) {
 // One text item with a slide per person, moving on by itself.
 function makeSlides() {
   const chosen = new Set([...dialog.querySelectorAll('[data-celebrant]:checked')].map(box => box.dataset.celebrant))
-  const celebrants = upcoming().filter(entry => chosen.has(`${entry.member.id}|${entry.kind}`)).map(celebrantFor)
+  saveUpcomingMessages()
+  const everyone = dialog.querySelector('[data-everyone-message]').value.trim()
+  const celebrants = upcoming().filter(entry => chosen.has(`${entry.member.id}|${entry.kind}`)).map(entry => celebrantFor(entry, everyone))
   if (!celebrants.length) return app.showToast('Tick at least one person.')
   const frame = dialog.querySelector('[data-celebration-frame]').value
   const advance = Number(dialog.querySelector('[data-celebration-advance]').value)
   const entry = {
     ...textEntry({ title: 'Happy Birthday', body: '# {name}\n{greeting}', layout: 'celebration', frame }),
     celebrants,
+    everyone,
     advance
   }
   entry.title = celebrants.every(person => person.kind === 'anniversary') ? 'Happy Anniversary' : 'Happy Birthday'
   app.addToService(entry)
   dialog.close()
   app.showToast(`Celebration slides added for ${celebrants.length} ${celebrants.length === 1 ? 'person' : 'people'}. Click the item to preview them.`)
+}
+
+// Messages typed under the names in "Celebrating soon" are kept with each member.
+function saveUpcomingMessages() {
+  const typed = new Map([...dialog.querySelectorAll('[data-upcoming-message]')].map(input => [input.dataset.upcomingMessage, input.value.trim()]))
+  let changed = false
+  const next = app.state.members.map(member => {
+    const birthday = typed.get(`${member.id}|birthday`)
+    const anniversary = typed.get(`${member.id}|anniversary`)
+    const update = { ...member }
+    if (birthday !== undefined && birthday !== member.message) { update.message = birthday; changed = true }
+    if (anniversary !== undefined && anniversary !== member.anniversaryMessage) { update.anniversaryMessage = anniversary; changed = true }
+    return update
+  })
+  if (changed) {
+    app.state.members = normalizeMembers(next)
+    app.saveSettings()
+    // Celebration slides already in the service pick up the new messages.
+    app.refreshCelebrations?.()
+  }
 }
 
 function buildDialog() {
@@ -134,12 +163,13 @@ function buildDialog() {
         <h3 class="dialog-section">Celebrating soon</h3>
         <label class="field inline"><span class="field-label">In the next</span><select data-days><option value="7">7 days</option><option value="14">14 days</option><option value="31">month</option></select></label>
         <div class="member-list upcoming-list" data-upcoming></div>
+        <label class="field"><span class="field-label">Message for everyone <small>(optional — used for anyone without their own message)</small></span><input data-everyone-message maxlength="300" placeholder="This month we celebrate you! **God bless you**"></label>
         <div class="lt-grid">
           <label class="field"><span class="field-label">Frame</span><select data-celebration-frame>${TEXT_FRAMES.filter(frame => frame.id !== 'none').map(frame => `<option value="${frame.id}"${frame.id === 'balloons' ? ' selected' : ''}>${escapeHtml(frame.label)}</option>`).join('')}</select></label>
           <label class="field"><span class="field-label">Each person on screen for</span><select data-celebration-advance><option value="0">Until I press →</option><option value="6">6 seconds</option><option value="8" selected>8 seconds</option><option value="10">10 seconds</option><option value="15">15 seconds</option></select></label>
         </div>
         <button type="button" class="button accent" data-make-slides>Add celebration slides to the service</button>
-        <p class="hint">One slide per person, with their photo, name and greeting. Milestone birthdays (18, 21, 25, 30… 70) get a gold number badge.</p>
+        <p class="hint">Type a message under any name to give them their own (saved with the member). One slide per person, with their photo, name and greeting. Milestone birthdays (18, 21, 25, 30… 70) get a gold number badge.</p>
       </section>
       <section class="members-column">
         <h3 class="dialog-section">Members <small data-member-count></small></h3>
@@ -155,12 +185,13 @@ function buildDialog() {
                 <label class="field"><span class="field-label">Birthday</span><input name="memberBirthday" placeholder="12 March 1960 (year optional)" autocomplete="off"></label>
                 <label class="field"><span class="field-label">Wedding anniversary</span><input name="memberWedding" placeholder="4 June 2015" autocomplete="off"></label>
               </div>
-              <label class="field"><span class="field-label">Personal message <small>(optional — replaces the automatic greeting on their slide)</small></span><input name="memberMessage" maxlength="300" placeholder="Thank you for 30 years in the choir! **God bless you**" autocomplete="off"></label>
+              <label class="field"><span class="field-label">Birthday message <small>(optional — replaces the automatic greeting)</small></span><input name="memberMessage" maxlength="300" placeholder="Thank you for 30 years in the choir! **God bless you**" autocomplete="off"></label>
+              <label class="field"><span class="field-label">Anniversary message <small>(optional)</small></span><input name="memberAnniversaryMessage" maxlength="300" placeholder="Your love inspires us all" autocomplete="off"></label>
             </div>
           </div>
           <div class="row"><button type="button" class="button" data-member-photo>Choose photo…</button><button type="button" class="link-button danger" data-clear-photo hidden>Remove photo</button><span class="spacer"></span><button type="button" class="link-button" data-cancel-edit hidden>Cancel</button><button type="button" class="button accent" data-save-member>Add member</button></div>
         </div>
-        <p class="hint">Excel or Google Sheets: save as <b>CSV</b> with columns <b>Name</b>, <b>Birthday</b> and (optional) <b>Wedding</b> and <b>Message</b>. Dates like 12/03/1960 are read day first.</p>
+        <p class="hint">Excel or Google Sheets: save as <b>CSV</b> with columns <b>Name</b>, <b>Birthday</b> and (optional) <b>Wedding</b>, <b>Birthday message</b> and <b>Anniversary message</b>. Dates like 12/03/1960 are read day first.</p>
       </section>
     </div>`
   document.body.append(dialog)
@@ -187,6 +218,9 @@ function buildDialog() {
     }
   })
   dialog.querySelector('[data-member-search]').addEventListener('input', render)
+  dialog.addEventListener('change', event => { if (event.target.matches('[data-upcoming-message]')) saveUpcomingMessages() })
+  // Typing in a message box must not tick or untick the person.
+  dialog.addEventListener('click', event => { if (event.target.matches('[data-upcoming-message]')) event.preventDefault() }, true)
   dialog.querySelector('[data-days]').addEventListener('change', render)
   dialog.querySelector('[data-import-csv]').addEventListener('change', event => {
     const file = event.target.files?.[0]

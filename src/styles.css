@@ -880,3 +880,5 @@ input[type="range"]:disabled { opacity: .35; }
 .field.inline { display: flex; align-items: center; gap: 8px; }
 .file-button { position: relative; cursor: pointer; }
 .members-column > .row input[type=search] { flex: 1; }
+
+.upcoming-message { margin-top: 4px; width: 100%; min-height: 28px; padding: 4px 8px; font-size: 12px; border-radius: 6px; }
