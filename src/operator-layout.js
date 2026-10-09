@@ -79,12 +79,15 @@ export function operatorLayout({ desktop, topbarLogo }) {
             <button id="testAudio" class="button" type="button">Test</button>
           </div>
           <div class="meter-row"><span class="field-label">Level</span><div id="audioMeter" class="audio-meter" role="meter" aria-label="Audio input level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="audioLevel"></i></div><button id="refreshAudio" class="link-button" type="button">Refresh</button></div>
-          ${desktop?.isDesktop ? '<label class="field"><span class="field-label">Recognition engine</span><select id="engine"><option value="vosk">Bible words only (recommended)</option><option value="whisper">Full transcript (slower, less accurate)</option></select></label>' : ''}
+          <div class="row"><button id="soundCheck" class="button" type="button">Sound check (8 s)</button></div>
+          ${desktop?.isDesktop ? `<label class="field"><span class="field-label">Preacher's accent</span><select id="accent"><option value="africa">Nigerian / African English</option><option value="us">American / general English</option></select></label>
+          <label class="field"><span class="field-label">Recognition engine</span><select id="engine"><option value="vosk">Fast — Bible words only</option><option value="both">Fast + accurate (recommended on a Core i5 or better)</option><option value="whisper">Full transcript only (slower)</option></select></label>` : ''}
+          <label class="switch"><input type="checkbox" id="pauseDuringSongs" checked><span></span>Pause voice detection while a song is live</label>
         </details>
 
         <section class="group">
           <label class="field"><span class="field-label">When a passage is detected</span>
-            <select id="autoMode"><option value="confirm">Wait for me to send it live</option><option value="countdown">Send live after 5 seconds</option><option value="automatic">Send live immediately</option></select>
+            <select id="autoMode"><option value="smart">Smart — sure ones go live after 3 seconds (recommended)</option><option value="confirm">Wait for me to send it live</option><option value="countdown">Send live after 5 seconds</option><option value="automatic">Send live immediately</option></select>
           </label>
         </section>
       </div>
@@ -109,6 +112,7 @@ export function operatorLayout({ desktop, topbarLogo }) {
             <div class="heard-card" id="heardCard" hidden role="status" aria-live="polite">
               <span class="heard-mic" aria-hidden="true">🎙</span>
               <span class="heard-text"><small>Heard</small><strong data-heard-ref></strong><span class="confidence" data-heard-score></span><em data-heard-reason></em></span>
+              <span class="heard-alternatives" data-heard-alternatives></span>
               <button type="button" class="button" data-heard-search>Search</button>
               <button type="button" class="button live-button" data-heard-live>Go live <kbd>Enter</kbd></button>
               <button type="button" class="icon-button small" data-heard-dismiss aria-label="Hide">×</button>

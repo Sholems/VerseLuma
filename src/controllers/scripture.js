@@ -163,7 +163,7 @@ function openVersionsDialog() {
   app.ui.versionsDialog.showModal()
 }
 
-function startCountdown() { goLiveCountdown.start() }
+function startCountdown(seconds) { goLiveCountdown.start(seconds) }
 
 function cancelCountdown() {
   goLiveCountdown.cancel()

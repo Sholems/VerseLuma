@@ -1,7 +1,7 @@
 // Voice: listening for Bible references, judging how sure each detection is, handling spoken corrections, and
 // keeping a log of what was heard and what VerseLuma did with it (and why).
 import { createVoiceController } from '../voice-controller.js'
-import { findPassage, loadTranslation } from '../bible.js'
+import { chapterCount, findPassage, loadTranslation, verseCount } from '../bible.js'
 import { escapeHtml } from '../html.js'
 import { IGNORE_BELOW, averageWordConfidence, resolveBook, scoreDetection } from '../voice-confidence.js'
 
@@ -34,6 +34,38 @@ function contextBooks() {
   return books
 }
 
+// "Psalm one twenty one" is heard as Psalm 1:21, which does not exist; read it as Psalm 121.
+function runTogetherChapter(reference) {
+  const { book, chapter, startVerse, endVerse } = reference
+  if (!startVerse || (endVerse && endVerse !== startVerse) || startVerse < 10) return reference
+  const joined = Number(`${chapter}${startVerse}`)
+  if (verseCount(book, chapter, app.state.translation) >= startVerse) return reference
+  if (joined > (chapterCount(book, app.state.translation) || 0)) return reference
+  return { ...reference, chapter: joined, startVerse: null, endVerse: null, reference: `${book} ${joined}` }
+}
+
+// Other likely meanings, for one-click correction on the Heard card: other books that sound the same, and the
+// last different passages heard.
+function alternativesFor(parsed, meta = {}) {
+  const options = []
+  const add = (label, value) => { if (label && label !== parsed.reference && !options.some(option => option.label === label)) options.push({ label, value }) }
+  for (const candidate of meta.candidates || []) {
+    const book = candidate.canonical || candidate.book || candidate
+    if (typeof book === 'string' && book !== parsed.book) add(parsed.reference.replace(parsed.book, book), { ...parsed, book, reference: parsed.reference.replace(parsed.book, book) })
+  }
+  for (const entry of log) if (entry.parsed && entry.outcome !== 'rejected') add(entry.reference, entry.parsed)
+  return options.slice(0, 3)
+}
+
+// The accuracy report: what voice detection did in this session.
+export function voiceReport(entries = log) {
+  const shown = entries.filter(entry => ['live', 'preview', 'held'].includes(entry.outcome))
+  const corrected = entries.filter(entry => entry.corrected).length
+  const ignored = entries.filter(entry => entry.outcome === 'ignored').length
+  const paused = entries.filter(entry => entry.outcome === 'paused').length
+  return { detected: shown.length, live: entries.filter(entry => entry.outcome === 'live').length, corrected, ignored, paused, accuracy: shown.length ? Math.round(100 * (shown.length - corrected) / shown.length) : null }
+}
+
 function withBook(reference, book) {
   return { ...reference, book, reference: reference.reference.replace(reference.book, book) }
 }
@@ -61,7 +93,7 @@ function record(entry) {
 }
 
 // A detection from the voice controller: judge it, then preview it, send it live, or hold it back.
-async function handleDetection(found, { source, words = null, text = '' }) {
+async function handleDetection(found, { source, words = null, text = '', engine = 'vosk' }) {
   if (!found) return false
   if (found.waiting) {
     if (source === 'final') record({ heard: text, reference: found.heard, outcome: 'waiting', why: 'Heard a chapter; waiting to see if a verse follows.' })
@@ -76,13 +108,14 @@ async function handleDetection(found, { source, words = null, text = '' }) {
     if (resolvedBook.book !== reference.book) reference = withBook(reference, resolvedBook.book)
   }
   await loadTranslation(app.state.translation).catch(() => {})
+  reference = runTogetherChapter(reference)
   const { parsed, passage } = findPassage(reference, app.state.translation)
   const key = parsed.reference
   // Partial speech repeats itself many times; only a finished phrase that repeats counts as "heard twice".
   const repeated = source === 'final' && log.some(entry => entry.key === key && entry.source === 'final' && Date.now() - entry.time < REPEAT_MS)
   if (!correction && key === app.previewReference()) return false
   const confidence = scoreDetection({ reference: parsed, meta, source, wordConfidence: averageWordConfidence(words, heardReference || meta.heard), context, correction, repeated, relative, resolvedBook })
-  const base = { heard: text, reference: parsed.reference, parsed, key, book: parsed.book, confidence, source }
+  const base = { heard: text, reference: parsed.reference, parsed, key, book: parsed.book, confidence, source, engine, alternatives: alternativesFor(parsed, meta) }
 
   if (!passage.length) {
     record({ ...base, outcome: 'rejected', why: `${parsed.reference} is not in ${translationName()}.` })
@@ -96,14 +129,15 @@ async function handleDetection(found, { source, words = null, text = '' }) {
   const result = app.showVoiceDetection(parsed, { confidence, correction, sinceAutoLive: Date.now() - lastAutoLive })
   if (result.live && app.state.autoMode === 'automatic') lastAutoLive = Date.now()
   record({ ...base, outcome: result.live ? 'live' : result.held ? 'held' : 'preview', why: result.why })
-  if (!result.live) showHeardCard(parsed.reference, confidence)
+  if (!result.live) showHeardCard(parsed.reference, confidence, base.alternatives)
   return true
 }
 
 // The "Heard" card over the Preview monitor: what voice detection put on preview, waiting for the operator.
 // It goes away by itself once that passage is live or something else is on preview.
 let heardReference = ''
-function showHeardCard(reference, confidence) {
+let heardAlternatives = []
+function showHeardCard(reference, confidence, alternatives = []) {
   const card = app.$('#heardCard')
   if (!card) return
   heardReference = reference
@@ -116,6 +150,9 @@ function showHeardCard(reference, confidence) {
     reason.textContent = confidence.reasons.slice(0, 2).join(' · ')
     reason.title = confidence.reasons.join('\n')
   }
+  heardAlternatives = alternatives
+  const box = card.querySelector('[data-heard-alternatives]')
+  if (box) box.innerHTML = alternatives.length ? `<small>Or:</small>${alternatives.map((option, index) => `<button type="button" class="link-button" data-heard-alt="${index}">${escapeHtml(option.label)}</button>`).join('')}` : ''
   card.hidden = false
   card.classList.remove('arrive')
   void card.offsetWidth
@@ -132,7 +169,19 @@ function watchHeardCard() {
   const card = app.$('#heardCard')
   if (!card) return
   card.addEventListener('click', event => {
+    const alt = event.target.closest('[data-heard-alt]')
+    if (alt) {
+      const option = heardAlternatives[Number(alt.dataset.heardAlt)]
+      // The operator chose another passage: count the detection as corrected, for the accuracy report.
+      const entry = log.find(item => item.reference === heardReference)
+      if (entry) entry.corrected = true
+      if (option?.value) app.showDetected(option.value)
+      hideHeardCard()
+      return
+    }
     if (event.target.closest('[data-heard-search]')) {
+      const entry = log.find(item => item.reference === heardReference)
+      if (entry) entry.corrected = true
       app.scripture?.focusSearch?.(heardReference)
       hideHeardCard()
       return
@@ -167,9 +216,18 @@ function logText() {
   ].filter(Boolean).join(' · ')).join('\n')
 }
 
+function reportText() {
+  const report = voiceReport()
+  if (!report.detected && !report.ignored) return ''
+  return `This session: ${report.detected} passage${report.detected === 1 ? '' : 's'} detected · ${report.live} sent live · ${report.corrected} corrected by you · ${report.ignored} ignored as unsure${report.paused ? ` · ${report.paused} skipped during songs` : ''}${report.accuracy !== null ? ` · about ${report.accuracy}% right first time` : ''}`
+}
+
 function openLogDialog() {
   const dialog = app.ui.voiceLogDialog
-  dialog.querySelector('[data-voice-log-text]').textContent = logText() || 'Nothing has been detected yet. Start listening, then speak a Bible reference.'
+  const summary = reportText()
+  dialog.querySelector('[data-voice-log-text]').textContent = (summary ? `${summary}
+
+` : '') + (logText() || 'Nothing has been detected yet. Start listening, then speak a Bible reference.')
   dialog.showModal()
 }
 

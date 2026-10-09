@@ -4,7 +4,7 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 
-const MODEL_NAME = 'ggml-tiny.en-q5_1.bin'
+const MODELS = { tiny: { file: 'ggml-tiny.en-q5_1.bin', label: 'Tiny English Q5', threads: 1 }, base: { file: 'ggml-base.en.bin', label: 'Base English', threads: 2 } }
 const MAX_AUDIO_BYTES = 2 * 1024 * 1024
 
 function getWhisperDirectory({ isPackaged, resourcesPath, appPath }) {
@@ -54,11 +54,19 @@ class OfflineSpeechService {
   constructor(options) {
     this.directory = getWhisperDirectory(options)
     this.executable = path.join(this.directory, 'whisper-cli.exe')
-    this.model = path.join(this.directory, MODEL_NAME)
+    this.setModel('tiny')
     this.tempDirectory = path.join(os.tmpdir(), 'verseluma')
     this.queue = Promise.resolve()
     this.activeProcess = null
     this.lastError = ''
+  }
+
+  // 'tiny' is quickest; 'base' is noticeably more accurate and needs a Core i5 or better.
+  setModel(name) {
+    const choice = MODELS[name] ? name : 'tiny'
+    this.modelName = choice
+    this.model = path.join(this.directory, MODELS[choice].file)
+    return choice
   }
 
   async start() {
@@ -67,7 +75,7 @@ class OfflineSpeechService {
     return {
       available,
       engine: 'Whisper.cpp',
-      model: 'Tiny English Q5',
+      model: MODELS[this.modelName].label,
       error: this.lastError || null
     }
   }
@@ -93,7 +101,7 @@ class OfflineSpeechService {
 
     // Measured on a dual-core i5 laptop: 1 thread ~3s, 2 threads ~3-4s, 4 threads ~13-17s per segment.
     // Extra threads fight the operator window for CPU, so keep a single thread.
-    const threads = 1
+    const threads = MODELS[this.modelName].threads
     const args = [
       '--model', this.model,
       '--file', audioPath,
@@ -130,7 +138,8 @@ class OfflineSpeechService {
 }
 
 module.exports = {
-  MODEL_NAME,
+  MODEL_NAME: MODELS.tiny.file,
+  MODELS,
   OfflineSpeechService,
   getWhisperDirectory,
   toAudioBuffer,

@@ -3,6 +3,15 @@ import { getSpokenVocabulary } from './reference-parser.js'
 
 export const VOSK_MODEL_NAME = 'vosk-model-small-en-us-0.15'
 export const VOSK_MODEL_URL = `vosk-model://models/${VOSK_MODEL_NAME}.tar.gz`
+// Speech models by accent. The Indian-English model is trained on speech much closer to Nigerian and West African
+// English than the American one, so it is offered for African preachers.
+export const VOSK_MODELS = {
+  us: { label: 'American / general English', name: VOSK_MODEL_NAME },
+  africa: { label: 'Nigerian / African English', name: 'vosk-model-small-en-in-0.4' }
+}
+export function voskModelUrl(accent) {
+  return `vosk-model://models/${(VOSK_MODELS[accent] || VOSK_MODELS.us).name}.tar.gz`
+}
 const MODEL_LOAD_TIMEOUT_MS = 120_000
 
 // Everyday sermon words give Vosk something to match ordinary speech to, so "went to" stays "went to"
@@ -52,11 +61,11 @@ export class InputGain {
   }
 }
 
-let modelPromise = null
+const modelPromises = new Map()
 
 export function loadVoskModel(url = VOSK_MODEL_URL, { ModelClass = Model, timeoutMs = MODEL_LOAD_TIMEOUT_MS } = {}) {
-  if (modelPromise) return modelPromise
-  modelPromise = new Promise((resolve, reject) => {
+  if (modelPromises.has(url)) return modelPromises.get(url)
+  const modelPromise = new Promise((resolve, reject) => {
     const model = new ModelClass(url, -1)
     const fail = error => {
       clearTimeout(timer)
@@ -71,7 +80,8 @@ export function loadVoskModel(url = VOSK_MODEL_URL, { ModelClass = Model, timeou
     })
     model.on('error', message => fail(message.error))
   })
-  modelPromise.catch(() => { modelPromise = null })
+  modelPromises.set(url, modelPromise)
+  modelPromise.catch(() => { modelPromises.delete(url) })
   return modelPromise
 }
 

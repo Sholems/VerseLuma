@@ -1,13 +1,13 @@
 // [canonical name, chapter count, spoken/written aliases]
 const BOOK_DATA = [
   ['Genesis', 50, ['genesis', 'gen']], ['Exodus', 40, ['exodus', 'ex']], ['Leviticus', 27, ['leviticus', 'lev']],
-  ['Numbers', 36, ['numbers', 'num']], ['Deuteronomy', 34, ['deuteronomy', 'deut']], ['Joshua', 24, ['joshua', 'josh']],
+  ['Numbers', 36, ['numbers', 'num']], ['Deuteronomy', 34, ['deuteronomy', 'deut', 'deutoronomy', 'deuteronomi']], ['Joshua', 24, ['joshua', 'josh']],
   ['Judges', 21, ['judges', 'judg']], ['Ruth', 4, ['ruth']], ['1 Samuel', 31, ['1 samuel', 'first samuel']],
   ['2 Samuel', 24, ['2 samuel', 'second samuel']], ['1 Kings', 22, ['1 kings', 'first kings']],
   ['2 Kings', 25, ['2 kings', 'second kings']], ['1 Chronicles', 29, ['1 chronicles', 'first chronicles']],
   ['2 Chronicles', 36, ['2 chronicles', 'second chronicles']], ['Ezra', 10, ['ezra']], ['Nehemiah', 13, ['nehemiah']],
   ['Esther', 10, ['esther']], ['Job', 42, ['job']], ['Psalms', 150, ['psalms', 'psalm']],
-  ['Proverbs', 31, ['proverbs', 'proverb', 'prov']], ['Ecclesiastes', 12, ['ecclesiastes']],
+  ['Proverbs', 31, ['proverbs', 'proverb', 'prov']], ['Ecclesiastes', 12, ['ecclesiastes', 'ecclesiastics']],
   ['Song of Solomon', 8, ['song of solomon', 'songs of solomon', 'song of songs', 'solomons song', 'song solomon', 'songs solomon', 'song songs']],
   ['Isaiah', 66, ['isaiah']], ['Jeremiah', 52, ['jeremiah']], ['Lamentations', 5, ['lamentations']],
   ['Ezekiel', 48, ['ezekiel']], ['Daniel', 12, ['daniel']], ['Hosea', 14, ['hosea']], ['Joel', 3, ['joel']],
@@ -42,7 +42,7 @@ const SOUND_ALIKES = {
 }
 
 // Abbreviations and misspellings that only make sense in typed searches.
-const TYPED_ONLY_ALIASES = new Set(['gen', 'ex', 'lev', 'num', 'deut', 'josh', 'judg', 'prov', 'matt', 'phillipians', 'philipians', 'solomons song'])
+const TYPED_ONLY_ALIASES = new Set(['gen', 'ex', 'lev', 'num', 'deut', 'josh', 'judg', 'prov', 'matt', 'phillipians', 'philipians', 'solomons song', 'deutoronomy', 'deuteronomi', 'ecclesiastics'])
 
 const BOOKS = BOOK_DATA.map(([canonical, , aliases]) => [canonical, aliases])
 const MAX_VERSE = 176
@@ -253,7 +253,8 @@ export function canExtendReference(word, previousWord) {
 }
 
 // Words that introduce a spoken jump such as "go back to verse four" or "read verse four".
-const RELATIVE_LEAD_WORDS = new Set(['to', 'at', 'read', 'from', 'see'])
+// Words before "verse" that mean the same chapter: "look at verse twenty", "same chapter verse five", "and verse six".
+const RELATIVE_LEAD_WORDS = new Set(['to', 'at', 'read', 'from', 'see', 'chapter', 'and', 'also', 'then', 'down', 'in', 'now', 'skip', 'unto'])
 
 // With requireLead, a bare "verse four" is ignored: in live speech it is often a misheard phrase.
 export function findRelativeVersesInTokens(tokens, current, { requireLead = false } = {}) {

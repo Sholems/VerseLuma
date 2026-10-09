@@ -135,7 +135,7 @@ const state = {
   previewEntryId: null,
   liveEntryId: null,
   mediaBackgrounds: [],
-  autoMode: localStorage.getItem('spoken-word-auto') || 'confirm',
+  autoMode: localStorage.getItem('spoken-word-auto') || 'smart',
   branding: readBranding(),
   projectorOpen: false,
   alert: null,
@@ -185,7 +185,7 @@ const ui = {
   audioInput: $('#audioInput'), audioStatus: $('#audioStatus'), audioLevel: $('#audioLevel'), audioLevelMini: $('#audioLevelMini'),
   audioMeter: $('#audioMeter'), testAudio: $('#testAudio'), refreshAudio: $('#refreshAudio'),
   slideStrip: $('#slideStrip'), outputStatus: $('#outputStatus'), projectorDot: $('#projectorDot'),
-  engine: $('#engine'), shortcutsDialog: $('#shortcutsDialog'), versionsDialog: $('#versionsDialog'), alertDialog: $('#alertDialog'), countdownDialog: $('#countdownDialog'), loopDialog: $('#loopDialog'), summaryDialog: $('#summaryDialog'), phoneDialog: $('#phoneDialog'),
+  engine: $('#engine'), accent: $('#accent'), soundCheck: $('#soundCheck'), shortcutsDialog: $('#shortcutsDialog'), versionsDialog: $('#versionsDialog'), alertDialog: $('#alertDialog'), countdownDialog: $('#countdownDialog'), loopDialog: $('#loopDialog'), summaryDialog: $('#summaryDialog'), phoneDialog: $('#phoneDialog'),
   choiceDialog: $('#choiceDialog'), arrangementDialog: $('#arrangementDialog'), printDialog: $('#printDialog'), usageDialog: $('#usageDialog'),
   stageDialog: $('#stageDialog'), screensDialog: $('#screensDialog'), songDialog: $('#songDialog'), textDialog: $('#textDialog'), migrationDialog: $('#migrationDialog'), inputDialog: $('#inputDialog'), conferenceDialog: $('#conferenceDialog'), voiceLogDialog: $('#voiceLogDialog'), itemOptionsDialog: $('#itemOptionsDialog'), addToService: $('#addToService')
 }
@@ -414,6 +414,8 @@ function refreshShow(change) {
     for (const button of document.querySelectorAll('.mode-button')) button.classList.toggle('active', button.dataset.mode === show.mode)
     $('#previousSlide').disabled = !show.live || show.live.index === 0
     $('#nextSlide').disabled = !show.live || (show.live.kind !== 'scripture' && show.live.index >= show.live.slides.length - 1)
+    // Voice detection rests while a song is on the projector (Design option, on by default).
+    app.voice?.setPaused?.(show.mode === 'content' && show.live?.kind === 'song' && $('#pauseDuringSongs')?.checked !== false)
     // Slides that move on by themselves (celebrations): after their time, the next one; the last one stays.
     clearTimeout(advanceTimer)
     if (show.mode === 'content' && liveSlide?.advance && show.live.index < show.live.slides.length - 1) {
@@ -439,6 +441,7 @@ function showDetected(found, translation = state.translation) {
   show.setScripture(parsed, passage, translation)
   if (state.autoMode === 'automatic') goLive()
   if (state.autoMode === 'countdown') app.startCountdown()
+  if (state.autoMode === 'smart') app.startCountdown(3)
   return true
 }
 
@@ -463,7 +466,7 @@ function showVoiceDetection(found, { confidence, correction = false, sinceAutoLi
     goLive()
     return { live: true, held: false, why: `Sure (${confidence.score}%), so it went straight to the projector.` }
   }
-  app.startCountdown()
+  app.startCountdown(state.autoMode === 'smart' ? 3 : undefined)
   return { live: false, held: false, why: 'Going live after the countdown.' }
 }
 

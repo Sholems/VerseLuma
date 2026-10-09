@@ -1,6 +1,6 @@
 {
   "name": "verseluma",
-  "version": "0.12.6",
+  "version": "0.12.7",
   "private": true,
   "description": "Voice-assisted Bible scripture presentation for live church services",
   "author": "VerseLuma",
@@ -69,6 +69,7 @@
         "to": "vosk",
         "filter": [
           "vosk-model-small-en-us-0.15.tar.gz",
+          "vosk-model-small-en-in-0.4.tar.gz",
           "LICENSE*"
         ]
       },

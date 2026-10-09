@@ -14,9 +14,9 @@ export function createGoLiveCountdown({
     remaining = 0
   }
 
-  const start = () => {
+  const start = (length = seconds) => {
     cancel()
-    remaining = seconds
+    remaining = length
     onTick(remaining)
     timer = setIntervalFn(() => {
       if (timer === null) return

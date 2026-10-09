@@ -883,6 +883,10 @@ app.whenReady().then(() => {
     if (event.sender !== operatorWindow?.webContents) throw new Error('Speech status is only available to the operator window.')
     return speechService.start()
   })
+  ipcMain.handle('speech:model', (event, name) => {
+    if (!fromOperator(event)) throw new Error('Speech recognition is managed from the operator window.')
+    return speechService.setModel(String(name || 'tiny'))
+  })
   ipcMain.handle('speech:transcribe', (event, audio) => {
     if (event.sender !== operatorWindow?.webContents) throw new Error('Transcription is only available to the operator window.')
     return speechService.transcribe(audio)

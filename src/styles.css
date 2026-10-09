@@ -882,3 +882,8 @@ input[type="range"]:disabled { opacity: .35; }
 .members-column > .row input[type=search] { flex: 1; }
 
 .upcoming-message { margin-top: 4px; width: 100%; min-height: 28px; padding: 4px 8px; font-size: 12px; border-radius: 6px; }
+.heard-alternatives { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; }
+.heard-alternatives small { color: var(--faint); }
+.listen-badge.paused, #listenBadge.paused { background: rgba(227,170,62,.18); color: var(--accent-strong); }
+#audioStatus[data-verdict="good"] { color: #7be3a8; }
+#audioStatus[data-verdict="quiet"], #audioStatus[data-verdict="noisy"], #audioStatus[data-verdict="loud"], #audioStatus[data-verdict="silent"] { color: var(--accent-strong); }

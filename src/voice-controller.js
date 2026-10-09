@@ -6,7 +6,26 @@ import {
 } from './audio-input.js'
 import { OfflineRecognitionController } from './offline-recognition.js'
 import { TranscriptDetector, findCompleteDetection, findSettledDetection } from './transcript-detector.js'
-import { VoskRecognitionController, loadVoskModel } from './vosk-recognition.js'
+import { VoskRecognitionController, loadVoskModel, voskModelUrl } from './vosk-recognition.js'
+
+// The engines: Vosk alone (instant), Whisper alone (full transcript), or both — Vosk shows the passage at once and
+// Whisper's more accurate hearing confirms or corrects it a moment later.
+const ENGINES = ['vosk', 'both', 'whisper']
+
+// A sound check: listen for a few seconds and judge the level, noise and clipping.
+export function judgeSoundCheck(levels) {
+  if (!levels.length) return { verdict: 'none', message: 'No sound reached VerseLuma. Check the input and the cable.' }
+  const sorted = [...levels].sort((a, b) => a - b)
+  const at = share => sorted[Math.min(sorted.length - 1, Math.floor(share * sorted.length))]
+  const floor = at(0.1)
+  const speech = at(0.85)
+  const peak = sorted.at(-1)
+  if (peak < 0.04) return { verdict: 'silent', message: 'Almost no sound. Is the right input chosen, and is the mixer sending to it?' }
+  if (peak > 0.97 && at(0.95) > 0.9) return { verdict: 'loud', message: 'Too loud — the sound is distorting. Turn the input or mixer send down a little.' }
+  if (speech < 0.12) return { verdict: 'quiet', message: 'Too quiet. Move the microphone closer, raise the input level, or use the mixer\'s aux output.' }
+  if (floor > speech * 0.6) return { verdict: 'noisy', message: 'Lots of background noise compared with the voice. A feed from the sound desk works far better than the laptop microphone.' }
+  return { verdict: 'good', message: 'Good — a clear voice with little background noise.' }
+}
 
 const escapeHtml = value => String(value).replace(/[&<>"']/g, character => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -42,7 +61,9 @@ export function createVoiceController({
     starting: false,
     recognition: null,
     speech: null,
-    engine: storage.getItem('spoken-word-engine') === 'whisper' ? 'whisper' : 'vosk',
+    engine: ENGINES.includes(storage.getItem('spoken-word-engine')) ? storage.getItem('spoken-word-engine') : 'vosk',
+    accent: storage.getItem('spoken-word-accent') === 'africa' ? 'africa' : 'us',
+    paused: false,
     detector: new TranscriptDetector(),
     transcript: '',
     audio: new AudioInputMonitor({ mediaDevices, storage }),
@@ -59,13 +80,15 @@ export function createVoiceController({
   }
 
   function showPartialReference(found, text, source) {
+    if (state.paused) return
     if (found?.reference && normalizeReference(found.reference) !== getPreviewReference()) submitDetection(found, { source, text })
   }
 
-  function detect(text, words = null) {
+  function detect(text, words = null, engine = 'vosk') {
+    if (state.paused) return false
     const found = state.detector.pushDetailed(text, getCurrentPassage())
     if (!found) return false
-    return submitDetection(found, { source: 'final', words, text })
+    return submitDetection(found, { source: 'final', words, text, engine })
   }
 
   function setupBrowserRecognition() {
@@ -110,6 +133,7 @@ export function createVoiceController({
   async function setupVoskRecognition() {
     ui.transcript.textContent = 'Loading the offline speech model…'
     const controller = new VoskRecognitionController({
+      modelUrl: voskModelUrl(state.accent),
       onTranscript: (text, words) => {
         clearPartialTimer()
         state.partialText = ''
@@ -136,18 +160,23 @@ export function createVoiceController({
     return controller
   }
 
-  async function setupWhisperRecognition() {
+  async function setupWhisperRecognition({ confirming = false } = {}) {
+    // Alongside Vosk, Whisper uses its more accurate base model and does not write over Vosk's transcript.
+    await desktop.setSpeechModel?.(confirming ? 'base' : 'tiny').catch(() => {})
     const status = await desktop.getSpeechEngineStatus()
     if (!status?.available) throw new Error(status?.error || 'Offline speech recognition is unavailable.')
     const controller = new OfflineRecognitionController({
       transcribe: audio => desktop.transcribeAudio(audio),
+      ...(confirming ? { segmentSeconds: 5, overlapSeconds: 1.5 } : {}),
       onTranscript: text => {
-        state.transcript = `${state.transcript} ${text}`.trim().slice(-700)
-        ui.transcript.textContent = state.transcript
-        detect(text)
+        if (!confirming) {
+          state.transcript = `${state.transcript} ${text}`.trim().slice(-700)
+          ui.transcript.textContent = state.transcript
+        }
+        detect(text, null, 'whisper')
       },
       onStatus: statusName => {
-        if (state.listening) ui.listenBadge.textContent = statusName === 'processing' ? 'Transcribing' : 'Listening'
+        if (state.listening && !confirming) ui.listenBadge.textContent = statusName === 'processing' ? 'Transcribing' : 'Listening'
       },
       onError: stopWithError
     })
@@ -158,6 +187,7 @@ export function createVoiceController({
   function setListening(active, message = '') {
     state.listening = active
     if (ui.engine) ui.engine.disabled = active
+    if (ui.accent) ui.accent.disabled = active
     ui.listenButton.classList.toggle('active', active)
     ui.listenBadge.textContent = active ? 'Listening' : 'Stopped'
     ui.listenBadge.classList.toggle('on', active)
@@ -290,7 +320,11 @@ export function createVoiceController({
     try {
       if (state.audioPurpose === 'test') await stopAudioInput()
       if (desktop?.isDesktop) {
-        state.speech = state.engine === 'vosk' ? await setupVoskRecognition() : await setupWhisperRecognition()
+        if (state.engine === 'both') {
+          const engines = [await setupVoskRecognition()]
+          try { engines.push(await setupWhisperRecognition({ confirming: true })) } catch {}
+          state.speech = { append: (samples, rate) => engines.forEach(engine => engine.append(samples, rate)), stop: () => engines.forEach(engine => engine.stop()) }
+        } else state.speech = state.engine === 'vosk' ? await setupVoskRecognition() : await setupWhisperRecognition()
       } else {
         if (!state.recognition) state.recognition = setupBrowserRecognition()
         if (!state.recognition) {
@@ -327,8 +361,8 @@ export function createVoiceController({
   function checkSpeechEngine() {
     if (!desktop?.isDesktop) return
     const label = ui.listenButton.querySelector('small')
-    const ready = state.engine === 'vosk'
-      ? loadVoskModel().then(() => true)
+    const ready = state.engine !== 'whisper'
+      ? loadVoskModel(voskModelUrl(state.accent)).then(() => true)
       : desktop.getSpeechEngineStatus().then(status => status.available)
     label.textContent = 'Loading offline voice recognition…'
     ready.then(available => {
@@ -336,8 +370,48 @@ export function createVoiceController({
     }).catch(() => { label.textContent = 'Offline voice recognition unavailable' })
   }
 
+  // Sound check: eight seconds of the chosen input, then a verdict and a tip.
+  async function soundCheck() {
+    if (state.listening || state.audioPurpose === 'test') return
+    const levels = []
+    const original = setAudioLevel
+    if (!await connectAudioInput('test')) return
+    ui.audioStatus.textContent = 'Sound check: ask the preacher to speak normally for 8 seconds…'
+    if (ui.soundCheck) ui.soundCheck.disabled = true
+    const timer = setInterval(() => levels.push(Number(ui.audioMeter.getAttribute('aria-valuenow')) / 100), 100)
+    await new Promise(resolve => setTimeout(resolve, 8000))
+    clearInterval(timer)
+    await stopAudioInput()
+    const result = judgeSoundCheck(levels)
+    ui.audioStatus.textContent = result.message
+    ui.audioStatus.dataset.verdict = result.verdict
+    if (ui.soundCheck) ui.soundCheck.disabled = false
+    void original
+    return result
+  }
+
+  // While a song is on the projector, words are not taken for references.
+  function setPaused(paused) {
+    if (state.paused === paused) return
+    state.paused = paused
+    clearPartialTimer()
+    if (state.listening) {
+      ui.listenBadge.textContent = paused ? 'Paused (song)' : 'Listening'
+      ui.listenBadge.classList.toggle('paused', paused)
+    }
+  }
+
   function initialize() {
     if (ui.engine) ui.engine.value = state.engine
+    if (ui.accent) {
+      ui.accent.value = state.accent
+      ui.accent.addEventListener('change', event => {
+        state.accent = event.target.value === 'africa' ? 'africa' : 'us'
+        storage.setItem('spoken-word-accent', state.accent)
+        checkSpeechEngine()
+      })
+    }
+    ui.soundCheck?.addEventListener('click', soundCheck)
     ui.listenButton.addEventListener('click', toggleListening)
     ui.testAudio.addEventListener('click', async () => {
       if (state.listening) return
@@ -377,6 +451,9 @@ export function createVoiceController({
 
   return {
     initialize,
+    setPaused,
+    soundCheck,
+    get paused() { return state.paused },
     get listening() { return state.listening }
   }
 }
