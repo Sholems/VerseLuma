@@ -65,7 +65,7 @@ const storeButton = (label = 'Get it from Microsoft') => STORE_LIVE
   ? `<a class="button store" href="${STORE_URL}" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h8.5v8.5H3zm9.5 0H21v8.5h-8.5zM3 12.5h8.5V21H3zm9.5 0H21V21h-8.5z"/></svg>${label}</a>`
   : `<span class="button store soon" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 3h8.5v8.5H3zm9.5 0H21v8.5h-8.5zM3 12.5h8.5V21H3zm9.5 0H21V21h-8.5z"/></svg>Coming soon to the Microsoft Store</span>`
 
-function layout({ title, description, body, depth, active, wide = false }) {
+function layout({ title, description, body, depth, active, wide = false, canonical = '' }) {
   const up = '../'.repeat(depth)
   const nav = [['', 'Home', 'home'], ['docs/', 'User manual', 'docs'], ['support.html', 'Support', 'support'], ['changelog.html', "What's new", 'changelog'], ['members.html', 'Free backgrounds', 'members'], ['donate.html', 'Give', 'donate']]
   return `<!doctype html>
@@ -77,7 +77,8 @@ function layout({ title, description, body, depth, active, wide = false }) {
   <meta name="description" content="${description || ''}">
   <meta property="og:title" content="${title}">
   <meta property="og:description" content="${description || ''}">
-  <meta property="og:image" content="${up}img/hero-scripture.jpg">
+  <meta property="og:image" content="https://verseluma.com/img/hero-scripture.jpg">
+  <link rel="canonical" href="https://verseluma.com/${canonical || ''}">
   <link rel="icon" href="${up}assets/favicon.png">
   <link rel="stylesheet" href="${up}assets/site.css">
 </head>
@@ -136,7 +137,7 @@ const fill = text => text
 // Top-level pages
 for (const [name, active, wide] of [['index', 'home', true], ['support', 'support'], ['changelog', 'changelog'], ['privacy', ''], ['register', 'register'], ['members', 'members'], ['donate', 'donate']]) {
   const { meta, body } = read(path.join(SRC, `${name}.html`))
-  write(`${name}.html`, layout({ title: meta.title, description: meta.description, body: fill(body), depth: 0, active, wide }))
+  write(`${name}.html`, layout({ title: meta.title, description: meta.description, body: fill(body), depth: 0, active, wide, canonical: name === 'index' ? '' : name }))
 }
 
 // The user manual
@@ -170,5 +171,5 @@ MANUAL.forEach(([slug], index) => {
 ${fill(body).replaceAll('src="img/', 'src="../img/')}
     ${pager}
   </article></div>`
-  write(`docs/${slug}.html`, layout({ title: meta.title, description: meta.description, body: content, depth: 1, active: 'docs' }))
+  write(`docs/${slug}.html`, layout({ title: meta.title, description: meta.description, body: content, depth: 1, active: 'docs', canonical: `docs/${slug}` }))
 })
