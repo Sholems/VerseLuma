@@ -7,12 +7,16 @@ const path = require('node:path')
 const MODELS = {
   tiny: { file: 'ggml-tiny.en-q5_1.bin', label: 'Tiny English Q5', threads: 1, required: true },
   tinyFull: { file: 'ggml-tiny.en.bin', label: 'Tiny English', threads: 1, required: false },
-  base: { file: 'ggml-base.en.bin', label: 'Base English', threads: 2, required: true },
+  base: { file: 'ggml-base.en.bin', label: 'Base English', threads: 2, required: false },
   small: { file: 'ggml-small.en.bin', label: 'Small English', threads: 3, required: false },
   medium: { file: 'ggml-medium.en.bin', label: 'Medium English', threads: 4, required: false },
   largeTurbo: { file: 'ggml-large-v3-turbo.bin', label: 'Large v3 Turbo', threads: 4, required: false }
 }
 const MAX_AUDIO_BYTES = 2 * 1024 * 1024
+// Only Tiny Q5 ships in the installer. The others are downloaded once, when the operator chooses them, from the
+// official whisper.cpp model release, into the app's data folder; after that they work offline.
+const MODEL_SOURCE = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/'
+const DOWNLOAD_MB = { tinyFull: 75, base: 142, small: 466, medium: 1500, largeTurbo: 1600 }
 
 function getWhisperDirectory({ isPackaged, resourcesPath, appPath }) {
   return isPackaged ? path.join(resourcesPath, 'whisper') : path.join(appPath, 'vendor', 'whisper')
@@ -60,6 +64,8 @@ function runProcess(executable, args, options, onSpawn) {
 class OfflineSpeechService {
   constructor(options) {
     this.directory = getWhisperDirectory(options)
+    this.downloadDirectory = options.downloadDirectory || path.join(os.tmpdir(), 'verseluma-models')
+    this.downloads = new Map()
     this.executable = path.join(this.directory, 'whisper-cli.exe')
     this.setModel('tiny')
     this.tempDirectory = path.join(os.tmpdir(), 'verseluma')
@@ -72,13 +78,67 @@ class OfflineSpeechService {
   setModel(name) {
     const choice = MODELS[name] ? name : 'tiny'
     this.modelName = choice
-    this.model = path.join(this.directory, MODELS[choice].file)
+    this.model = this.modelPath(choice)
     return choice
+  }
+
+  // A model shipped with VerseLuma, or one downloaded earlier.
+  modelPath(name) {
+    const file = MODELS[name].file
+    const bundled = path.join(this.directory, file)
+    if (fs.existsSync(bundled)) return bundled
+    return path.join(this.downloadDirectory, file)
+  }
+
+  // Downloads a model once; onProgress({ received, total }). Resolves when it is ready to use.
+  download(name, onProgress = () => {}) {
+    if (!MODELS[name] || !DOWNLOAD_MB[name]) return Promise.reject(new Error('That speech model cannot be downloaded.'))
+    if (this.downloads.has(name)) return this.downloads.get(name)
+    const work = (async () => {
+      const target = path.join(this.downloadDirectory, MODELS[name].file)
+      if (fs.existsSync(target)) return { ready: true, file: target }
+      await fs.promises.mkdir(this.downloadDirectory, { recursive: true })
+      const partial = `${target}.part`
+      const response = await fetch(MODEL_SOURCE + MODELS[name].file)
+      if (!response.ok || !response.body) throw new Error(`The download failed (${response.status}). Check the internet connection and try again.`)
+      const total = Number(response.headers.get('content-length')) || DOWNLOAD_MB[name] * 1024 * 1024
+      const file = fs.createWriteStream(partial)
+      let received = 0
+      let lastReport = 0
+      try {
+        for await (const chunk of response.body) {
+          received += chunk.length
+          if (!file.write(chunk)) await new Promise(resolve => file.once('drain', resolve))
+          if (Date.now() - lastReport > 400) { lastReport = Date.now(); onProgress({ received, total }) }
+        }
+        await new Promise((resolve, reject) => file.end(error => error ? reject(error) : resolve()))
+      } catch (error) {
+        file.destroy()
+        await fs.promises.rm(partial, { force: true })
+        throw new Error(`The download stopped: ${error.message}`)
+      }
+      // A whisper.cpp model starts with the bytes "lmgg".
+      const handle = await fs.promises.open(partial, 'r')
+      const head = Buffer.alloc(4)
+      await handle.read(head, 0, 4, 0)
+      await handle.close()
+      if (received < 1024 * 1024 || head.toString('ascii') !== 'lmgg') {
+        await fs.promises.rm(partial, { force: true })
+        throw new Error('The downloaded file is not a speech model. Try again later.')
+      }
+      await fs.promises.rename(partial, target)
+      onProgress({ received, total: received })
+      if (name === this.modelName) this.model = target
+      return { ready: true, file: target }
+    })()
+    this.downloads.set(name, work)
+    work.finally(() => this.downloads.delete(name)).catch(() => {})
+    return work
   }
 
   async start(name = this.modelName) {
     const modelName = MODELS[name] ? name : this.modelName
-    const modelPath = path.join(this.directory, MODELS[modelName].file)
+    const modelPath = this.modelPath(modelName)
     const executableAvailable = fs.existsSync(this.executable)
     const modelAvailable = fs.existsSync(modelPath)
     const available = executableAvailable && modelAvailable
@@ -91,7 +151,7 @@ class OfflineSpeechService {
       const model = MODELS[modelName]
       error = !executableAvailable || model.required !== false
         ? `Offline speech files are missing (${missing.join(', ')}). Reinstall VerseLuma.`
-        : `${model.label} is not installed (${model.file}). Choose the recommended Balanced voice engine, or install that optional model.`
+        : `${model.label} needs a one-time download (about ${DOWNLOAD_MB[modelName] >= 1000 ? `${(DOWNLOAD_MB[modelName] / 1000).toFixed(1)} GB` : `${DOWNLOAD_MB[modelName]} MB`}).`
     }
     if (!available && modelName === this.modelName) this.lastError = error
     return {
@@ -100,6 +160,8 @@ class OfflineSpeechService {
       model: MODELS[modelName].label,
       modelKey: modelName,
       modelFile: MODELS[modelName].file,
+      downloadable: !modelAvailable && executableAvailable && Boolean(DOWNLOAD_MB[modelName]),
+      downloadMb: DOWNLOAD_MB[modelName] || 0,
       error
     }
   }

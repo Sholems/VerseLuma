@@ -91,6 +91,7 @@ export function operatorLayout({ desktop, topbarLogo }) {
           <div class="row"><button id="soundCheck" class="button" type="button">Sound check (8 s)</button></div>
           ${desktop?.isDesktop ? `<label class="field"><span class="field-label">Preacher's accent</span><select id="accent"><option value="africa">African English support (India-trained model)</option><option value="us">American / general English</option></select></label>
           <label class="field"><span class="field-label">Recognition engine</span><select id="engine">${voiceEngineOptions()}</select></label>
+          <button id="downloadModel" class="button" type="button" hidden>Download</button>
           <div id="deepgramSettings" class="voice-provider-settings" hidden>
             <label class="field"><span class="field-label">Deepgram API key</span><input id="deepgramKey" type="password" placeholder="Paste your Deepgram key" autocomplete="off"></label>
             <label class="field"><span class="field-label">Deepgram model</span><select id="deepgramModel">${deepgramModelOptions()}</select></label>

@@ -7,6 +7,12 @@ contextBridge.exposeInMainWorld('spokenWordDesktop', {
   storeUpdate: step => ipcRenderer.invoke('updates:store', step),
   openExternal: url => ipcRenderer.invoke('app:open-external', url),
   getSpeechEngineStatus: model => ipcRenderer.invoke('speech:status', model),
+  downloadSpeechModel: name => ipcRenderer.invoke('speech:download', name),
+  onSpeechDownloadProgress: callback => {
+    const listener = (_event, progress) => callback(progress)
+    ipcRenderer.on('speech:download-progress', listener)
+    return () => ipcRenderer.removeListener('speech:download-progress', listener)
+  },
   transcribeAudio: audio => ipcRenderer.invoke('speech:transcribe', audio),
   setSpeechModel: name => ipcRenderer.invoke('speech:model', name),
   openOutput: displayId => ipcRenderer.invoke('presenter:open-output', displayId),

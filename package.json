@@ -11,7 +11,7 @@
     "desktop": "npm run build && electron .",
     "build": "vite build",
     "validate:speech-resources": "node scripts/validate-speech-resources.cjs",
-    "installer-assets": "node scripts/build-installer-assets.mjs",
+    "installer-assets": "electron scripts/build-installer-art.cjs",
     "build:desktop": "npm run installer-assets && npm run validate:speech-resources && npm run build && electron-builder --win --config.npmRebuild=false",
     "preview": "vite preview --host 0.0.0.0",
     "test": "node --test",
@@ -63,11 +63,6 @@
           "*.dll",
           "whisper-cli.exe",
           "ggml-tiny.en-q5_1.bin",
-          "ggml-tiny.en.bin",
-          "ggml-base.en.bin",
-          "ggml-small.en.bin",
-          "ggml-medium.en.bin",
-          "ggml-large-v3-turbo.bin",
           "LICENSES.txt"
         ]
       },
@@ -98,12 +93,20 @@
     "nsis": {
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
-      "createDesktopShortcut": "always",
+      "createDesktopShortcut": false,
       "createStartMenuShortcut": true,
       "shortcutName": "VerseLuma",
       "installerSidebar": "build/installerSidebar.bmp",
       "installerHeader": "build/installerHeader.bmp",
-      "runAfterFinish": true
+      "runAfterFinish": true,
+      "include": "build/installer.nsh",
+      "installerIcon": "build/icon.ico",
+      "uninstallerIcon": "build/icon.ico",
+      "installerHeaderIcon": "build/icon.ico",
+      "uninstallerSidebar": "build/uninstallerSidebar.bmp",
+      "perMachine": false,
+      "menuCategory": false,
+      "uninstallDisplayName": "VerseLuma"
     },
     "asarUnpack": [
       "node_modules/grandi/**",
@@ -129,7 +132,12 @@
       "artifactName": "VerseLuma-${version}-Store.${ext}",
       "minVersion": "10.0.17763.0",
       "maxVersionTested": "10.0.26100.0"
-    }
+    },
+    "electronLanguages": [
+      "en-US",
+      "en-GB"
+    ],
+    "compression": "maximum"
   },
   "dependencies": {
     "grandi": "2.0.2"

@@ -34,7 +34,8 @@ test('reports requested model availability without mutating the selected model',
   const base = await service.start('base')
   assert.equal(base.available, false)
   assert.equal(base.modelKey, 'base')
-  assert.match(base.error, /ggml-base\.en\.bin/)
+  assert.match(base.error, /Base English needs a one-time download/)
+  assert.equal(base.downloadable, true)
   assert.equal((await service.start()).modelKey, 'tiny')
 
   fs.rmSync(appPath, { recursive: true, force: true })
@@ -47,18 +48,30 @@ test('explains missing optional Whisper models without asking for reinstall', as
   const medium = await service.start('medium')
   assert.equal(medium.available, false)
   assert.equal(medium.modelKey, 'medium')
-  assert.match(medium.error, /Medium English is not installed/)
+  assert.match(medium.error, /Medium English needs a one-time download \(about 1\.5 GB\)/)
   assert.doesNotMatch(medium.error, /Reinstall/)
 
   fs.rmSync(appPath, { recursive: true, force: true })
 })
 
-test('desktop packages include every offline speech model used by the app', () => {
+test('the installer carries the required model; the others are downloaded on demand', () => {
   const whisperResource = packageJson.build.extraResources.find(resource => resource.to === 'whisper')
   for (const model of Object.values(MODELS)) {
-    assert.ok(whisperResource.filter.includes(model.file), `${model.file} should be copied into packaged builds`)
     if (model.required !== false) {
+      assert.ok(whisperResource.filter.includes(model.file), `${model.file} should be copied into packaged builds`)
       assert.ok(fs.existsSync(path.resolve(import.meta.dirname, '..', 'vendor', 'whisper', model.file)), `${model.file} should exist in vendor/whisper`)
+    } else {
+      assert.ok(!whisperResource.filter.includes(model.file), `${model.file} is downloaded on demand, not shipped`)
     }
   }
+})
+
+test('a downloaded model is found in the download folder', async () => {
+  const appPath = makeSpeechFiles(['whisper-cli.exe', MODELS.tiny.file])
+  const downloadDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'vl-dl-'))
+  fs.writeFileSync(path.join(downloadDirectory, MODELS.base.file), 'lmgg')
+  const service = new OfflineSpeechService({ isPackaged: false, appPath, resourcesPath: '', downloadDirectory })
+  assert.equal((await service.start('base')).available, true)
+  fs.rmSync(appPath, { recursive: true, force: true })
+  fs.rmSync(downloadDirectory, { recursive: true, force: true })
 })

@@ -55,7 +55,7 @@ export async function checkRecognitionReadiness({ engine, accent, desktop, loadV
   if (whisperModel) {
     checks.push(desktop?.getSpeechEngineStatus
       ? desktop.getSpeechEngineStatus(whisperModel)
-        .then(status => ({ name: 'Whisper', model: whisperModel, available: Boolean(status?.available), error: status?.error || null }))
+        .then(status => ({ name: 'Whisper', model: whisperModel, available: Boolean(status?.available), error: status?.error || null, downloadable: Boolean(status?.downloadable), downloadMb: status?.downloadMb || 0, label: status?.model }))
         .catch(error => ({ name: 'Whisper', model: whisperModel, available: false, error: error.message || 'The accurate speech model is unavailable.' }))
       : Promise.resolve({ name: 'Whisper', model: whisperModel, available: false, error: 'Offline transcription is unavailable.' }))
   }
@@ -492,11 +492,48 @@ export function createVoiceController({
     }
   }
 
+  // A bigger speech model is downloaded once, with progress, when the operator chooses it.
+  let pendingDownload = null
+  function showDownload(check) {
+    if (!ui.downloadModel) return
+    pendingDownload = check?.downloadable ? check : null
+    ui.downloadModel.hidden = !pendingDownload
+    if (pendingDownload) {
+      const size = pendingDownload.downloadMb >= 1000 ? `${(pendingDownload.downloadMb / 1000).toFixed(1)} GB` : `${pendingDownload.downloadMb} MB`
+      ui.downloadModel.textContent = `Download ${pendingDownload.label || 'this engine'} (${size}, once)`
+      ui.downloadModel.disabled = false
+    }
+  }
+
+  async function downloadModel() {
+    if (!pendingDownload || !desktop?.downloadSpeechModel) return
+    const { model } = pendingDownload
+    ui.downloadModel.disabled = true
+    const label = ui.listenButton.querySelector('small')
+    const stop = desktop.onSpeechDownloadProgress?.(progress => {
+      if (progress.name !== model) return
+      const percent = progress.total ? Math.min(100, Math.round(progress.received / progress.total * 100)) : 0
+      ui.downloadModel.textContent = `Downloading… ${percent}%`
+      label.textContent = `Downloading the speech model: ${percent}% (${Math.round(progress.received / 1048576)} MB)`
+    })
+    try {
+      await desktop.downloadSpeechModel(model)
+      label.textContent = 'Download complete.'
+    } catch (error) {
+      label.textContent = error.message || 'The download did not finish.'
+      ui.downloadModel.disabled = false
+    } finally {
+      stop?.()
+      checkSpeechEngine()
+    }
+  }
+
   function checkSpeechEngine() {
     if (!desktop?.isDesktop) return
     const label = ui.listenButton.querySelector('small')
     label.textContent = engineUsesDeepgram(state.engine) ? 'Checking Enhanced Voice…' : 'Loading offline voice recognition…'
     checkRecognitionReadiness({ engine: state.engine, accent: state.accent, desktop, deepgramApiKey: state.deepgramKey }).then(status => {
+      showDownload(status.checks?.find(check => check.downloadable))
       label.textContent = status.available ? status.message : `${engineUsesDeepgram(state.engine) ? 'Enhanced Voice' : 'Offline voice recognition'} unavailable: ${status.message}`
     }).catch(() => { label.textContent = engineUsesDeepgram(state.engine) ? 'Enhanced Voice unavailable' : 'Offline voice recognition unavailable' })
   }
@@ -549,6 +586,7 @@ export function createVoiceController({
       })
     }
     ui.soundCheck?.addEventListener('click', soundCheck)
+    ui.downloadModel?.addEventListener('click', downloadModel)
     ui.listenButton.addEventListener('click', toggleListening)
     ui.testAudio.addEventListener('click', async () => {
       if (state.listening) return

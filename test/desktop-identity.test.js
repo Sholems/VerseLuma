@@ -24,7 +24,10 @@ test('uses one stable Windows application identity', () => {
 test('uses a branded assisted installer with shortcuts', () => {
   assert.equal(packageJson.build.win.target[0], 'nsis')
   assert.equal(packageJson.build.nsis.oneClick, false)
-  assert.equal(packageJson.build.nsis.createDesktopShortcut, 'always')
+  // The desktop shortcut is a ticked option on the finish page (build/installer.nsh).
+  assert.equal(packageJson.build.nsis.createDesktopShortcut, false)
+  assert.equal(packageJson.build.nsis.include, 'build/installer.nsh')
+  assert.equal(packageJson.build.nsis.installerIcon, 'build/icon.ico')
   assert.equal(packageJson.build.nsis.createStartMenuShortcut, true)
   assert.equal(packageJson.build.nsis.shortcutName, 'VerseLuma')
   assert.equal(packageJson.build.nsis.installerSidebar, 'build/installerSidebar.bmp')

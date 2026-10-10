@@ -875,6 +875,7 @@ app.whenReady().then(() => {
   registerMediaProtocol()
   registerBackgroundHandlers()
   speechService = new OfflineSpeechService({
+    downloadDirectory: path.join(app.getPath('userData'), 'speech-models'),
     isPackaged: app.isPackaged,
     resourcesPath: process.resourcesPath,
     appPath: app.getAppPath()
@@ -882,6 +883,11 @@ app.whenReady().then(() => {
   ipcMain.handle('speech:status', (event, model) => {
     if (event.sender !== operatorWindow?.webContents) throw new Error('Speech status is only available to the operator window.')
     return speechService.start(String(model || speechService.modelName || 'tiny'))
+  })
+  ipcMain.handle('speech:download', async (event, name) => {
+    if (!fromOperator(event)) throw new Error('Speech recognition is managed from the operator window.')
+    const sender = event.sender
+    return speechService.download(String(name || ''), progress => { if (!sender.isDestroyed()) sender.send('speech:download-progress', { name, ...progress }) })
   })
   ipcMain.handle('speech:model', (event, name) => {
     if (!fromOperator(event)) throw new Error('Speech recognition is managed from the operator window.')
