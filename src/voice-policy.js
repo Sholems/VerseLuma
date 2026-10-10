@@ -13,5 +13,7 @@ export function decideVoiceAction({ confidence, correction = false, sinceAutoLiv
     return { action: 'preview', held: true, why: `${confidence.level === 'medium' ? 'Fairly sure' : 'Unsure'} (${confidence.score}%), so it waits on preview for you to check.` }
   }
   if (autoMode === 'automatic') return { action: 'live', held: false, why: `Sure (${confidence.score}%), so it went straight to the projector.` }
-  return { action: 'countdown', held: false, why: 'Going live after the countdown.' }
+  // Smart mode: a very sure detection goes live after 1 second; a sure one after 3.
+  const seconds = autoMode === 'smart' ? (confidence.score >= 95 ? 1 : 3) : undefined
+  return { action: 'countdown', held: false, seconds, why: `Going live after ${seconds || 5} second${seconds === 1 ? '' : 's'}.` }
 }

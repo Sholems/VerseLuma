@@ -95,3 +95,12 @@ test('streams queued audio and emits partial and final transcripts', () => {
 
   assert.deepEqual(events, ['partial:John three', 'final:John 3:16'])
 })
+
+test('lower latency: 16 kHz audio, short endpointing and Bible keyterms', async () => {
+  const { createDeepgramUrl, DEEPGRAM_SAMPLE_RATE } = await import('../src/deepgram-recognition.js')
+  const nova3 = new URL(createDeepgramUrl({ model: 'nova-3' }))
+  assert.equal(nova3.searchParams.get('sample_rate'), String(DEEPGRAM_SAMPLE_RATE))
+  assert.equal(nova3.searchParams.get('endpointing'), '300')
+  assert.ok(nova3.searchParams.getAll('keyterm').includes('Philippians'))
+  assert.ok(new URL(createDeepgramUrl({ model: 'nova-2' })).searchParams.getAll('keywords').includes('Habakkuk'))
+})

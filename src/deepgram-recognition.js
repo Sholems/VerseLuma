@@ -1,3 +1,5 @@
+import { resampleAudio } from './offline-recognition.js'
+
 export const DEEPGRAM_API_KEY_STORAGE_KEY = 'spoken-word-deepgram-key'
 export const DEEPGRAM_MODEL_STORAGE_KEY = 'spoken-word-deepgram-model'
 export const DEFAULT_DEEPGRAM_MODEL = 'nova-3'
@@ -11,7 +13,16 @@ export function normalizeDeepgramModel(value) {
   return DEEPGRAM_MODELS.some(model => model.value === value) ? value : DEFAULT_DEEPGRAM_MODEL
 }
 
-export function createDeepgramUrl({ model = DEFAULT_DEEPGRAM_MODEL, sampleRate = 48_000 } = {}) {
+// Sent at 16 kHz: a third of the data of 48 kHz, so a slow church connection keeps up, with the same accuracy for speech.
+export const DEEPGRAM_SAMPLE_RATE = 16_000
+// Bible book names as Nova-3 keyterms, so "Philippians" or "Habakkuk" is heard right the first time.
+export const DEEPGRAM_KEYTERMS = ['Genesis', 'Exodus', 'Leviticus', 'Deuteronomy', 'Joshua', 'Judges', 'Samuel', 'Chronicles', 'Nehemiah',
+  'Esther', 'Psalm', 'Psalms', 'Proverbs', 'Ecclesiastes', 'Song of Solomon', 'Isaiah', 'Jeremiah', 'Lamentations', 'Ezekiel', 'Daniel',
+  'Hosea', 'Joel', 'Amos', 'Obadiah', 'Jonah', 'Micah', 'Nahum', 'Habakkuk', 'Zephaniah', 'Haggai', 'Zechariah', 'Malachi', 'Matthew',
+  'Mark', 'Luke', 'John', 'Acts', 'Romans', 'Corinthians', 'Galatians', 'Ephesians', 'Philippians', 'Colossians', 'Thessalonians',
+  'Timothy', 'Titus', 'Philemon', 'Hebrews', 'James', 'Peter', 'Jude', 'Revelation', 'chapter', 'verse']
+
+export function createDeepgramUrl({ model = DEFAULT_DEEPGRAM_MODEL, sampleRate = DEEPGRAM_SAMPLE_RATE } = {}) {
   const params = new URLSearchParams({
     model: normalizeDeepgramModel(model),
     language: 'en-US',
@@ -21,8 +32,11 @@ export function createDeepgramUrl({ model = DEFAULT_DEEPGRAM_MODEL, sampleRate =
     interim_results: 'true',
     smart_format: 'true',
     numerals: 'true',
-    endpointing: '700'
+    // A phrase is finished after 300 ms of quiet (preachers rarely pause long).
+    endpointing: '300'
   })
+  // Nova-3 takes keyterms; Nova-2 the older "keywords".
+  for (const term of DEEPGRAM_KEYTERMS) params.append(normalizeDeepgramModel(model) === 'nova-3' ? 'keyterm' : 'keywords', term)
   return `wss://api.deepgram.com/v1/listen?${params}`
 }
 
@@ -73,11 +87,19 @@ export class DeepgramRecognitionController {
     this.sampleRate = 48_000
   }
 
-  start(sampleRate = 48_000) {
+  start() {
     if (!this.apiKey) throw new Error('Add a Deepgram API key before using Enhanced Voice.')
     if (!this.WebSocketClass) throw new Error('Enhanced Voice needs WebSocket support.')
     if (this.socket) return
-    this.sampleRate = sampleRate || 48_000
+    this.sampleRate = DEEPGRAM_SAMPLE_RATE
+    this.lastSent = Date.now()
+    // Deepgram closes a quiet connection after about 10 seconds; a keep-alive stops a long silence ending it.
+    clearInterval(this.keepAlive)
+    this.keepAlive = setInterval(() => {
+      if (this.socket?.readyState === 1 && Date.now() - this.lastSent > 5000) this.socket.send(JSON.stringify({ type: 'KeepAlive' }))
+    }, 4000)
+    // The timer alone must not keep a process (or a test) running.
+    this.keepAlive.unref?.()
     this.stopped = false
     const socket = new this.WebSocketClass(createDeepgramUrl({ model: this.model, sampleRate: this.sampleRate }), ['token', this.apiKey])
     socket.binaryType = 'arraybuffer'
@@ -92,7 +114,7 @@ export class DeepgramRecognitionController {
         const message = parseDeepgramMessage(event.data)
         if (!message) return
         if (message.final) this.onTranscript(message.transcript, message.words)
-        else this.onPartial(message.transcript)
+        else this.onPartial(message.transcript, message.words)
       } catch (error) {
         this.onError(error)
       }
@@ -107,12 +129,14 @@ export class DeepgramRecognitionController {
   append(samples, sampleRate) {
     if (this.stopped) return
     if (!this.socket) this.start(sampleRate)
-    const chunk = encodeLinear16(samples)
+    const chunk = encodeLinear16(sampleRate && sampleRate !== DEEPGRAM_SAMPLE_RATE ? resampleAudio(samples, sampleRate, DEEPGRAM_SAMPLE_RATE) : samples)
+    this.lastSent = Date.now()
     if (this.socket.readyState === 1) this.socket.send(chunk)
     else if (this.queue.length < 30) this.queue.push(chunk)
   }
 
   stop() {
+    clearInterval(this.keepAlive)
     this.stopped = true
     this.queue = []
     if (this.socket && this.socket.readyState < 2) this.socket.close(1000, 'VerseLuma stopped listening')

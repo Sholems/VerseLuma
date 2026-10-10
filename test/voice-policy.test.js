@@ -36,3 +36,10 @@ test('keeps weaker detections on preview', () => {
   assert.equal(decision.action, 'preview')
   assert.equal(decision.held, true)
 })
+
+test('smart mode: very sure detections go live after 1 second, sure ones after 3', async () => {
+  const { decideVoiceAction } = await import('../src/voice-policy.js')
+  assert.equal(decideVoiceAction({ confidence: { level: 'high', score: 97 }, autoMode: 'smart' }).seconds, 1)
+  assert.equal(decideVoiceAction({ confidence: { level: 'high', score: 88 }, autoMode: 'smart' }).seconds, 3)
+  assert.equal(decideVoiceAction({ confidence: { level: 'high', score: 97 }, autoMode: 'countdown' }).seconds, undefined)
+})

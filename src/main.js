@@ -462,8 +462,8 @@ function showVoiceDetection(found, { confidence, correction = false, sinceAutoLi
     goLive()
     return { live: true, held: false, why: decision.why }
   }
-  if (decision.action === 'countdown') app.startCountdown(state.autoMode === 'smart' ? 3 : undefined)
-  return { live: false, held: decision.held, why: decision.why }
+  if (decision.action === 'countdown') app.startCountdown(decision.seconds)
+  return { live: false, held: decision.held, why: decision.why, seconds: decision.seconds }
 }
 
 // The confidence of a voice detection on the preview monitor.

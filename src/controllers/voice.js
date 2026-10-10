@@ -64,7 +64,9 @@ export function voiceReport(entries = log) {
   const corrected = entries.filter(entry => entry.corrected).length
   const ignored = entries.filter(entry => entry.outcome === 'ignored').length
   const paused = entries.filter(entry => entry.outcome === 'paused').length
-  return { detected: shown.length, live: entries.filter(entry => entry.outcome === 'live').length, corrected, ignored, paused, accuracy: shown.length ? Math.round(100 * (shown.length - corrected) / shown.length) : null }
+  const timed = entries.filter(entry => typeof entry.latency === 'number')
+  const latency = timed.length ? Math.round(10 * timed.reduce((sum, entry) => sum + entry.latency, 0) / timed.length) / 10 : null
+  return { detected: shown.length, live: entries.filter(entry => entry.outcome === 'live').length, corrected, ignored, paused, latency, accuracy: shown.length ? Math.round(100 * (shown.length - corrected) / shown.length) : null }
 }
 
 function withBook(reference, book) {
@@ -82,7 +84,7 @@ function renderLog() {
     <div class="voice-entry ${entry.outcome}">
       <span class="voice-ref">${escapeHtml(entry.reference || '—')}</span>
       ${entry.confidence ? `<span class="confidence ${entry.confidence.level}" title="${escapeHtml(entry.confidence.reasons.join('\n'))}">${entry.confidence.score}%</span>` : ''}
-      <span class="voice-outcome" title="${escapeHtml(entry.why)}">${OUTCOME_LABELS[entry.outcome] || entry.outcome}</span>
+      <span class="voice-outcome" title="${escapeHtml(entry.why)}">${OUTCOME_LABELS[entry.outcome] || entry.outcome}${typeof entry.latency === 'number' ? ` · ${entry.latency.toFixed(1)} s` : ''}</span>
       ${entry.outcome === 'ignored' && entry.parsed ? `<button type="button" class="link-button" data-voice-show="${index}" title="Put it on preview anyway">Show</button>` : ''}
     </div>`).join('') + '<button type="button" class="link-button voice-log-all" data-voice-log>Detection log…</button>'
 }
@@ -94,7 +96,7 @@ function record(entry) {
 }
 
 // A detection from the voice controller: judge it, then preview it, send it live, or hold it back.
-async function handleDetection(found, { source, words = null, text = '', engine = 'vosk', mode = engine }) {
+async function handleDetection(found, { source, words = null, text = '', engine = 'vosk', mode = engine, heardAt = Date.now() }) {
   if (!found) return false
   if (found.waiting) {
     if (source === 'final') record({ heard: text, reference: found.heard, outcome: 'waiting', why: 'Heard a chapter; waiting to see if a verse follows.' })
@@ -131,7 +133,9 @@ async function handleDetection(found, { source, words = null, text = '', engine 
   }
   const result = app.showVoiceDetection(parsed, { confidence, correction, sinceAutoLive: Date.now() - lastAutoLive, requiresConfirmation, confirmationReason: found.quote ? 'quote' : 'fast' })
   if (result.live && app.state.autoMode === 'automatic') lastAutoLive = Date.now()
-  record({ ...base, outcome: result.live ? 'live' : result.held ? 'held' : 'preview', why: result.why })
+  // Heard → on screen: now if it went live, or after the countdown.
+  const latency = result.live ? (Date.now() - heardAt) / 1000 : result.seconds ? (Date.now() - heardAt) / 1000 + result.seconds : null
+  record({ ...base, latency, outcome: result.live ? 'live' : result.held ? 'held' : 'preview', why: result.why + (latency !== null ? ` Heard → on screen ≈ ${latency.toFixed(1)} s.` : '') })
   if (!result.live) showHeardCard(parsed.reference, confidence, base.alternatives)
   return true
 }
@@ -222,7 +226,7 @@ function logText() {
 function reportText() {
   const report = voiceReport()
   if (!report.detected && !report.ignored) return ''
-  return `This session: ${report.detected} passage${report.detected === 1 ? '' : 's'} detected · ${report.live} sent live · ${report.corrected} corrected by you · ${report.ignored} ignored as unsure${report.paused ? ` · ${report.paused} skipped during songs` : ''}${report.accuracy !== null ? ` · about ${report.accuracy}% right first time` : ''}`
+  return `This session: ${report.detected} passage${report.detected === 1 ? '' : 's'} detected · ${report.live} sent live · ${report.corrected} corrected by you · ${report.ignored} ignored as unsure${report.paused ? ` · ${report.paused} skipped during songs` : ''}${report.accuracy !== null ? ` · about ${report.accuracy}% right first time` : ''}${report.latency !== null ? ` · heard → on screen ≈ ${report.latency} s on average` : ''}`
 }
 
 function openLogDialog() {

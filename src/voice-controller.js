@@ -141,6 +141,8 @@ export function createVoiceController({
     deepgramKey: storage.getItem(DEEPGRAM_API_KEY_STORAGE_KEY) || '',
     deepgramModel: normalizeDeepgramModel(storage.getItem(DEEPGRAM_MODEL_STORAGE_KEY)),
     paused: false,
+    lastInterimKey: '',
+    heardWords: new Map(),
     detector: new TranscriptDetector(),
     transcript: '',
     audio: new AudioInputMonitor({ mediaDevices, storage }),
@@ -288,18 +290,42 @@ export function createVoiceController({
       onTranscript: (text, words) => {
         state.transcript = `${state.transcript} ${text}`.trim().slice(-700)
         ui.transcript.textContent = state.transcript
+        noteHeard(text)
+        state.lastInterimKey = ''
         detect(text, words, 'deepgram')
       },
-      onPartial: text => {
+      onPartial: (text, words) => {
         showTranscript(text)
-        showPartialReference(findCompleteDetection(text), text, 'partial', 'deepgram')
+        noteHeard(text)
+        // Deepgram's interim words are reliable: a complete reference ("Romans 8:28" followed by another word) is acted
+        // on at once, and one heard in two interim results in a row counts as finished speech.
+        const found = findCompleteDetection(text)
+        if (!found?.reference) return
+        const key = JSON.stringify(found.reference)
+        const source = key === state.lastInterimKey ? 'final' : 'settled'
+        state.lastInterimKey = key
+        if (state.paused) return
+        if (normalizeReference(found.reference) !== getPreviewReference()) submitDetection(found, { source, words, text, engine: 'deepgram', mode: state.engine, heardAt: heardTime(found) })
       },
       onStatus: statusName => {
         if (state.listening) ui.listenBadge.textContent = statusName === 'connected' ? 'Enhanced' : 'Listening'
       },
       onError: stopWithError
     })
+    // Connect now rather than when the first sound arrives, so the first reference is not slowed by the handshake.
+    controller.start()
     return controller
+  }
+
+  // When each book name was first heard, so the time from speech to screen can be shown.
+  function noteHeard(text) {
+    const now = Date.now()
+    for (const word of String(text).toLowerCase().split(/\s+/)) if (word && !state.heardWords.has(word)) state.heardWords.set(word, now)
+    if (state.heardWords.size > 400) state.heardWords = new Map([...state.heardWords].slice(-200))
+  }
+  function heardTime(found) {
+    const book = String(found?.reference?.book || '').toLowerCase().split(' ').pop()
+    return state.heardWords.get(book) || Date.now()
   }
 
   function setListening(active, message = '') {
