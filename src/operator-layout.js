@@ -2,6 +2,8 @@
 // It is plain markup; src/main.js and the controllers attach behaviour to it after it is in the page.
 import { SHORTCUTS } from './shortcuts.js'
 import { CONNECT_LAYOUTS } from './social-links.js'
+import { DEEPGRAM_MODELS } from './deepgram-recognition.js'
+import { VOICE_ENGINE_OPTIONS } from './voice-engines.js'
 
 const icon = paths => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`
 export const ICONS = {
@@ -24,6 +26,13 @@ const desktopTool = (desktop, id, title, markup) => {
 const stageStatusItem = desktop => desktop?.isDesktop
   ? '<button type="button" class="status-item" id="stageStatusItem" title="Stage display"><span class="status-dot" id="stageDot"></span><span id="stageStatus">Stage display off</span></button>'
   : '<button type="button" class="status-item desktop-only" title="Stage display (available in the desktop app)" disabled aria-disabled="true"><span class="status-dot"></span><span>Stage display</span></button>'
+
+const voiceEngineOptions = () => VOICE_ENGINE_OPTIONS
+  .map(option => `<option value="${option.value}">${option.label}</option>`)
+  .join('')
+const deepgramModelOptions = () => DEEPGRAM_MODELS
+  .map(option => `<option value="${option.value}">${option.label}</option>`)
+  .join('')
 
 export function operatorLayout({ desktop, topbarLogo }) {
   return `  <header class="topbar">
@@ -80,8 +89,13 @@ export function operatorLayout({ desktop, topbarLogo }) {
           </div>
           <div class="meter-row"><span class="field-label">Level</span><div id="audioMeter" class="audio-meter" role="meter" aria-label="Audio input level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="audioLevel"></i></div><button id="refreshAudio" class="link-button" type="button">Refresh</button></div>
           <div class="row"><button id="soundCheck" class="button" type="button">Sound check (8 s)</button></div>
-          ${desktop?.isDesktop ? `<label class="field"><span class="field-label">Preacher's accent</span><select id="accent"><option value="africa">Nigerian / African English</option><option value="us">American / general English</option></select></label>
-          <label class="field"><span class="field-label">Recognition engine</span><select id="engine"><option value="vosk">Fast — Bible words only</option><option value="both">Fast + accurate (recommended on a Core i5 or better)</option><option value="whisper">Full transcript only (slower)</option></select></label>` : ''}
+          ${desktop?.isDesktop ? `<label class="field"><span class="field-label">Preacher's accent</span><select id="accent"><option value="africa">African English support (India-trained model)</option><option value="us">American / general English</option></select></label>
+          <label class="field"><span class="field-label">Recognition engine</span><select id="engine">${voiceEngineOptions()}</select></label>
+          <div id="deepgramSettings" class="voice-provider-settings" hidden>
+            <label class="field"><span class="field-label">Deepgram API key</span><input id="deepgramKey" type="password" placeholder="Paste your Deepgram key" autocomplete="off"></label>
+            <label class="field"><span class="field-label">Deepgram model</span><select id="deepgramModel">${deepgramModelOptions()}</select></label>
+            <p class="hint">Enhanced Voice uses internet and your own Deepgram account. Offline recognition remains available without it.</p>
+          </div>` : ''}
           <label class="switch"><input type="checkbox" id="pauseDuringSongs" checked><span></span>Pause voice detection while a song is live</label>
         </details>
 

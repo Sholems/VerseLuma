@@ -4,7 +4,14 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 
-const MODELS = { tiny: { file: 'ggml-tiny.en-q5_1.bin', label: 'Tiny English Q5', threads: 1 }, base: { file: 'ggml-base.en.bin', label: 'Base English', threads: 2 } }
+const MODELS = {
+  tiny: { file: 'ggml-tiny.en-q5_1.bin', label: 'Tiny English Q5', threads: 1, required: true },
+  tinyFull: { file: 'ggml-tiny.en.bin', label: 'Tiny English', threads: 1, required: false },
+  base: { file: 'ggml-base.en.bin', label: 'Base English', threads: 2, required: true },
+  small: { file: 'ggml-small.en.bin', label: 'Small English', threads: 3, required: false },
+  medium: { file: 'ggml-medium.en.bin', label: 'Medium English', threads: 4, required: false },
+  largeTurbo: { file: 'ggml-large-v3-turbo.bin', label: 'Large v3 Turbo', threads: 4, required: false }
+}
 const MAX_AUDIO_BYTES = 2 * 1024 * 1024
 
 function getWhisperDirectory({ isPackaged, resourcesPath, appPath }) {
@@ -69,14 +76,31 @@ class OfflineSpeechService {
     return choice
   }
 
-  async start() {
-    const available = fs.existsSync(this.executable) && fs.existsSync(this.model)
-    if (!available) this.lastError = 'Offline speech files are missing. Reinstall VerseLuma.'
+  async start(name = this.modelName) {
+    const modelName = MODELS[name] ? name : this.modelName
+    const modelPath = path.join(this.directory, MODELS[modelName].file)
+    const executableAvailable = fs.existsSync(this.executable)
+    const modelAvailable = fs.existsSync(modelPath)
+    const available = executableAvailable && modelAvailable
+    const missing = [
+      executableAvailable ? null : 'whisper-cli.exe',
+      modelAvailable ? null : MODELS[modelName].file
+    ].filter(Boolean)
+    let error = null
+    if (!available) {
+      const model = MODELS[modelName]
+      error = !executableAvailable || model.required !== false
+        ? `Offline speech files are missing (${missing.join(', ')}). Reinstall VerseLuma.`
+        : `${model.label} is not installed (${model.file}). Choose the recommended Balanced voice engine, or install that optional model.`
+    }
+    if (!available && modelName === this.modelName) this.lastError = error
     return {
       available,
       engine: 'Whisper.cpp',
-      model: MODELS[this.modelName].label,
-      error: this.lastError || null
+      model: MODELS[modelName].label,
+      modelKey: modelName,
+      modelFile: MODELS[modelName].file,
+      error
     }
   }
 

@@ -879,9 +879,9 @@ app.whenReady().then(() => {
     resourcesPath: process.resourcesPath,
     appPath: app.getAppPath()
   })
-  ipcMain.handle('speech:status', event => {
+  ipcMain.handle('speech:status', (event, model) => {
     if (event.sender !== operatorWindow?.webContents) throw new Error('Speech status is only available to the operator window.')
-    return speechService.start()
+    return speechService.start(String(model || speechService.modelName || 'tiny'))
   })
   ipcMain.handle('speech:model', (event, name) => {
     if (!fromOperator(event)) throw new Error('Speech recognition is managed from the operator window.')

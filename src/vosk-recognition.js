@@ -3,11 +3,11 @@ import { getSpokenVocabulary } from './reference-parser.js'
 
 export const VOSK_MODEL_NAME = 'vosk-model-small-en-us-0.15'
 export const VOSK_MODEL_URL = `vosk-model://models/${VOSK_MODEL_NAME}.tar.gz`
-// Speech models by accent. The Indian-English model is trained on speech much closer to Nigerian and West African
-// English than the American one, so it is offered for African preachers.
+// Speech models by accent. Vosk does not ship a Nigerian-English small model; the India-English model is the
+// closest bundled offline option for many African-English speakers, so the UI says that plainly.
 export const VOSK_MODELS = {
   us: { label: 'American / general English', name: VOSK_MODEL_NAME },
-  africa: { label: 'Nigerian / African English', name: 'vosk-model-small-en-in-0.4' }
+  africa: { label: 'African English support (India-trained model)', name: 'vosk-model-small-en-in-0.4' }
 }
 export function voskModelUrl(accent) {
   return `vosk-model://models/${(VOSK_MODELS[accent] || VOSK_MODELS.us).name}.tar.gz`

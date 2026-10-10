@@ -305,11 +305,13 @@ export function searchVerses(query, translationId = DEFAULT_TRANSLATION, { limit
     total: chosen.length,
     words,
     loose: !complete.length && chosen.length > 0,
-    results: chosen.slice(0, limit).map(({ entry }) => ({
+    results: chosen.slice(0, limit).map(({ entry, score, complete }) => ({
       book: entry.book,
       chapter: entry.chapter,
       verse: entry.verse,
       text: entry.text,
+      score: Math.round(score * 10) / 10,
+      complete,
       parsed: withVerses({ book: entry.book, chapter: entry.chapter }, entry.verse, entry.verse)
     }))
   }

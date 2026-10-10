@@ -12,6 +12,7 @@ import { normalizeAnnouncements } from './announcements.js'
 import { mergeStarterHymns } from './starter-hymns.js'
 import { normalizeLooks, styleForLook } from './looks.js'
 import { normalizeUsage } from './song-usage.js'
+import { decideVoiceAction } from './voice-policy.js'
 import topbarLogo from './assets/logo-topbar.png'
 import { escapeHtml } from './html.js'
 import { operatorLayout } from './operator-layout.js'
@@ -185,7 +186,7 @@ const ui = {
   audioInput: $('#audioInput'), audioStatus: $('#audioStatus'), audioLevel: $('#audioLevel'), audioLevelMini: $('#audioLevelMini'),
   audioMeter: $('#audioMeter'), testAudio: $('#testAudio'), refreshAudio: $('#refreshAudio'),
   slideStrip: $('#slideStrip'), outputStatus: $('#outputStatus'), projectorDot: $('#projectorDot'),
-  engine: $('#engine'), accent: $('#accent'), soundCheck: $('#soundCheck'), shortcutsDialog: $('#shortcutsDialog'), versionsDialog: $('#versionsDialog'), alertDialog: $('#alertDialog'), countdownDialog: $('#countdownDialog'), loopDialog: $('#loopDialog'), summaryDialog: $('#summaryDialog'), phoneDialog: $('#phoneDialog'),
+  engine: $('#engine'), accent: $('#accent'), deepgramSettings: $('#deepgramSettings'), deepgramKey: $('#deepgramKey'), deepgramModel: $('#deepgramModel'), soundCheck: $('#soundCheck'), shortcutsDialog: $('#shortcutsDialog'), versionsDialog: $('#versionsDialog'), alertDialog: $('#alertDialog'), countdownDialog: $('#countdownDialog'), loopDialog: $('#loopDialog'), summaryDialog: $('#summaryDialog'), phoneDialog: $('#phoneDialog'),
   choiceDialog: $('#choiceDialog'), arrangementDialog: $('#arrangementDialog'), printDialog: $('#printDialog'), usageDialog: $('#usageDialog'),
   stageDialog: $('#stageDialog'), screensDialog: $('#screensDialog'), songDialog: $('#songDialog'), textDialog: $('#textDialog'), migrationDialog: $('#migrationDialog'), inputDialog: $('#inputDialog'), conferenceDialog: $('#conferenceDialog'), voiceLogDialog: $('#voiceLogDialog'), itemOptionsDialog: $('#itemOptionsDialog'), addToService: $('#addToService')
 }
@@ -448,7 +449,7 @@ function showDetected(found, translation = state.translation) {
 // A reference heard by voice, already judged (see controllers/voice.js). Only a confident detection follows the
 // "send live" setting; anything less goes to preview for the operator to check. A correction spoken soon after
 // a detection went live replaces it on the projector too.
-function showVoiceDetection(found, { confidence, correction = false, sinceAutoLive = Infinity }) {
+function showVoiceDetection(found, { confidence, correction = false, sinceAutoLive = Infinity, requiresConfirmation = false, confirmationReason = 'fast' }) {
   const { parsed, passage } = findPassage(found, state.translation)
   if (!passage.length) return { live: false, held: false, why: 'That verse is not in this version.' }
   app.cancelCountdown()
@@ -456,18 +457,13 @@ function showVoiceDetection(found, { confidence, correction = false, sinceAutoLi
   show.setScripture(parsed, passage, state.translation)
   state.previewVoice = { key: show.preview.key, confidence, correction }
   refreshShow('preview')
-  if (correction && sinceAutoLive < 30_000 && state.autoMode !== 'confirm') {
+  const decision = decideVoiceAction({ confidence, correction, sinceAutoLive, autoMode: state.autoMode, requiresConfirmation, confirmationReason })
+  if (decision.action === 'live') {
     goLive()
-    return { live: true, held: false, why: 'The speaker corrected themselves, so the projector was corrected too.' }
+    return { live: true, held: false, why: decision.why }
   }
-  if (state.autoMode === 'confirm') return { live: false, held: false, why: 'Waiting for you to send it live.' }
-  if (confidence.level !== 'high') return { live: false, held: true, why: `${confidence.level === 'medium' ? 'Fairly sure' : 'Unsure'} (${confidence.score}%), so it waits on preview for you to check.` }
-  if (state.autoMode === 'automatic') {
-    goLive()
-    return { live: true, held: false, why: `Sure (${confidence.score}%), so it went straight to the projector.` }
-  }
-  app.startCountdown(state.autoMode === 'smart' ? 3 : undefined)
-  return { live: false, held: false, why: 'Going live after the countdown.' }
+  if (decision.action === 'countdown') app.startCountdown(state.autoMode === 'smart' ? 3 : undefined)
+  return { live: false, held: decision.held, why: decision.why }
 }
 
 // The confidence of a voice detection on the preview monitor.

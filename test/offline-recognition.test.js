@@ -109,3 +109,43 @@ test('ends a segment at the quietest moment instead of inside a word', () => {
   assert.ok(segment.length >= 300 && segment.length <= 320, `cut at ${segment.length}`)
   assert.equal(segmenter.bufferedSamples, 500 - (segment.length - 50))
 })
+
+test('flushes a short final utterance that never fills a whole segment', async () => {
+  const calls = []
+  const transcripts = []
+  const controller = new OfflineRecognitionController({
+    transcribe: async wav => { calls.push(wav); return { text: 'Romans eight twenty eight' } },
+    onTranscript: text => transcripts.push(text),
+    targetRate: 100,
+    segmentSeconds: 4,
+    minimumFinalSeconds: 0.5,
+    flushDelayMs: 5,
+    minimumRms: 0.01
+  })
+
+  controller.start()
+  controller.append(new Float32Array(60).fill(0.2), 100)
+  await new Promise(resolve => setTimeout(resolve, 30))
+
+  assert.equal(calls.length, 1)
+  assert.deepEqual(transcripts, ['Romans eight twenty eight'])
+})
+
+test('does not let trailing silence postpone a short final utterance forever', async () => {
+  const calls = []
+  const controller = new OfflineRecognitionController({
+    transcribe: async wav => { calls.push(wav); return { text: 'John three sixteen' } },
+    targetRate: 100,
+    segmentSeconds: 4,
+    minimumFinalSeconds: 0.5,
+    flushDelayMs: 10,
+    minimumRms: 0.01
+  })
+
+  controller.start()
+  controller.append(new Float32Array(60).fill(0.2), 100)
+  for (let index = 0; index < 5; index++) controller.append(new Float32Array(20), 100)
+  await new Promise(resolve => setTimeout(resolve, 40))
+
+  assert.equal(calls.length, 1)
+})

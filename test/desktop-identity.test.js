@@ -20,3 +20,14 @@ test('uses one stable Windows application identity', () => {
   assert.equal(packageJson.build.appId, 'org.verseluma.desktop')
   assert.match(mainSource, /app\.setAppUserModelId\('org\.verseluma\.desktop'\)/)
 })
+
+test('uses a branded assisted installer with shortcuts', () => {
+  assert.equal(packageJson.build.win.target[0], 'nsis')
+  assert.equal(packageJson.build.nsis.oneClick, false)
+  assert.equal(packageJson.build.nsis.createDesktopShortcut, 'always')
+  assert.equal(packageJson.build.nsis.createStartMenuShortcut, true)
+  assert.equal(packageJson.build.nsis.shortcutName, 'VerseLuma')
+  assert.equal(packageJson.build.nsis.installerSidebar, 'build/installerSidebar.bmp')
+  assert.equal(packageJson.build.nsis.installerHeader, 'build/installerHeader.bmp')
+  assert.ok(packageJson.scripts['build:desktop'].includes('npm run installer-assets'))
+})

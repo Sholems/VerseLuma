@@ -52,6 +52,16 @@ test('scores clear references high and guesses low, with the reasons', () => {
   assert.equal(confidenceLevel(30), 'low')
 })
 
+test('scores Bible text quote matches as confirmable detections', () => {
+  const john = { book: 'John', chapter: 3, startVerse: 16, endVerse: 16 }
+  const quote = scoreDetection({ reference: john, source: 'quote', meta: { quoteMatch: true, quote: { loose: false, words: 8, margin: 12 } } })
+  assert.equal(quote.level, 'high')
+  assert.ok(quote.reasons.includes('+6 matched quoted Bible words'))
+  assert.ok(quote.reasons.includes('+4 clear top Bible-text match'))
+  const paraphrase = scoreDetection({ reference: john, source: 'quote', meta: { quoteMatch: true, quote: { loose: true, words: 6, margin: 5 } } })
+  assert.ok(paraphrase.score < quote.score)
+})
+
 test('averages the speech engine confidence for the words of the reference', () => {
   const words = [{ word: 'john', conf: 1 }, { word: 'three', conf: 0.5 }, { word: 'um', conf: 0.1 }]
   assert.equal(averageWordConfidence(words, 'john'), 1)

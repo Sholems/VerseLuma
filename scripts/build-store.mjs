@@ -31,6 +31,7 @@ if (!fs.existsSync(path.join(KIT, 'makeappx.exe'))) {
   fs.rmSync(archive, { force: true })
 }
 
+run(process.execPath, ['scripts/validate-speech-resources.cjs'])
 if (!process.argv.includes('--skip-web-build')) run('npm', ['run', 'build'])
 run('npx', ['electron-builder', '--win', 'appx', '--config.npmRebuild=false'], {
   env: { ...process.env, ELECTRON_BUILDER_WINDOWS_KITS_PATH: KIT }

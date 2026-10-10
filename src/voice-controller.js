@@ -4,13 +4,87 @@ import {
   chooseAudioInput,
   getAudioErrorMessage
 } from './audio-input.js'
+import {
+  DEEPGRAM_API_KEY_STORAGE_KEY,
+  DEEPGRAM_MODEL_STORAGE_KEY,
+  DeepgramRecognitionController,
+  normalizeDeepgramModel
+} from './deepgram-recognition.js'
 import { OfflineRecognitionController } from './offline-recognition.js'
 import { TranscriptDetector, findCompleteDetection, findSettledDetection } from './transcript-detector.js'
+import { DEFAULT_VOICE_ENGINE, normalizeVoiceEngine, voiceEngineOption } from './voice-engines.js'
 import { VoskRecognitionController, loadVoskModel, voskModelUrl } from './vosk-recognition.js'
 
 // The engines: Vosk alone (instant), Whisper alone (full transcript), or both — Vosk shows the passage at once and
 // Whisper's more accurate hearing confirms or corrects it a moment later.
-const ENGINES = ['vosk', 'both', 'whisper']
+export function savedVoiceEngine(storage) {
+  const saved = storage?.getItem?.('spoken-word-engine')
+  return normalizeVoiceEngine(saved || DEFAULT_VOICE_ENGINE)
+}
+
+export function requiredWhisperModel(engine) {
+  return voiceEngineOption(engine)?.whisperModel || null
+}
+
+function usesCombinedRecognition(engine) {
+  const option = voiceEngineOption(engine)
+  return Boolean(option?.needsVosk && option?.whisperModel)
+}
+
+function engineUsesDeepgram(engine) {
+  return voiceEngineOption(engine)?.provider === 'deepgram'
+}
+
+export async function checkRecognitionReadiness({ engine, accent, desktop, loadVosk = loadVoskModel, deepgramApiKey = '' }) {
+  const checks = []
+  const option = voiceEngineOption(engine) || voiceEngineOption(DEFAULT_VOICE_ENGINE)
+  if (option.provider === 'deepgram') {
+    const available = Boolean(String(deepgramApiKey || '').trim())
+    return {
+      available,
+      checks: [{ name: 'Deepgram', available, error: available ? null : 'Deepgram API key is missing.' }],
+      message: available ? option.readiness : 'Add a Deepgram API key before using Enhanced Voice.'
+    }
+  }
+  if (option.needsVosk) {
+    checks.push(loadVosk(voskModelUrl(accent))
+      .then(() => ({ name: 'Vosk', available: true }))
+      .catch(error => ({ name: 'Vosk', available: false, error: error.message || 'The fast speech model is unavailable.' })))
+  }
+  const whisperModel = requiredWhisperModel(engine)
+  if (whisperModel) {
+    checks.push(desktop?.getSpeechEngineStatus
+      ? desktop.getSpeechEngineStatus(whisperModel)
+        .then(status => ({ name: 'Whisper', model: whisperModel, available: Boolean(status?.available), error: status?.error || null }))
+        .catch(error => ({ name: 'Whisper', model: whisperModel, available: false, error: error.message || 'The accurate speech model is unavailable.' }))
+      : Promise.resolve({ name: 'Whisper', model: whisperModel, available: false, error: 'Offline transcription is unavailable.' }))
+  }
+  const results = await Promise.all(checks)
+  const failed = results.filter(result => !result.available)
+  return {
+    available: failed.length === 0,
+    checks: results,
+    message: failed.length
+      ? failed.map(result => result.error || `${result.name} is unavailable.`).join(' ')
+      : option.readiness || 'Offline voice recognition ready'
+  }
+}
+
+export async function resolveAvailableVoiceEngine({ engine, accent, desktop, loadVosk = loadVoskModel, fallbackEngine = DEFAULT_VOICE_ENGINE, deepgramApiKey = '' }) {
+  const selectedEngine = normalizeVoiceEngine(engine)
+  const status = await checkRecognitionReadiness({ engine: selectedEngine, accent, desktop, loadVosk, deepgramApiKey })
+  if (status.available || selectedEngine === fallbackEngine) return { engine: selectedEngine, status, fallback: false, message: status.message }
+  const fallbackStatus = await checkRecognitionReadiness({ engine: fallbackEngine, accent, desktop, loadVosk })
+  if (!fallbackStatus.available) return { engine: selectedEngine, status, fallback: false, message: status.message }
+  const selected = voiceEngineOption(selectedEngine)
+  const fallback = voiceEngineOption(fallbackEngine)
+  return {
+    engine: fallbackEngine,
+    status: fallbackStatus,
+    fallback: true,
+    message: `${selected?.label || 'The selected voice engine'} is unavailable: ${status.message} Using ${fallback?.label || 'the recommended voice engine'} instead.`
+  }
+}
 
 // A sound check: listen for a few seconds and judge the level, noise and clipping.
 export function judgeSoundCheck(levels) {
@@ -48,6 +122,7 @@ export function createVoiceController({
   getCurrentPassage,
   getPreviewReference,
   normalizeReference,
+  findQuoteMatch = () => null,
   // onDetection(detection, { source, words, text }) judges a detection and shows it (see controllers/voice.js).
   onDetection,
   onListeningChange = () => {},
@@ -61,8 +136,10 @@ export function createVoiceController({
     starting: false,
     recognition: null,
     speech: null,
-    engine: ENGINES.includes(storage.getItem('spoken-word-engine')) ? storage.getItem('spoken-word-engine') : 'vosk',
+    engine: savedVoiceEngine(storage),
     accent: storage.getItem('spoken-word-accent') === 'africa' ? 'africa' : 'us',
+    deepgramKey: storage.getItem(DEEPGRAM_API_KEY_STORAGE_KEY) || '',
+    deepgramModel: normalizeDeepgramModel(storage.getItem(DEEPGRAM_MODEL_STORAGE_KEY)),
     paused: false,
     detector: new TranscriptDetector(),
     transcript: '',
@@ -79,16 +156,19 @@ export function createVoiceController({
     state.partialTimer = null
   }
 
-  function showPartialReference(found, text, source) {
+  function showPartialReference(found, text, source, engine = 'vosk') {
     if (state.paused) return
-    if (found?.reference && normalizeReference(found.reference) !== getPreviewReference()) submitDetection(found, { source, text })
+    if (found?.reference && normalizeReference(found.reference) !== getPreviewReference()) submitDetection(found, { source, text, engine, mode: state.engine })
   }
 
   function detect(text, words = null, engine = 'vosk') {
     if (state.paused) return false
     const found = state.detector.pushDetailed(text, getCurrentPassage())
-    if (!found) return false
-    return submitDetection(found, { source: 'final', words, text, engine })
+    if (found) return submitDetection(found, { source: 'final', words, text, engine, mode: state.engine })
+    if (!['whisper', 'deepgram'].includes(engine)) return false
+    const quote = findQuoteMatch(text, { current: getCurrentPassage(), engine, mode: state.engine })
+    if (!quote) return false
+    return submitDetection(quote, { source: 'quote', words, text, engine, mode: state.engine })
   }
 
   function setupBrowserRecognition() {
@@ -126,7 +206,7 @@ export function createVoiceController({
   async function stopWithError(error) {
     state.speech?.stop()
     state.speech = null
-    setListening(false, `Offline recognition error: ${error.message}`)
+    setListening(false, `${engineUsesDeepgram(state.engine) ? 'Enhanced Voice' : 'Offline recognition'} error: ${error.message}`)
     await stopAudioInput()
   }
 
@@ -160,14 +240,16 @@ export function createVoiceController({
     return controller
   }
 
-  async function setupWhisperRecognition({ confirming = false } = {}) {
+  async function setupWhisperRecognition({ confirming = false, model = null } = {}) {
     // Alongside Vosk, Whisper uses its more accurate base model and does not write over Vosk's transcript.
-    await desktop.setSpeechModel?.(confirming ? 'base' : 'tiny').catch(() => {})
-    const status = await desktop.getSpeechEngineStatus()
+    const modelName = model || (confirming ? 'base' : requiredWhisperModel(state.engine) || 'tiny')
+    const selected = await desktop.setSpeechModel?.(modelName)
+    if (selected && selected !== modelName) throw new Error(`Offline speech model ${modelName} could not be selected.`)
+    const status = await desktop.getSpeechEngineStatus(modelName)
     if (!status?.available) throw new Error(status?.error || 'Offline speech recognition is unavailable.')
     const controller = new OfflineRecognitionController({
       transcribe: audio => desktop.transcribeAudio(audio),
-      ...(confirming ? { segmentSeconds: 5, overlapSeconds: 1.5 } : {}),
+      ...(confirming ? { segmentSeconds: 2.5, overlapSeconds: 0.75 } : {}),
       onTranscript: text => {
         if (!confirming) {
           state.transcript = `${state.transcript} ${text}`.trim().slice(-700)
@@ -184,10 +266,48 @@ export function createVoiceController({
     return controller
   }
 
+  async function setupCombinedRecognition() {
+    const engines = []
+    try {
+      engines.push(await setupVoskRecognition())
+      engines.push(await setupWhisperRecognition({ confirming: true, model: requiredWhisperModel(state.engine) || 'base' }))
+      return {
+        append: (samples, rate) => engines.forEach(engine => engine.append(samples, rate)),
+        stop: () => engines.forEach(engine => engine.stop())
+      }
+    } catch (error) {
+      engines.forEach(engine => engine.stop())
+      throw error
+    }
+  }
+
+  async function setupDeepgramRecognition() {
+    const controller = new DeepgramRecognitionController({
+      apiKey: state.deepgramKey,
+      model: state.deepgramModel,
+      onTranscript: (text, words) => {
+        state.transcript = `${state.transcript} ${text}`.trim().slice(-700)
+        ui.transcript.textContent = state.transcript
+        detect(text, words, 'deepgram')
+      },
+      onPartial: text => {
+        showTranscript(text)
+        showPartialReference(findCompleteDetection(text), text, 'partial', 'deepgram')
+      },
+      onStatus: statusName => {
+        if (state.listening) ui.listenBadge.textContent = statusName === 'connected' ? 'Enhanced' : 'Listening'
+      },
+      onError: stopWithError
+    })
+    return controller
+  }
+
   function setListening(active, message = '') {
     state.listening = active
     if (ui.engine) ui.engine.disabled = active
     if (ui.accent) ui.accent.disabled = active
+    if (ui.deepgramKey) ui.deepgramKey.disabled = active
+    if (ui.deepgramModel) ui.deepgramModel.disabled = active
     ui.listenButton.classList.toggle('active', active)
     ui.listenBadge.textContent = active ? 'Listening' : 'Stopped'
     ui.listenBadge.classList.toggle('on', active)
@@ -290,7 +410,7 @@ export function createVoiceController({
       state.audioPurpose = purpose
       ui.testAudio.textContent = purpose === 'test' ? 'Stop' : 'In use'
       ui.audioStatus.textContent = purpose === 'listening'
-        ? `Offline recognition is receiving ${connection.label}.`
+        ? `${engineUsesDeepgram(state.engine) ? 'Enhanced Voice' : 'Offline recognition'} is receiving ${connection.label}.`
         : `Ready: ${connection.label}`
       await refreshAudioDevices({ quiet: true })
       return true
@@ -319,12 +439,26 @@ export function createVoiceController({
     ui.listenButton.disabled = true
     try {
       if (state.audioPurpose === 'test') await stopAudioInput()
+      let startNotice = ''
       if (desktop?.isDesktop) {
-        if (state.engine === 'both') {
-          const engines = [await setupVoskRecognition()]
-          try { engines.push(await setupWhisperRecognition({ confirming: true })) } catch {}
-          state.speech = { append: (samples, rate) => engines.forEach(engine => engine.append(samples, rate)), stop: () => engines.forEach(engine => engine.stop()) }
-        } else state.speech = state.engine === 'vosk' ? await setupVoskRecognition() : await setupWhisperRecognition()
+        if (ui.deepgramKey) state.deepgramKey = String(ui.deepgramKey.value || '').trim()
+        if (ui.deepgramModel) state.deepgramModel = normalizeDeepgramModel(ui.deepgramModel.value)
+        if (state.deepgramKey) storage.setItem(DEEPGRAM_API_KEY_STORAGE_KEY, state.deepgramKey)
+        else storage.removeItem(DEEPGRAM_API_KEY_STORAGE_KEY)
+        storage.setItem(DEEPGRAM_MODEL_STORAGE_KEY, state.deepgramModel)
+        const ready = await resolveAvailableVoiceEngine({ engine: state.engine, accent: state.accent, desktop, deepgramApiKey: state.deepgramKey })
+        if (!ready.status.available) throw new Error(ready.message)
+        if (ready.fallback) {
+          state.engine = ready.engine
+          storage.setItem('spoken-word-engine', state.engine)
+          if (ui.engine) ui.engine.value = state.engine
+          if (ui.deepgramSettings) ui.deepgramSettings.hidden = !engineUsesDeepgram(state.engine)
+          startNotice = ready.message
+        }
+        state.speech = engineUsesDeepgram(state.engine) ? await setupDeepgramRecognition()
+          : usesCombinedRecognition(state.engine) ? await setupCombinedRecognition()
+            : state.engine === 'vosk' ? await setupVoskRecognition()
+              : await setupWhisperRecognition({ model: requiredWhisperModel(state.engine) || 'tiny' })
       } else {
         if (!state.recognition) state.recognition = setupBrowserRecognition()
         if (!state.recognition) {
@@ -339,9 +473,9 @@ export function createVoiceController({
       }
       state.transcript = ''
       state.detector.reset()
-      setListening(true, desktop?.isDesktop
-        ? 'Listening offline. Speak a Bible reference clearly.'
-        : 'Listening. Speak a Bible reference clearly.')
+      setListening(true, startNotice || (desktop?.isDesktop
+        ? `${engineUsesDeepgram(state.engine) ? 'Enhanced Voice is online' : 'Listening offline'}. Speak a Bible reference clearly.`
+        : 'Listening. Speak a Bible reference clearly.'))
       if (!desktop?.isDesktop) {
         try { state.recognition.start() } catch (error) {
           setListening(false, `Voice recognition could not start: ${error.message}`)
@@ -349,7 +483,7 @@ export function createVoiceController({
         }
       }
     } catch (error) {
-      ui.transcript.textContent = `Offline recognition could not start: ${error.message}`
+      ui.transcript.textContent = `${engineUsesDeepgram(state.engine) ? 'Enhanced Voice' : 'Offline recognition'} could not start: ${error.message}`
       state.speech?.stop()
       state.speech = null
     } finally {
@@ -361,13 +495,10 @@ export function createVoiceController({
   function checkSpeechEngine() {
     if (!desktop?.isDesktop) return
     const label = ui.listenButton.querySelector('small')
-    const ready = state.engine !== 'whisper'
-      ? loadVoskModel(voskModelUrl(state.accent)).then(() => true)
-      : desktop.getSpeechEngineStatus().then(status => status.available)
-    label.textContent = 'Loading offline voice recognition…'
-    ready.then(available => {
-      label.textContent = available ? 'Offline voice recognition ready' : 'Offline voice recognition unavailable'
-    }).catch(() => { label.textContent = 'Offline voice recognition unavailable' })
+    label.textContent = engineUsesDeepgram(state.engine) ? 'Checking Enhanced Voice…' : 'Loading offline voice recognition…'
+    checkRecognitionReadiness({ engine: state.engine, accent: state.accent, desktop, deepgramApiKey: state.deepgramKey }).then(status => {
+      label.textContent = status.available ? status.message : `${engineUsesDeepgram(state.engine) ? 'Enhanced Voice' : 'Offline voice recognition'} unavailable: ${status.message}`
+    }).catch(() => { label.textContent = engineUsesDeepgram(state.engine) ? 'Enhanced Voice unavailable' : 'Offline voice recognition unavailable' })
   }
 
   // Sound check: eight seconds of the chosen input, then a verdict and a tip.
@@ -403,6 +534,12 @@ export function createVoiceController({
 
   function initialize() {
     if (ui.engine) ui.engine.value = state.engine
+    if (ui.deepgramKey) ui.deepgramKey.value = state.deepgramKey
+    if (ui.deepgramModel) ui.deepgramModel.value = state.deepgramModel
+    const renderProviderSettings = () => {
+      if (ui.deepgramSettings) ui.deepgramSettings.hidden = !engineUsesDeepgram(state.engine)
+    }
+    renderProviderSettings()
     if (ui.accent) {
       ui.accent.value = state.accent
       ui.accent.addEventListener('change', event => {
@@ -442,8 +579,20 @@ export function createVoiceController({
     globalThis.addEventListener?.('beforeunload', () => { state.audio.stop() })
     refreshAudioDevices({ quiet: true })
     ui.engine?.addEventListener('change', event => {
-      state.engine = event.target.value
+      state.engine = normalizeVoiceEngine(event.target.value)
       storage.setItem('spoken-word-engine', state.engine)
+      renderProviderSettings()
+      checkSpeechEngine()
+    })
+    ui.deepgramKey?.addEventListener('change', event => {
+      state.deepgramKey = String(event.target.value || '').trim()
+      if (state.deepgramKey) storage.setItem(DEEPGRAM_API_KEY_STORAGE_KEY, state.deepgramKey)
+      else storage.removeItem(DEEPGRAM_API_KEY_STORAGE_KEY)
+      checkSpeechEngine()
+    })
+    ui.deepgramModel?.addEventListener('change', event => {
+      state.deepgramModel = normalizeDeepgramModel(event.target.value)
+      storage.setItem(DEEPGRAM_MODEL_STORAGE_KEY, state.deepgramModel)
       checkSpeechEngine()
     })
     checkSpeechEngine()

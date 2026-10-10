@@ -45,6 +45,7 @@ export function encodePcmWav(samples, sampleRate = WHISPER_SAMPLE_RATE) {
 }
 
 function calculateRms(samples) {
+  if (!samples.length) return 0
   let sum = 0
   for (const sample of samples) sum += sample * sample
   return Math.sqrt(sum / samples.length)
@@ -64,19 +65,29 @@ export class RecognitionSegmenter {
     const searchSamples = Math.round((options.cutSearchSeconds ?? 1.5) * this.targetRate)
     this.cutSearchSamples = Math.max(0, Math.min(this.segmentSamples - 1, searchSamples))
     this.cutFrameSamples = Math.max(1, Math.round(0.05 * this.targetRate))
+    this.minimumFinalSamples = Math.max(1, Math.round((options.minimumFinalSeconds ?? 0.8) * this.targetRate))
+    this.speechPaddingSamples = Math.max(0, Math.round((options.speechPaddingSeconds ?? 0.2) * this.targetRate))
     this.chunks = []
     this.bufferedSamples = 0
+    this.hasBufferedSpeech = false
   }
 
   append(samples, sampleRate) {
     const resampled = resampleAudio(samples, sampleRate, this.targetRate)
-    if (!resampled.length) return
+    if (!resampled.length) return false
+    const audible = this.hasAudibleSamples(resampled)
+    if (audible) this.hasBufferedSpeech = true
     this.chunks.push(resampled)
     this.bufferedSamples += resampled.length
+    return audible
   }
 
   hasSegment() {
     return this.bufferedSamples >= this.segmentSamples
+  }
+
+  hasRemainder() {
+    return this.bufferedSamples >= this.minimumFinalSamples
   }
 
   takeSegment() {
@@ -96,7 +107,21 @@ export class RecognitionSegmenter {
     const remainder = combined.slice(advance)
     this.chunks = remainder.length ? [remainder] : []
     this.bufferedSamples = remainder.length
+    this.hasBufferedSpeech = this.hasAudibleSamples(remainder)
     return calculateRms(segment) >= this.minimumRms ? segment : null
+  }
+
+  takeRemainder() {
+    if (!this.hasRemainder() || !this.hasBufferedSpeech) return null
+    const combined = new Float32Array(this.bufferedSamples)
+    let offset = 0
+    for (const chunk of this.chunks) {
+      combined.set(chunk, offset)
+      offset += chunk.length
+    }
+    const speech = this.trimToSpeech(combined)
+    this.clear()
+    return calculateRms(speech) >= this.minimumRms ? speech : null
   }
 
   findQuietCut(samples) {
@@ -115,9 +140,33 @@ export class RecognitionSegmenter {
     return cut
   }
 
+  hasAudibleSamples(samples) {
+    const frame = this.cutFrameSamples
+    for (let start = 0; start < samples.length; start += frame) {
+      if (calculateRms(samples.subarray(start, Math.min(samples.length, start + frame))) >= this.minimumRms) return true
+    }
+    return false
+  }
+
+  trimToSpeech(samples) {
+    const frame = this.cutFrameSamples
+    let first = -1
+    let last = -1
+    for (let start = 0; start < samples.length; start += frame) {
+      const end = Math.min(samples.length, start + frame)
+      if (calculateRms(samples.subarray(start, end)) >= this.minimumRms) {
+        if (first === -1) first = start
+        last = end
+      }
+    }
+    if (first === -1) return new Float32Array()
+    return samples.slice(Math.max(0, first - this.speechPaddingSamples), Math.min(samples.length, last + this.speechPaddingSamples))
+  }
+
   clear() {
     this.chunks = []
     this.bufferedSamples = 0
+    this.hasBufferedSpeech = false
   }
 }
 
@@ -128,6 +177,8 @@ export class OfflineRecognitionController {
     this.onStatus = options.onStatus || (() => {})
     this.onError = options.onError || (() => {})
     this.segmenter = new RecognitionSegmenter(options)
+    this.flushDelayMs = options.flushDelayMs ?? 900
+    this.flushTimer = null
     this.running = false
     this.processing = false
     this.lastTranscript = ''
@@ -140,23 +191,41 @@ export class OfflineRecognitionController {
 
   stop() {
     this.running = false
+    this.clearFlushTimer()
     this.segmenter.clear()
     this.onStatus('stopped')
   }
 
   append(samples, sampleRate) {
     if (!this.running) return
-    this.segmenter.append(samples, sampleRate)
+    const audible = this.segmenter.append(samples, sampleRate)
+    if (audible || this.flushTimer === null) this.scheduleFlush()
     this.drain()
   }
 
-  drain() {
+  clearFlushTimer() {
+    if (this.flushTimer !== null) globalThis.clearTimeout(this.flushTimer)
+    this.flushTimer = null
+  }
+
+  scheduleFlush() {
+    this.clearFlushTimer()
+    if (!this.running || !this.segmenter.hasRemainder()) return
+    this.flushTimer = globalThis.setTimeout(() => {
+      this.flushTimer = null
+      this.drain({ final: true })
+    }, this.flushDelayMs)
+  }
+
+  drain({ final = false } = {}) {
     if (!this.running || this.processing) return
 
     let segment = null
-    while (this.segmenter.hasSegment() && !segment) segment = this.segmenter.takeSegment()
+    if (final) segment = this.segmenter.takeRemainder()
+    else while (this.segmenter.hasSegment() && !segment) segment = this.segmenter.takeSegment()
     if (!segment) return
 
+    this.clearFlushTimer()
     this.processing = true
     this.onStatus('processing')
     const wav = encodePcmWav(segment, this.segmenter.targetRate)
@@ -175,7 +244,10 @@ export class OfflineRecognitionController {
         this.processing = false
         if (!this.running) return
         this.onStatus('listening')
-        queueMicrotask(() => this.drain())
+        queueMicrotask(() => {
+          if (this.segmenter.hasSegment()) this.drain()
+          else this.scheduleFlush()
+        })
       })
   }
 }

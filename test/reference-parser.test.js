@@ -11,6 +11,13 @@ test('parses spoken numbered books and a verse range', () => {
   assert.deepEqual(parseReference('First Corinthians chapter thirteen verse four to seven'), { book: '1 Corinthians', chapter: 13, startVerse: 4, endVerse: 7, reference: '1 Corinthians 13:4–7' })
 })
 
+test('parses cardinal words before numbered Bible books in speech', () => {
+  assert.equal(parseReference('One John chapter four verse four')?.reference, '1 John 4:4')
+  assert.equal(parseReference('Two Kings chapter five verse one')?.reference, '2 Kings 5:1')
+  assert.equal(parseReference('Three John verse two')?.reference, '3 John 1:2')
+  assert.equal(parseReference('One Corinthians thirteen four')?.reference, '1 Corinthians 13:4')
+})
+
 test('parses psalm wording', () => {
   assert.deepEqual(parseReference('Turn with me to Psalm twenty three verse one'), { book: 'Psalms', chapter: 23, startVerse: 1, endVerse: 1, reference: 'Psalms 23:1' })
 })
@@ -93,4 +100,13 @@ test('reads "two" between verse numbers as a range when speech engines mishear "
   assert.equal(parseReference('romans eight verse twenty eight two thirty')?.reference, 'Romans 8:28–30')
   assert.equal(parseReference('john one two')?.reference, 'John 1:2')
   assert.equal(parseReference('psalm twenty two')?.reference, 'Psalms 22')
+})
+
+test('parses compact book chapter verse tokens from speech transcripts', () => {
+  assert.equal(parseReference('John316')?.reference, 'John 3:16')
+  assert.equal(parseReference('Romans828')?.reference, 'Romans 8:28')
+  assert.equal(parseReference('Psalm119105')?.reference, 'Psalms 119:105')
+  assert.equal(parseReference('John 316')?.reference, 'John 3:16')
+  assert.equal(parseReference('Romans 828')?.reference, 'Romans 8:28')
+  assert.equal(parseReference('Psalm 119105')?.reference, 'Psalms 119:105')
 })

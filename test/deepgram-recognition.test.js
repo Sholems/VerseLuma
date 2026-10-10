@@ -1,0 +1,97 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  DeepgramRecognitionController,
+  createDeepgramUrl,
+  encodeLinear16,
+  parseDeepgramMessage
+} from '../src/deepgram-recognition.js'
+
+class FakeWebSocket {
+  static instances = []
+  static OPEN = 1
+
+  constructor(url, protocols) {
+    this.url = url
+    this.protocols = protocols
+    this.readyState = 0
+    this.sent = []
+    FakeWebSocket.instances.push(this)
+  }
+
+  open() {
+    this.readyState = 1
+    this.onopen?.()
+  }
+
+  send(value) {
+    this.sent.push(value)
+  }
+
+  message(value) {
+    this.onmessage?.({ data: value })
+  }
+
+  close(code = 1000) {
+    this.readyState = 3
+    this.onclose?.({ code })
+  }
+}
+
+test('builds a Deepgram live transcription URL for linear PCM', () => {
+  const url = createDeepgramUrl({ model: 'nova-3', sampleRate: 48_000 })
+
+  assert.match(url, /^wss:\/\/api\.deepgram\.com\/v1\/listen\?/)
+  assert.match(url, /model=nova-3/)
+  assert.match(url, /encoding=linear16/)
+  assert.match(url, /sample_rate=48000/)
+  assert.match(url, /interim_results=true/)
+})
+
+test('encodes float audio as little-endian signed 16-bit PCM', () => {
+  const encoded = encodeLinear16(new Float32Array([-1, 0, 1]))
+  const view = new DataView(encoded.buffer)
+
+  assert.equal(view.getInt16(0, true), -32768)
+  assert.equal(view.getInt16(2, true), 0)
+  assert.equal(view.getInt16(4, true), 32767)
+})
+
+test('parses Deepgram final transcripts and word confidence', () => {
+  const parsed = parseDeepgramMessage(JSON.stringify({
+    is_final: true,
+    channel: {
+      alternatives: [{
+        transcript: 'John chapter three verse sixteen',
+        words: [{ word: 'John', confidence: 0.98 }]
+      }]
+    }
+  }))
+
+  assert.equal(parsed.transcript, 'John chapter three verse sixteen')
+  assert.equal(parsed.final, true)
+  assert.deepEqual(parsed.words, [{ word: 'John', conf: 0.98 }])
+})
+
+test('streams queued audio and emits partial and final transcripts', () => {
+  FakeWebSocket.instances = []
+  const events = []
+  const controller = new DeepgramRecognitionController({
+    apiKey: 'dg_test',
+    model: 'nova-3',
+    WebSocketClass: FakeWebSocket,
+    onPartial: text => events.push(`partial:${text}`),
+    onTranscript: text => events.push(`final:${text}`)
+  })
+
+  controller.append(new Float32Array([0.1, -0.1]), 48_000)
+  const socket = FakeWebSocket.instances[0]
+  assert.deepEqual(socket.protocols, ['token', 'dg_test'])
+  assert.equal(socket.sent.length, 0)
+  socket.open()
+  assert.equal(socket.sent.length, 1)
+  socket.message(JSON.stringify({ is_final: false, channel: { alternatives: [{ transcript: 'John three' }] } }))
+  socket.message(JSON.stringify({ is_final: true, channel: { alternatives: [{ transcript: 'John 3:16' }] } }))
+
+  assert.deepEqual(events, ['partial:John three', 'final:John 3:16'])
+})

@@ -4,6 +4,7 @@ import { createVoiceController } from '../voice-controller.js'
 import { chapterCount, findPassage, loadTranslation, verseCount } from '../bible.js'
 import { escapeHtml } from '../html.js'
 import { IGNORE_BELOW, averageWordConfidence, resolveBook, scoreDetection } from '../voice-confidence.js'
+import { findVoiceQuoteMatch } from '../voice-quote-matcher.js'
 
 let app = null
 let voice
@@ -93,7 +94,7 @@ function record(entry) {
 }
 
 // A detection from the voice controller: judge it, then preview it, send it live, or hold it back.
-async function handleDetection(found, { source, words = null, text = '', engine = 'vosk' }) {
+async function handleDetection(found, { source, words = null, text = '', engine = 'vosk', mode = engine }) {
   if (!found) return false
   if (found.waiting) {
     if (source === 'final') record({ heard: text, reference: found.heard, outcome: 'waiting', why: 'Heard a chapter; waiting to see if a verse follows.' })
@@ -112,10 +113,12 @@ async function handleDetection(found, { source, words = null, text = '', engine 
   const { parsed, passage } = findPassage(reference, app.state.translation)
   const key = parsed.reference
   // Partial speech repeats itself many times; only a finished phrase that repeats counts as "heard twice".
-  const repeated = source === 'final' && log.some(entry => entry.key === key && entry.source === 'final' && Date.now() - entry.time < REPEAT_MS)
-  if (!correction && key === app.previewReference()) return false
+  const confirmsPreview = ['whisper', 'deepgram'].includes(engine) && key === app.previewReference()
+  const repeated = source === 'final' && (confirmsPreview || log.some(entry => entry.key === key && entry.source === 'final' && Date.now() - entry.time < REPEAT_MS))
+  if (!correction && key === app.previewReference() && !confirmsPreview) return false
   const confidence = scoreDetection({ reference: parsed, meta, source, wordConfidence: averageWordConfidence(words, heardReference || meta.heard), context, correction, repeated, relative, resolvedBook })
-  const base = { heard: text, reference: parsed.reference, parsed, key, book: parsed.book, confidence, source, engine, alternatives: alternativesFor(parsed, meta) }
+  const requiresConfirmation = (mode.startsWith('both') && engine === 'vosk' && !correction) || found.quote
+  const base = { heard: text, reference: parsed.reference, parsed, key, book: parsed.book, confidence, source, engine, mode, alternatives: alternativesFor(parsed, meta) }
 
   if (!passage.length) {
     record({ ...base, outcome: 'rejected', why: `${parsed.reference} is not in ${translationName()}.` })
@@ -126,7 +129,7 @@ async function handleDetection(found, { source, words = null, text = '', engine 
     if (source !== 'partial') record({ ...base, outcome: 'ignored', why: `Too unsure to show (${confidence.score}%). ${confidence.reasons.filter(reason => reason.startsWith('-')).join('; ')}` })
     return false
   }
-  const result = app.showVoiceDetection(parsed, { confidence, correction, sinceAutoLive: Date.now() - lastAutoLive })
+  const result = app.showVoiceDetection(parsed, { confidence, correction, sinceAutoLive: Date.now() - lastAutoLive, requiresConfirmation, confirmationReason: found.quote ? 'quote' : 'fast' })
   if (result.live && app.state.autoMode === 'automatic') lastAutoLive = Date.now()
   record({ ...base, outcome: result.live ? 'live' : result.held ? 'held' : 'preview', why: result.why })
   if (!result.live) showHeardCard(parsed.reference, confidence, base.alternatives)
@@ -239,6 +242,7 @@ export function setupVoice() {
     getCurrentPassage: () => app.show.preview?.parsed || app.show.live?.parsed,
     getPreviewReference: app.previewReference,
     normalizeReference: parsed => findPassage(parsed, app.state.translation).parsed.reference,
+    findQuoteMatch: text => findVoiceQuoteMatch(text, { translation: app.state.translation }),
     onDetection: handleDetection,
     onListeningChange: () => {
       app.updateFollow()

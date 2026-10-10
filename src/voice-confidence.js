@@ -36,6 +36,12 @@ export function scoreDetection({ reference, meta = {}, source = 'final', wordCon
     reasons.push(`${points > 0 ? '+' : ''}${points} ${reason}`)
   }
   if (relative) add(4, 'a verse in the passage already on screen')
+  if (meta.quoteMatch) {
+    if (meta.quote?.loose) add(-4, 'matched a paraphrased Bible quote')
+    else add(6, 'matched quoted Bible words')
+    if ((meta.quote?.margin || 0) >= 10) add(4, 'clear top Bible-text match')
+    if ((meta.quote?.words || 0) >= 8) add(3, 'enough quoted words heard')
+  }
   if (meta.saidChapter) add(8, 'said "chapter"')
   if (meta.saidVerse) add(10, 'said "verse"')
   if (meta.soundAlike) add(-14, `book name heard as "${meta.heard}"`)

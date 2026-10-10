@@ -46,6 +46,7 @@ const TYPED_ONLY_ALIASES = new Set(['gen', 'ex', 'lev', 'num', 'deut', 'josh', '
 
 const BOOKS = BOOK_DATA.map(([canonical, , aliases]) => [canonical, aliases])
 const MAX_VERSE = 176
+const CARDINAL_BOOK_PREFIXES = { 1: 'one', 2: 'two', 3: 'three' }
 
 // The speech model hears the "-ians" ending as either "ans" or "ins", whatever the rest of the name sounded like.
 function withEndingVariants(option) {
@@ -61,6 +62,12 @@ function withSoundAlikes(alias) {
   )
 }
 
+function bookAliases(canonical, aliases) {
+  const numbered = canonical.match(/^([123]) (.+)$/)
+  if (!numbered) return aliases
+  return [...new Set([...aliases, `${CARDINAL_BOOK_PREFIXES[numbered[1]]} ${numbered[2].toLowerCase()}`])]
+}
+
 // Books that come in numbered pairs are often cited without "first" or "second" ("Corinthians thirteen").
 // The chapter usually decides which one is meant; when both have it, the sermon's context decides later.
 const AMBIGUOUS_BOOKS = {
@@ -72,11 +79,18 @@ const CHAPTER_COUNTS = new Map(BOOK_DATA.map(([canonical, chapters]) => [canonic
 
 // Aliases as word lists, longest first so "1 john" wins over "john" at the same position.
 const ALIASES = [
-  ...BOOK_DATA.flatMap(([canonical, chapters, aliases]) => aliases.flatMap(alias => withSoundAlikes(alias).map(words => ({ canonical, chapters, alias, words, soundAlike: words.join(' ') !== alias })))),
+  ...BOOK_DATA.flatMap(([canonical, chapters, aliases]) => bookAliases(canonical, aliases).flatMap(alias => withSoundAlikes(alias).map(words => ({ canonical, chapters, alias, words, soundAlike: words.join(' ') !== alias })))),
   ...Object.entries(AMBIGUOUS_BOOKS).flatMap(([alias, candidates]) => withSoundAlikes(alias).map(words => ({
     canonical: candidates[0], candidates, chapters: Math.max(...candidates.map(name => CHAPTER_COUNTS.get(name))), alias, words, soundAlike: words.join(' ') !== alias
   })))
 ].sort((a, b) => b.words.length - a.words.length)
+
+const COMPACT_BOOK_WORDS = new Map()
+for (const alias of ALIASES) {
+  if (alias.words.length === 1 && /^[a-z]+$/.test(alias.words[0]) && !COMPACT_BOOK_WORDS.has(alias.words[0])) {
+    COMPACT_BOOK_WORDS.set(alias.words[0], alias.chapters)
+  }
+}
 
 const UNITS = new Map(['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine'].map((word, value) => [word, value]))
 const TEENS = new Map(['ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen'].map((word, index) => [word, index + 10]))
@@ -87,7 +101,7 @@ const RANGE_WORDS = new Set(['to', 'through', 'thru', 'till', 'until'])
 
 export function tokenize(input) {
   if (!input?.trim()) return []
-  return input.toLowerCase()
+  const tokens = input.toLowerCase()
     .replace(/\b1st\b/g, 'first').replace(/\b2nd\b/g, 'second').replace(/\b3rd\b/g, 'third')
     .replace(/['’]/g, '')
     .replace(/(\d)\s*[-–—]\s*(\d)/g, '$1 to $2')
@@ -96,6 +110,28 @@ export function tokenize(input) {
     .replace(/[^a-z0-9: ]+/g, ' ')
     .split(/\s+/)
     .filter(Boolean)
+  return tokens.flatMap(expandCompactReferenceToken)
+}
+
+function expandCompactReferenceToken(token) {
+  const match = token.match(/^([a-z]+)(\d{3,6})$/)
+  if (!match) return [token]
+  const [, bookWord, digits] = match
+  const chapters = COMPACT_BOOK_WORDS.get(bookWord)
+  if (!chapters) return [token]
+  const compact = readCompactChapterVerse(digits, chapters)
+  if (compact) return [bookWord, String(compact.chapter), String(compact.startVerse)]
+  return [token]
+}
+
+function readCompactChapterVerse(token, chapters) {
+  if (!/^\d{3,6}$/.test(token || '')) return null
+  for (let chapterLength = 1; chapterLength <= Math.min(3, token.length - 1); chapterLength++) {
+    const chapter = Number(token.slice(0, chapterLength))
+    const verse = Number(token.slice(chapterLength))
+    if (chapter >= 1 && chapter <= chapters && verse >= 1 && verse <= MAX_VERSE) return { chapter, startVerse: verse, endVerse: verse }
+  }
+  return null
 }
 
 const SPEECH_NUMBER_ALIASES = new Map([
@@ -192,6 +228,9 @@ function readReferenceAfterBook(tokens, index, book) {
     const verses = readVerseRange(tokens, position + 1, { implicitRange: tokens[position] === 'verses' })
     return verses && { chapter: 1, ...verses, saidChapter, saidVerse: true }
   }
+
+  const compact = readNumber(tokens, position + 1) ? null : readCompactChapterVerse(tokens[position], book.chapters)
+  if (compact) return { ...compact, next: position + 1, saidChapter, saidVerse: false }
 
   const chapter = readNumber(tokens, position)
   if (!chapter || chapter.value < 1) return null
