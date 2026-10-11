@@ -2,7 +2,7 @@
 // It is plain markup; src/main.js and the controllers attach behaviour to it after it is in the page.
 import { SHORTCUTS } from './shortcuts.js'
 import { CONNECT_LAYOUTS } from './social-links.js'
-import { DEEPGRAM_MODELS } from './deepgram-recognition.js'
+import { DEEPGRAM_ACCENT_PROFILES, DEEPGRAM_MODELS } from './deepgram-recognition.js'
 import { VOICE_ENGINE_OPTIONS } from './voice-engines.js'
 
 const icon = paths => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`
@@ -31,6 +31,9 @@ const voiceEngineOptions = () => VOICE_ENGINE_OPTIONS
   .map(option => `<option value="${option.value}">${option.label}</option>`)
   .join('')
 const deepgramModelOptions = () => DEEPGRAM_MODELS
+  .map(option => `<option value="${option.value}">${option.label}</option>`)
+  .join('')
+const deepgramAccentOptions = () => DEEPGRAM_ACCENT_PROFILES
   .map(option => `<option value="${option.value}">${option.label}</option>`)
   .join('')
 
@@ -93,6 +96,7 @@ export function operatorLayout({ desktop, topbarLogo }) {
           <div id="deepgramSettings" class="voice-provider-settings" hidden>
             <label class="field"><span class="field-label">Deepgram API key</span><input id="deepgramKey" type="password" placeholder="Paste your Deepgram key" autocomplete="off"></label>
             <div class="row"><button id="deepgramTest" class="button" type="button">Test key</button><span id="deepgramStatus" class="hint"></span></div>
+            <label class="field"><span class="field-label">Spoken English profile</span><select id="deepgramAccent">${deepgramAccentOptions()}</select></label>
             <label class="field"><span class="field-label">Deepgram model</span><select id="deepgramModel">${deepgramModelOptions()}</select></label>
             <p class="hint">Enhanced Voice uses internet and your own Deepgram account. If the connection drops, VerseLuma continues with bundled Whisper Base offline.</p>
           </div>` : ''}

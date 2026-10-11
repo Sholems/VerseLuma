@@ -118,7 +118,7 @@ async function handleDetection(found, { source, words = null, text = '', engine 
   const confirmsPreview = ['whisper', 'deepgram'].includes(engine) && key === app.previewReference()
   const repeated = source === 'final' && (confirmsPreview || log.some(entry => entry.key === key && entry.source === 'final' && Date.now() - entry.time < REPEAT_MS))
   if (!correction && key === app.previewReference() && !confirmsPreview) return false
-  const confidence = scoreDetection({ reference: parsed, meta, source, wordConfidence: averageWordConfidence(words, heardReference || meta.heard), context, correction, repeated, relative, resolvedBook })
+  const confidence = scoreDetection({ reference: parsed, meta, source, wordConfidence: averageWordConfidence(words, heardReference || meta.heard), context, correction, repeated, relative, resolvedBook, engine })
   const requiresConfirmation = Boolean(found.quote)
   const base = { heard: text, reference: parsed.reference, parsed, key, book: parsed.book, confidence, source, engine, mode, alternatives: alternativesFor(parsed, meta) }
 

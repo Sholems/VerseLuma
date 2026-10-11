@@ -8,8 +8,17 @@ contextBridge.exposeInMainWorld('spokenWordDesktop', {
   openExternal: url => ipcRenderer.invoke('app:open-external', url),
   getSpeechEngineStatus: model => ipcRenderer.invoke('speech:status', model),
   transcribeAudio: audio => ipcRenderer.invoke('speech:transcribe', audio),
+  cancelSpeechTranscription: () => ipcRenderer.send('speech:cancel'),
   logVoiceEvent: (name, details) => ipcRenderer.send('diagnostics:voice', name, details),
   checkDeepgram: options => ipcRenderer.invoke('deepgram:check', options),
+  startDeepgram: options => ipcRenderer.invoke('deepgram:start', options),
+  appendDeepgram: audio => ipcRenderer.send('deepgram:append', audio),
+  stopDeepgram: () => ipcRenderer.send('deepgram:stop'),
+  onDeepgramEvent: callback => {
+    const listener = (_event, payload) => callback(payload)
+    ipcRenderer.on('deepgram:event', listener)
+    return () => ipcRenderer.removeListener('deepgram:event', listener)
+  },
   openOutput: displayId => ipcRenderer.invoke('presenter:open-output', displayId),
   openStage: displayId => ipcRenderer.invoke('presenter:open-stage', displayId),
   closeStage: () => ipcRenderer.invoke('presenter:close-stage'),

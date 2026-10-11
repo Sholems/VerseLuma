@@ -56,3 +56,35 @@ test('the installer carries Whisper Base and no Vosk resource', () => {
   assert.ok(fs.existsSync(path.resolve(import.meta.dirname, '..', 'vendor', 'whisper', 'whisper-server.exe')))
   assert.equal(packageJson.build.extraResources.some(resource => resource.to === 'vosk'), false)
 })
+
+test('a timed-out Whisper request restarts the server instead of poisoning later attempts', async () => {
+  const appPath = makeSpeechFiles(['whisper-server.exe', MODELS.base.file])
+  const service = new OfflineSpeechService({
+    isPackaged: false,
+    appPath,
+    resourcesPath: '',
+    transcriptionTimeoutMs: 5,
+    fetchImpl: (_url, { signal }) => new Promise((_resolve, reject) => {
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true })
+    })
+  })
+  service.start = async () => ({ available: true })
+  service.ensureServer = async () => 54321
+  let restarted = 0
+  service.restartServer = () => { restarted += 1 }
+  const wav = Buffer.alloc(44)
+  wav.write('RIFF', 0)
+  wav.write('WAVE', 8)
+
+  await assert.rejects(service.transcribe(wav), /timed out/i)
+  assert.equal(restarted, 1)
+
+  fs.rmSync(appPath, { recursive: true, force: true })
+})
+
+test('Whisper uses two threads and Silero voice detection, and the installer carries the detection model', () => {
+  assert.equal(MODELS.base.threads, 2)
+  const whisperResource = packageJson.build.extraResources.find(resource => resource.to === 'whisper')
+  assert.ok(whisperResource.filter.includes('ggml-silero-v5.1.2.bin'))
+  assert.ok(fs.existsSync(path.resolve(import.meta.dirname, '..', 'vendor', 'whisper', 'ggml-silero-v5.1.2.bin')))
+})

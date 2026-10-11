@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { checkRecognitionReadiness, createSerialDetectionHandler, resolveAvailableVoiceEngine, savedVoiceEngine } from '../src/voice-controller.js'
+import { checkRecognitionReadiness, createSerialDetectionHandler, deepgramFailureReason, resolveAvailableVoiceEngine, savedVoiceEngine } from '../src/voice-controller.js'
 
 test('processes overlapping recognition callbacks in arrival order', async () => {
   const events = []
@@ -96,4 +96,10 @@ test('requires a Deepgram API key for Enhanced Voice', async () => {
   const ready = await checkRecognitionReadiness({ engine: 'deepgram', accent: 'us', desktop: {}, deepgramApiKey: 'dg_test' })
   assert.equal(ready.available, true)
   assert.match(ready.message, /Deepgram Enhanced Voice ready/)
+})
+
+test('does not replace a streaming failure with a successful key-check message', () => {
+  const failure = new Error('Deepgram stream failed: socket reset')
+  assert.equal(deepgramFailureReason(failure, { ok: true, status: 200 }), failure)
+  assert.match(deepgramFailureReason(failure, { ok: false, status: 401 }).message, /rejected the API key/i)
 })

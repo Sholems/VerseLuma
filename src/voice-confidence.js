@@ -28,7 +28,7 @@ export function resolveBook(candidates, context = {}) {
 // meta: from the parser (heard, soundAlike, saidChapter, saidVerse, candidates).
 // source: 'final' (a finished phrase), 'settled' (speech paused) or 'partial' (still being spoken).
 // wordConfidence: the speech engine's own confidence in those words (0–1), when it gives one.
-export function scoreDetection({ reference, meta = {}, source = 'final', wordConfidence = null, context = {}, correction = false, repeated = false, relative = false, resolvedBook = null }) {
+export function scoreDetection({ reference, meta = {}, source = 'final', wordConfidence = null, context = {}, correction = false, repeated = false, relative = false, resolvedBook = null, engine = '' }) {
   let score = 62
   const reasons = []
   const add = (points, reason) => {
@@ -50,6 +50,8 @@ export function scoreDetection({ reference, meta = {}, source = 'final', wordCon
     else add(-20, `could be ${meta.candidates.join(' or ')}`)
   }
   if (reference.endVerse === null) add(-8, 'no verse number')
+  // Deepgram writes the numbers itself ("John 3:16"), so a full chapter and verse from it is rarely misheard.
+  else if (engine === 'deepgram' && !meta.soundAlike && !meta.quoteMatch && !relative) add(10, 'exact chapter and verse from Deepgram')
   if (source === 'partial') add(-10, 'still being spoken')
   else if (source === 'settled') add(-4, 'speaker paused')
   if (wordConfidence !== null && Number.isFinite(wordConfidence)) {

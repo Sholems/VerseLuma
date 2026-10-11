@@ -2,15 +2,35 @@ import { resampleAudio } from './offline-recognition.js'
 
 export const DEEPGRAM_API_KEY_STORAGE_KEY = 'spoken-word-deepgram-key'
 export const DEEPGRAM_MODEL_STORAGE_KEY = 'spoken-word-deepgram-model'
+export const DEEPGRAM_ACCENT_STORAGE_KEY = 'spoken-word-deepgram-accent'
 export const DEFAULT_DEEPGRAM_MODEL = 'nova-3'
+export const DEFAULT_DEEPGRAM_ACCENT = 'african'
 
 export const DEEPGRAM_MODELS = [
   { value: 'nova-3', label: 'Nova 3 - best accuracy' },
   { value: 'nova-2', label: 'Nova 2 - stable' }
 ]
 
+// Deepgram has no Nigerian-English locale. Its broad `en` model is the correct
+// all-accent hint; regional choices remain available for churches elsewhere.
+export const DEEPGRAM_ACCENT_PROFILES = [
+  { value: 'african', label: 'African / Global English (recommended)', language: 'en' },
+  { value: 'british', label: 'British English', language: 'en-GB' },
+  { value: 'american', label: 'American English', language: 'en-US' },
+  { value: 'indian', label: 'Indian English', language: 'en-IN' }
+]
+
 export function normalizeDeepgramModel(value) {
   return DEEPGRAM_MODELS.some(model => model.value === value) ? value : DEFAULT_DEEPGRAM_MODEL
+}
+
+export function normalizeDeepgramAccent(value) {
+  return DEEPGRAM_ACCENT_PROFILES.some(profile => profile.value === value) ? value : DEFAULT_DEEPGRAM_ACCENT
+}
+
+export function deepgramLanguageForAccent(value) {
+  const accent = normalizeDeepgramAccent(value)
+  return DEEPGRAM_ACCENT_PROFILES.find(profile => profile.value === accent).language
 }
 
 // Sent at 16 kHz: a third of the data of 48 kHz, so a slow church connection keeps up, with the same accuracy for speech.
@@ -22,10 +42,10 @@ export const DEEPGRAM_KEYTERMS = ['Genesis', 'Exodus', 'Leviticus', 'Deuteronomy
   'Mark', 'Luke', 'John', 'Acts', 'Romans', 'Corinthians', 'Galatians', 'Ephesians', 'Philippians', 'Colossians', 'Thessalonians',
   'Timothy', 'Titus', 'Philemon', 'Hebrews', 'James', 'Peter', 'Jude', 'Revelation', 'chapter', 'verse']
 
-export function createDeepgramUrl({ model = DEFAULT_DEEPGRAM_MODEL, sampleRate = DEEPGRAM_SAMPLE_RATE, keyterms = true } = {}) {
+export function createDeepgramUrl({ model = DEFAULT_DEEPGRAM_MODEL, accent = DEFAULT_DEEPGRAM_ACCENT, sampleRate = DEEPGRAM_SAMPLE_RATE, keyterms = true } = {}) {
   const params = new URLSearchParams({
     model: normalizeDeepgramModel(model),
-    language: 'en-US',
+    language: deepgramLanguageForAccent(accent),
     encoding: 'linear16',
     sample_rate: String(Math.round(sampleRate || 48_000)),
     channels: '1',
@@ -61,6 +81,9 @@ export function encodeLinear16(samples) {
 
 export function parseDeepgramMessage(data) {
   const payload = typeof data === 'string' ? JSON.parse(data) : data
+  if (payload?.type === 'Error') {
+    throw new Error(String(payload.description || payload.message || payload.code || 'Deepgram returned a streaming error.'))
+  }
   const alternative = payload?.channel?.alternatives?.[0]
   const transcript = String(alternative?.transcript || '').replace(/\s+/g, ' ').trim()
   if (!transcript) return null
@@ -79,8 +102,9 @@ export class DeepgramInterimSettler {
   constructor({
     delayMs = 320,
     onSettled = () => {},
-    setTimer = globalThis.setTimeout,
-    clearTimer = globalThis.clearTimeout
+    // Wrapped: browsers throw "Illegal invocation" if setTimeout is called as a method of another object.
+    setTimer = (callback, ms) => globalThis.setTimeout(callback, ms),
+    clearTimer = timer => globalThis.clearTimeout(timer)
   } = {}) {
     this.delayMs = delayMs
     this.onSettled = onSettled
@@ -113,6 +137,7 @@ export class DeepgramRecognitionController {
   constructor({
     apiKey,
     model = DEFAULT_DEEPGRAM_MODEL,
+    accent = DEFAULT_DEEPGRAM_ACCENT,
     keyterms = true,
     WebSocketClass = globalThis.WebSocket,
     onTranscript = () => {},
@@ -122,6 +147,7 @@ export class DeepgramRecognitionController {
   } = {}) {
     this.apiKey = String(apiKey || '').trim()
     this.model = normalizeDeepgramModel(model)
+    this.accent = normalizeDeepgramAccent(accent)
     this.keyterms = keyterms
     this.WebSocketClass = WebSocketClass
     this.onTranscript = onTranscript
@@ -148,7 +174,7 @@ export class DeepgramRecognitionController {
     // The timer alone must not keep a process (or a test) running.
     this.keepAlive.unref?.()
     this.stopped = false
-    const socket = new this.WebSocketClass(createDeepgramUrl({ model: this.model, sampleRate: this.sampleRate, keyterms: this.keyterms }), ['token', this.apiKey])
+    const socket = new this.WebSocketClass(createDeepgramUrl({ model: this.model, accent: this.accent, sampleRate: this.sampleRate, keyterms: this.keyterms }), ['token', this.apiKey])
     socket.binaryType = 'arraybuffer'
     this.socket = socket
     socket.onopen = () => {

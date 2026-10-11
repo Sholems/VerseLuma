@@ -18,8 +18,8 @@ test('uses the generated VerseLuma mark for packaged and runtime window icons', 
 
 test('uses one stable Windows application identity', () => {
   assert.equal(packageJson.build.appId, 'org.verseluma.desktop')
-  assert.equal(packageJson.version, '0.13.1')
-  assert.equal(packageJson.buildVersion, '0.13.1.0')
+  assert.equal(packageJson.version, '0.13.3')
+  assert.equal(packageJson.buildVersion, '0.13.3.0')
   assert.match(mainSource, /app\.setAppUserModelId\('org\.verseluma\.desktop'\)/)
 })
 

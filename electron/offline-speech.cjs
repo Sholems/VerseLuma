@@ -4,10 +4,13 @@ const net = require('node:net')
 const path = require('node:path')
 
 const MODELS = {
-  base: { file: 'ggml-base.en.bin', label: 'Base English', threads: 1, required: true }
+  base: { file: 'ggml-base.en.bin', label: 'Base English', threads: 2, required: true }
 }
 const BIBLE_REFERENCE_PROMPT = 'Church sermon. Transcribe Bible book, chapter and verse exactly.'
 const MAX_AUDIO_BYTES = 2 * 1024 * 1024
+// Silero voice-activity detection (MIT, from the whisper.cpp project): Whisper only works on actual speech, so
+// noise, music and silence come back empty in a tenth of a second instead of being "transcribed" for seconds.
+const VAD_MODEL = 'ggml-silero-v5.1.2.bin'
 
 function getWhisperDirectory({ isPackaged, resourcesPath, appPath }) {
   return isPackaged ? path.join(resourcesPath, 'whisper') : path.join(appPath, 'vendor', 'whisper')
@@ -88,6 +91,8 @@ class OfflineSpeechService {
     this.activeAbort = null
     this.stopping = false
     this.lastError = ''
+    this.fetchImpl = options.fetchImpl || globalThis.fetch
+    this.transcriptionTimeoutMs = options.transcriptionTimeoutMs || 20_000
   }
 
   modelPath() {
@@ -148,6 +153,10 @@ class OfflineSpeechService {
       '--language', 'en',
       '--threads', String(MODELS[this.modelName].threads),
       '--audio-ctx', '256',
+      '--best-of', '1',
+      '--no-fallback',
+      '--suppress-nst',
+      ...(fs.existsSync(path.join(this.directory, VAD_MODEL)) ? ['--vad', '--vad-model', path.join(this.directory, VAD_MODEL)] : []),
       '--prompt', BIBLE_REFERENCE_PROMPT
     ], {
       cwd: this.directory,
@@ -184,31 +193,57 @@ class OfflineSpeechService {
     const form = new FormData()
     form.append('file', new Blob([buffer], { type: 'audio/wav' }), 'speech.wav')
     form.append('response_format', 'json')
-    this.activeAbort = new AbortController()
-    const timeout = setTimeout(() => this.activeAbort?.abort(new Error('Offline transcription timed out.')), 30_000)
+    const controller = new AbortController()
+    this.activeAbort = controller
+    let timedOut = false
+    const timeout = setTimeout(() => {
+      timedOut = true
+      controller.abort(new Error('Offline transcription timed out.'))
+    }, this.transcriptionTimeoutMs)
     try {
-      const response = await fetch(`http://127.0.0.1:${port}/inference`, {
+      const response = await this.fetchImpl(`http://127.0.0.1:${port}/inference`, {
         method: 'POST',
         body: form,
-        signal: this.activeAbort.signal
+        signal: controller.signal
       })
       if (!response.ok) throw new Error(`Offline speech engine returned HTTP ${response.status}.`)
       const result = await response.json()
       return { text: String(result?.text || '').replace(/\s+/g, ' ').trim() }
+    } catch (error) {
+      if (timedOut) {
+        this.restartServer()
+        throw new Error('Offline transcription timed out. The speech engine was restarted; try a clearer or quieter audio feed.')
+      }
+      throw error
     } finally {
       clearTimeout(timeout)
-      this.activeAbort = null
+      if (this.activeAbort === controller) this.activeAbort = null
     }
+  }
+
+  restartServer() {
+    const child = this.serverProcess
+    this.serverProcess = null
+    this.serverPort = null
+    this.serverPromise = null
+    if (child && !child.killed) child.kill()
+  }
+
+  cancel() {
+    if (!this.activeAbort) return false
+    const controller = this.activeAbort
+    this.activeAbort = null
+    controller.abort(new Error('Offline transcription cancelled.'))
+    this.restartServer()
+    // A new listening session must not wait behind work from the old session.
+    this.queue = Promise.resolve()
+    return true
   }
 
   stop() {
     this.stopping = true
-    this.activeAbort?.abort()
-    this.activeAbort = null
-    if (this.serverProcess && !this.serverProcess.killed) this.serverProcess.kill()
-    this.serverProcess = null
-    this.serverPort = null
-    this.serverPromise = null
+    this.cancel()
+    this.restartServer()
   }
 }
 

@@ -106,6 +106,14 @@ export class TranscriptDetector {
     return pending
   }
 
+  // A chapter heard on its own ("Psalm 23") is held in case a verse follows; when nothing more is said, it is
+  // taken as the whole chapter.
+  takePending() {
+    const pending = this.pending
+    this.pending = null
+    return pending
+  }
+
   reset() {
     this.previous = []
     this.pending = null

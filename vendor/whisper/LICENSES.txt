@@ -9,3 +9,5 @@ OpenAI Whisper model data
 Copyright (c) 2022 OpenAI
 License: MIT
 Converted model source: https://huggingface.co/ggerganov/whisper.cpp
+
+ggml-silero-v5.1.2.bin: Silero VAD (MIT License, (c) Silero Team), converted by the whisper.cpp project (MIT).

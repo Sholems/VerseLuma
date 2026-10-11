@@ -1,7 +1,7 @@
 {
   "name": "verseluma",
-  "version": "0.13.2",
-  "buildVersion": "0.13.1.0",
+  "version": "0.13.4",
+  "buildVersion": "0.13.3.0",
   "private": true,
   "description": "Voice-assisted Bible scripture presentation for live church services",
   "author": "VerseLuma",
@@ -59,6 +59,7 @@
           "whisper-cli.exe",
           "whisper-server.exe",
           "ggml-base.en.bin",
+          "ggml-silero-v5.1.2.bin",
           "LICENSES.txt"
         ]
       },
@@ -127,6 +128,7 @@
     "compression": "maximum"
   },
   "dependencies": {
-    "grandi": "2.0.2"
+    "grandi": "2.0.2",
+    "ws": "^8.22.0"
   }
 }

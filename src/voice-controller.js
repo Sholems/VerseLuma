@@ -5,14 +5,19 @@ import {
   getAudioErrorMessage
 } from './audio-input.js'
 import {
+  DEEPGRAM_ACCENT_STORAGE_KEY,
   DEEPGRAM_API_KEY_STORAGE_KEY,
   createDeepgramCheckUrl,
+  createDeepgramUrl,
   DEEPGRAM_MODEL_STORAGE_KEY,
   DeepgramInterimSettler,
   DeepgramRecognitionController,
-  normalizeDeepgramModel
+  encodeLinear16,
+  normalizeDeepgramAccent,
+  normalizeDeepgramModel,
+  parseDeepgramMessage
 } from './deepgram-recognition.js'
-import { OfflineRecognitionController } from './offline-recognition.js'
+import { OfflineRecognitionController, resampleAudio } from './offline-recognition.js'
 import { TranscriptDetector, findCompleteDetection, findSettledDetection } from './transcript-detector.js'
 import { DEFAULT_VOICE_ENGINE, normalizeVoiceEngine, voiceEngineOption } from './voice-engines.js'
 
@@ -24,6 +29,22 @@ export function savedVoiceEngine(storage) {
 
 function engineUsesDeepgram(engine) {
   return voiceEngineOption(engine)?.provider === 'deepgram'
+}
+
+export function explainDeepgram(result) {
+  if (!result) return ''
+  if (result.ok) return 'Deepgram accepted the key.'
+  if (result.status === 401 || result.status === 403) return 'Deepgram rejected the API key. Copy it again from console.deepgram.com (API Keys).'
+  if (result.status === 402) return 'The Deepgram account has no credit left. Add credit at console.deepgram.com.'
+  if (result.status === 429) return 'Deepgram is limiting requests from this account. Try again in a minute.'
+  if (result.status === 0) return result.message || 'No internet connection to Deepgram.'
+  return `Deepgram refused the request (${result.status})${result.message ? `: ${result.message}` : ''}.`
+}
+
+export function deepgramFailureReason(streamError, checkResult) {
+  if (!checkResult || checkResult.ok) return streamError
+  const explained = explainDeepgram(checkResult)
+  return explained ? new Error(explained) : streamError
 }
 
 export async function checkRecognitionReadiness({ engine, desktop, deepgramApiKey = '' }) {
@@ -127,6 +148,7 @@ export function createVoiceController({
     session: 0,
     deepgramKey: storage.getItem(DEEPGRAM_API_KEY_STORAGE_KEY) || '',
     deepgramModel: normalizeDeepgramModel(storage.getItem(DEEPGRAM_MODEL_STORAGE_KEY)),
+    deepgramAccent: normalizeDeepgramAccent(storage.getItem(DEEPGRAM_ACCENT_STORAGE_KEY)),
     paused: false,
     deepgramKeyterms: true,
     lastDeepgramDetection: null,
@@ -157,6 +179,16 @@ export function createVoiceController({
   function detect(text, words = null, engine = 'browser') {
     if (state.paused) return false
     const found = state.detector.pushDetailed(text, getCurrentPassage())
+    clearTimeout(state.pendingTimer)
+    if (found?.waiting) {
+      state.pendingTimer = setTimeout(() => {
+        const pending = state.detector.takePending()
+        if (!pending || state.paused) return
+        const details = { source: 'settled', words, text, engine, mode: state.engine }
+        if (engine === 'deepgram') submitDeepgramDetection(pending, details)
+        else submitDetection(pending, details)
+      }, 1500)
+    }
     if (found) {
       const details = { source: 'final', words, text, engine, mode: state.engine }
       return engine === 'deepgram' ? submitDeepgramDetection(found, details) : submitDetection(found, details)
@@ -222,9 +254,9 @@ export function createVoiceController({
     const controller = new OfflineRecognitionController({
       transcribe: audio => desktop.transcribeAudio(audio),
       // Keep a complete spoken reference together when there is no pause between its book, chapter and verse.
-      segmentSeconds: 4,
-      overlapSeconds: 1.25,
-      flushDelayMs: 700,
+      segmentSeconds: 3.5,
+      overlapSeconds: 1,
+      flushDelayMs: 550,
       onTranscript: text => {
         state.transcript = `${state.transcript} ${text}`.trim().slice(-700)
         ui.transcript.textContent = state.transcript
@@ -237,23 +269,18 @@ export function createVoiceController({
       onError: stopWithError
     })
     controller.start()
-    return controller
-  }
-
-  // Deepgram's own reason for refusing, in plain words.
-  function explainDeepgram(result) {
-    if (!result) return ''
-    if (result.ok) return 'Deepgram accepted the key.'
-    if (result.status === 401 || result.status === 403) return 'Deepgram rejected the API key. Copy it again from console.deepgram.com (API Keys).'
-    if (result.status === 402) return 'The Deepgram account has no credit left. Add credit at console.deepgram.com.'
-    if (result.status === 429) return 'Deepgram is limiting requests from this account. Try again in a minute.'
-    if (result.status === 0) return result.message || 'No internet connection to Deepgram.'
-    return `Deepgram refused the request (${result.status})${result.message ? `: ${result.message}` : ''}.`
+    return {
+      append: (samples, rate) => controller.append(samples, rate),
+      stop: () => {
+        controller.stop()
+        desktop.cancelSpeechTranscription?.()
+      }
+    }
   }
 
   async function checkDeepgram(keyterms = state.deepgramKeyterms) {
     if (!desktop?.checkDeepgram) return null
-    return desktop.checkDeepgram({ key: state.deepgramKey, url: createDeepgramCheckUrl({ model: state.deepgramModel, keyterms }) })
+    return desktop.checkDeepgram({ key: state.deepgramKey, url: createDeepgramCheckUrl({ model: state.deepgramModel, accent: state.deepgramAccent, keyterms }) })
   }
 
   // When the stream fails: ask Deepgram why. If only the Bible keyterms are refused, carry on without them;
@@ -281,8 +308,9 @@ export function createVoiceController({
         state.speech = await setupDeepgramRecognition(session)
         return state.speech
       }
-      const explained = explainDeepgram(withTerms)
-      if (explained) reason = new Error(explained)
+      // A successful account check only proves the key and options are valid. Keep the
+      // original streaming error after the one reconnect has already been used.
+      reason = deepgramFailureReason(reason, withTerms)
     } catch {}
     return switchToWhisperFallback(reason, null, session)
   }
@@ -327,28 +355,77 @@ export function createVoiceController({
         if (found?.reference) submitDeepgramDetection(found, { source: 'final', words, text, local: true })
       }
     })
+    const handleMessage = data => {
+      const message = parseDeepgramMessage(data)
+      if (!message) return
+      if (message.final) handleTranscript(message.transcript, message.words)
+      else handlePartial(message.transcript, message.words)
+    }
+    const handleTranscript = (text, words) => {
+      settler.clear()
+      state.transcript = `${state.transcript} ${text}`.trim().slice(-700)
+      ui.transcript.textContent = state.transcript
+      noteHeard(text)
+      onTranscript(text, true)
+      detect(text, words, 'deepgram')
+    }
+    const handlePartial = (text, words) => {
+      showTranscript(text)
+      noteHeard(text)
+      onTranscript(text, false)
+      const found = findCompleteDetection(text)
+      if (found?.reference) {
+        settler.clear()
+        submitDeepgramDetection(found, { source: 'final', words, text, local: true })
+      } else settler.push(text, words)
+    }
+
+    if (desktop?.startDeepgram && desktop?.onDeepgramEvent) {
+      let unsubscribe = () => {}
+      let stopped = false
+      const controller = {
+        append(samples, rate) {
+          if (stopped) return
+          const resampled = rate && rate !== 16_000 ? resampleAudio(samples, rate, 16_000) : samples
+          desktop.appendDeepgram(encodeLinear16(resampled))
+        },
+        stop() {
+          if (stopped) return
+          stopped = true
+          settler.clear()
+          unsubscribe()
+          desktop.stopDeepgram()
+        }
+      }
+      unsubscribe = desktop.onDeepgramEvent(event => {
+        if (stopped || session !== state.session) return
+        try {
+          if (event?.type === 'message') handleMessage(event.data)
+          else if (event?.type === 'status' && state.listening) ui.listenBadge.textContent = event.status === 'connected' ? 'Enhanced' : 'Listening'
+          else if (event?.type === 'error') void handleDeepgramFailure(new Error(event.message), controller, session)
+        } catch (error) {
+          void handleDeepgramFailure(error, controller, session)
+        }
+      })
+      try {
+        await desktop.startDeepgram({
+          key: state.deepgramKey,
+          url: createDeepgramUrl({ model: state.deepgramModel, accent: state.deepgramAccent, keyterms: state.deepgramKeyterms })
+        })
+        return controller
+      } catch (error) {
+        controller.stop()
+        return switchToWhisperFallback(error, null, session)
+      }
+    }
+
     const controller = new DeepgramRecognitionController({
       apiKey: state.deepgramKey,
       model: state.deepgramModel,
+      accent: state.deepgramAccent,
       keyterms: state.deepgramKeyterms,
-      onTranscript: (text, words) => {
-        settler.clear()
-        state.transcript = `${state.transcript} ${text}`.trim().slice(-700)
-        ui.transcript.textContent = state.transcript
-        noteHeard(text)
-        onTranscript(text, true)
-        detect(text, words, 'deepgram')
-      },
-      onPartial: (text, words) => {
-        showTranscript(text)
-        noteHeard(text)
-        onTranscript(text, false)
-        const found = findCompleteDetection(text)
-        if (found?.reference) {
-          settler.clear()
-          submitDeepgramDetection(found, { source: 'final', words, text, local: true })
-        } else settler.push(text, words)
-      },
+      onTranscript: handleTranscript,
+      onPartial: handlePartial,
       onStatus: statusName => {
         if (state.listening) ui.listenBadge.textContent = statusName === 'connected' ? 'Enhanced' : 'Listening'
       },
@@ -373,7 +450,9 @@ export function createVoiceController({
   }
   function heardTime(found) {
     const book = String(found?.reference?.book || '').toLowerCase().split(' ').pop()
-    return state.heardWords.get(book) || Date.now()
+    // The book's first mention, unless that was long ago (a later reference to a verse in the same book).
+    const at = state.heardWords.get(book)
+    return at && Date.now() - at < 8000 ? at : Date.now()
   }
 
   function setListening(active, message = '') {
@@ -381,6 +460,7 @@ export function createVoiceController({
     if (ui.engine) ui.engine.disabled = active
     if (ui.deepgramKey) ui.deepgramKey.disabled = active
     if (ui.deepgramModel) ui.deepgramModel.disabled = active
+    if (ui.deepgramAccent) ui.deepgramAccent.disabled = active
     ui.listenButton.classList.toggle('active', active)
     ui.listenBadge.textContent = active ? 'Listening' : 'Stopped'
     ui.listenBadge.classList.toggle('on', active)
@@ -516,9 +596,11 @@ export function createVoiceController({
       if (desktop?.isDesktop) {
         if (ui.deepgramKey) state.deepgramKey = String(ui.deepgramKey.value || '').trim()
         if (ui.deepgramModel) state.deepgramModel = normalizeDeepgramModel(ui.deepgramModel.value)
+        if (ui.deepgramAccent) state.deepgramAccent = normalizeDeepgramAccent(ui.deepgramAccent.value)
         if (state.deepgramKey) storage.setItem(DEEPGRAM_API_KEY_STORAGE_KEY, state.deepgramKey)
         else storage.removeItem(DEEPGRAM_API_KEY_STORAGE_KEY)
         storage.setItem(DEEPGRAM_MODEL_STORAGE_KEY, state.deepgramModel)
+        storage.setItem(DEEPGRAM_ACCENT_STORAGE_KEY, state.deepgramAccent)
         const ready = await resolveAvailableVoiceEngine({ engine: state.engine, desktop, deepgramApiKey: state.deepgramKey })
         if (!ready.status.available) throw new Error(ready.message)
         state.activeEngine = ready.engine
@@ -601,6 +683,7 @@ export function createVoiceController({
   async function testDeepgramKey() {
     state.deepgramKey = String(ui.deepgramKey?.value || '').trim()
     state.deepgramModel = normalizeDeepgramModel(ui.deepgramModel?.value)
+    state.deepgramAccent = normalizeDeepgramAccent(ui.deepgramAccent?.value)
     if (!state.deepgramKey) { ui.deepgramStatus.textContent = 'Paste your Deepgram API key first.'; return }
     storage.setItem(DEEPGRAM_API_KEY_STORAGE_KEY, state.deepgramKey)
     ui.deepgramTest.disabled = true
@@ -619,6 +702,7 @@ export function createVoiceController({
     if (ui.engine) ui.engine.value = state.engine
     if (ui.deepgramKey) ui.deepgramKey.value = state.deepgramKey
     if (ui.deepgramModel) ui.deepgramModel.value = state.deepgramModel
+    if (ui.deepgramAccent) ui.deepgramAccent.value = state.deepgramAccent
     const renderProviderSettings = () => {
       if (ui.deepgramSettings) ui.deepgramSettings.hidden = !engineUsesDeepgram(state.engine)
     }
@@ -669,6 +753,11 @@ export function createVoiceController({
     ui.deepgramModel?.addEventListener('change', event => {
       state.deepgramModel = normalizeDeepgramModel(event.target.value)
       storage.setItem(DEEPGRAM_MODEL_STORAGE_KEY, state.deepgramModel)
+      checkSpeechEngine()
+    })
+    ui.deepgramAccent?.addEventListener('change', event => {
+      state.deepgramAccent = normalizeDeepgramAccent(event.target.value)
+      storage.setItem(DEEPGRAM_ACCENT_STORAGE_KEY, state.deepgramAccent)
       checkSpeechEngine()
     })
     checkSpeechEngine()

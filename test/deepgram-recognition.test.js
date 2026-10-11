@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  DEEPGRAM_ACCENT_PROFILES,
   DeepgramInterimSettler,
   DeepgramRecognitionController,
   createDeepgramUrl,
   encodeLinear16,
+  normalizeDeepgramAccent,
   parseDeepgramMessage
 } from '../src/deepgram-recognition.js'
 
@@ -47,6 +49,15 @@ test('builds a Deepgram live transcription URL for linear PCM', () => {
   assert.match(url, /encoding=linear16/)
   assert.match(url, /sample_rate=48000/)
   assert.match(url, /interim_results=true/)
+  assert.equal(new URL(url).searchParams.get('language'), 'en')
+})
+
+test('uses broad English for African accents and keeps explicit regional choices', () => {
+  assert.equal(normalizeDeepgramAccent('african'), 'african')
+  assert.equal(normalizeDeepgramAccent('unknown'), 'african')
+  assert.equal(DEEPGRAM_ACCENT_PROFILES.find(profile => profile.value === 'african').language, 'en')
+  assert.equal(new URL(createDeepgramUrl({ accent: 'british' })).searchParams.get('language'), 'en-GB')
+  assert.equal(new URL(createDeepgramUrl({ accent: 'american' })).searchParams.get('language'), 'en-US')
 })
 
 test('encodes float audio as little-endian signed 16-bit PCM', () => {
@@ -72,6 +83,13 @@ test('parses Deepgram final transcripts and word confidence', () => {
   assert.equal(parsed.transcript, 'John chapter three verse sixteen')
   assert.equal(parsed.final, true)
   assert.deepEqual(parsed.words, [{ word: 'John', conf: 0.98 }])
+})
+
+test('surfaces Deepgram streaming error payloads instead of silently ignoring them', () => {
+  assert.throws(
+    () => parseDeepgramMessage(JSON.stringify({ type: 'Error', code: 'INVALID_QUERY', description: 'Unsupported option' })),
+    /Unsupported option/
+  )
 })
 
 test('streams queued audio and emits partial and final transcripts', () => {
@@ -166,4 +184,32 @@ test('the app log has a warn level (a missing one crashed the main process)', as
   const { createRequire } = await import('node:module')
   const { AppLogger } = createRequire(import.meta.url)('../electron/app-logger.cjs')
   assert.equal(typeof AppLogger.prototype.warn, 'function')
+})
+
+test('interim settling works with browser-strict timers (the "Illegal invocation" bug)', async () => {
+  const { DeepgramInterimSettler } = await import('../src/deepgram-recognition.js')
+  const original = globalThis.setTimeout
+  const originalClear = globalThis.clearTimeout
+  // Like Chromium: calling the timer as a method of another object throws.
+  globalThis.setTimeout = function (callback, ms) {
+    if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation')
+    return original(callback, ms)
+  }
+  globalThis.clearTimeout = function (timer) {
+    if (this !== undefined && this !== globalThis) throw new TypeError('Illegal invocation')
+    return originalClear(timer)
+  }
+  try {
+    const settled = await new Promise((resolve, reject) => {
+      try {
+        const settler = new DeepgramInterimSettler({ delayMs: 10, onSettled: text => resolve(text) })
+        settler.push('Romans 8 28')
+        settler.push('Romans 8:28')
+      } catch (error) { reject(error) }
+    })
+    assert.equal(settled, 'Romans 8:28')
+  } finally {
+    globalThis.setTimeout = original
+    globalThis.clearTimeout = originalClear
+  }
 })

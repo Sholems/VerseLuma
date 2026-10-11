@@ -12,6 +12,7 @@ const { PresentationServer } = require('./web-server.cjs')
 const { NdiOutput } = require('./ndi-output.cjs')
 const { MediaStore, exportPowerPoint, importKind, IMAGE_EXTENSIONS: MEDIA_IMAGE_EXTENSIONS, VIDEO_EXTENSIONS: MEDIA_VIDEO_EXTENSIONS } = require('./media-store.cjs')
 const { OfflineSpeechService } = require('./offline-speech.cjs')
+const { DeepgramSpeechService } = require('./deepgram-speech.cjs')
 const { AppLogger } = require('./app-logger.cjs')
 const { readSongSources } = require('./song-import.cjs')
 const { createBackup, planBackup, readBackupManifest, restoreBackup } = require('./backup.cjs')
@@ -80,6 +81,7 @@ const keyFillWindows = { fill: null, key: null }
 let currentPayload = null
 let stagePayload = null
 let speechService = null
+let deepgramService = null
 let backgroundLibrary = null
 let bibleLibrary = null
 let dataStore = null
@@ -856,6 +858,24 @@ app.whenReady().then(() => {
     if (event.sender !== operatorWindow?.webContents) throw new Error('Transcription is only available to the operator window.')
     return speechService.transcribe(audio)
   })
+  ipcMain.on('speech:cancel', event => {
+    if (event.sender === operatorWindow?.webContents) speechService.cancel()
+  })
+  deepgramService = new DeepgramSpeechService({
+    onEvent: payload => {
+      if (operatorWindow && !operatorWindow.isDestroyed()) operatorWindow.webContents.send('deepgram:event', payload)
+    }
+  })
+  ipcMain.handle('deepgram:start', (event, options) => {
+    if (!fromOperator(event)) throw new Error('Voice streaming is only available to the operator window.')
+    return deepgramService.start(options)
+  })
+  ipcMain.on('deepgram:append', (event, audio) => {
+    if (fromOperator(event)) deepgramService.append(audio)
+  })
+  ipcMain.on('deepgram:stop', event => {
+    if (fromOperator(event)) deepgramService.stop()
+  })
   // Asks Deepgram, over HTTPS with a third of a second of silence, whether this key and these options are accepted,
   // and returns its own reason when they are not.
   ipcMain.handle('deepgram:check', async (event, { key = '', url = '' } = {}) => {
@@ -954,6 +974,7 @@ process.on('uncaughtExceptionMonitor', error => logger.error('process.uncaught-e
 process.on('unhandledRejection', error => logger.error('process.unhandled-rejection', error))
 app.on('before-quit', () => {
   logger.info('app.stop')
+  deepgramService?.stop()
   speechService?.stop()
 })
 app.on('window-all-closed', () => app.quit())
