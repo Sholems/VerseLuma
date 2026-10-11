@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Voice detection — VerseLuma</title>
-  <meta name="description" content="Let VerseLuma listen to the preacher and prepare each passage as it is mentioned — set up the microphone, choose how it goes live, and handle corrections.">
+  <meta name="description" content="Let VerseLuma listen to the preacher and put each passage on screen as it is mentioned — get a free Deepgram key, set up the microphone, follow the reading and move by voice.">
   <meta property="og:title" content="Voice detection">
-  <meta property="og:description" content="Let VerseLuma listen to the preacher and prepare each passage as it is mentioned — set up the microphone, choose how it goes live, and handle corrections.">
+  <meta property="og:description" content="Let VerseLuma listen to the preacher and put each passage on screen as it is mentioned — get a free Deepgram key, set up the microphone, follow the reading and move by voice.">
   <meta property="og:image" content="https://verseluma.com/img/hero-scripture.jpg">
   <link rel="canonical" href="https://verseluma.com/docs/voice">
   <link rel="icon" href="../assets/favicon.png">
@@ -33,18 +33,44 @@
 </nav><article class="doc">
     <p class="crumbs"><a href="./">User manual</a> › Chapter 4</p>
     <h1>Voice detection</h1>
-    <p class="lead">Let VerseLuma listen to the preacher and prepare each passage as it is mentioned — set up the microphone, choose how it goes live, and handle corrections.</p>
-<p>With voice detection on, VerseLuma listens to the preacher. When it hears a reference such as “turn with me to Romans chapter eight, verse twenty-eight”, the passage is ready on Preview — or live, if you choose. <b>Enhanced Voice</b> uses Deepgram online for the fastest, most accurate results; bundled <b>Whisper Base</b> works offline and takes over automatically if the connection drops.</p>
+    <p class="lead">Let VerseLuma listen to the preacher and put each passage on screen as it is mentioned — get a free Deepgram key, set up the microphone, follow the reading and move by voice.</p>
+<p>With voice detection on, VerseLuma listens to the preacher. When it hears a reference such as “turn with me to Romans chapter eight, verse twenty-eight”, the passage is on screen in about a second and a half. It follows the reading verse by verse, recognises a verse quoted without its reference, and moves when the preacher says “read on” or “go back to verse 16”.</p>
+<p>There are two engines:</p>
+<table>
+  <tr><th>Engine</th><th>How it works</th><th>Best for</th></tr>
+  <tr><td><b>Enhanced Voice — Deepgram online</b> (recommended)</td><td>Fastest and most accurate, including African, British, American and Indian English. Needs internet and your own free Deepgram key.</td><td>Every Sunday service with internet.</td></tr>
+  <tr><td><b>Whisper Base — offline</b></td><td>Included with VerseLuma and runs on this computer. A little slower. Takes over automatically if the internet drops.</td><td>Venues with no internet, outreaches and camps.</td></tr>
+</table>
+
+<h2 id="deepgram-key">Get your free Deepgram key</h2>
+<p>Deepgram is the speech service behind Enhanced Voice. Each church uses its own Deepgram account, so your audio and your usage belong to you. New Deepgram accounts receive <b>$200 of free credit</b> — enough for hundreds of hours of live listening, which is many months of Sunday services for most churches. (See <a href="https://deepgram.com/pricing" target="_blank" rel="noopener">deepgram.com/pricing</a> for Deepgram's current offer and rates.)</p>
+<ol>
+  <li>Go to <a href="https://console.deepgram.com/signup" target="_blank" rel="noopener">console.deepgram.com/signup</a> and sign up with Google, GitHub or your email address. Use the church's email if you can, so the account stays with the church when volunteers change.</li>
+  <li>Answer the short welcome questions (any answers are fine) and you arrive in the Deepgram <b>Console</b>. Your free credit is shown under <b>Billing</b>.</li>
+  <li>In the menu on the left, open <b>API Keys</b> and click <b>Create a New API Key</b>.</li>
+  <li>Give it a name such as <b>VerseLuma</b>, leave the permission as <b>Member</b> and the expiry as <b>Never</b>, then click <b>Create Key</b>.</li>
+  <li>Click <b>Copy</b> to copy the key. <b>Deepgram shows it only once</b> — paste it into VerseLuma straight away (below), or keep it somewhere safe such as the church's password manager.</li>
+</ol>
+<div class="callout"><p><b>Keep the key private</b>Anyone with the key can use your Deepgram credit. Don't post it in group chats or screenshots. If it leaks, delete it under <b>API Keys</b> in the Deepgram Console and create a new one.</p></div>
+
+<h2 id="use-key">Use the key in VerseLuma</h2>
+<ol>
+  <li>Open the <b>Scripture</b> tab and find the <b>Voice</b> settings.</li>
+  <li>Under <b>Recognition engine</b>, choose <b>Enhanced Voice - Deepgram online (recommended)</b>.</li>
+  <li>Paste your key into <b>Deepgram API key</b> and click <b>Test key</b>. In a moment it should say the key works. If it doesn't, the message says why — usually a key copied with a missing character, or no internet.</li>
+  <li>Choose the <b>Spoken English profile</b> that sounds most like your preachers. <b>African / Global English</b> suits most churches; leave <b>Deepgram model</b> on <b>Nova 3 - best accuracy</b>.</li>
+</ol>
+<p>VerseLuma keeps the key on this computer only. When the internet drops during a service, it carries on with Whisper offline and returns to Deepgram once the connection is back.</p>
+<div class="callout tip"><p><b>Watch your credit</b>Deepgram is only used while <b>Start listening</b> is on, so stop listening after the sermon. You can see how much credit is left under <b>Billing</b> and <b>Usage</b> in the Deepgram Console. When it runs low, add a payment method there, or switch to Whisper offline, which is free.</p></div>
 
 <h2 id="setup">Set up the microphone</h2>
 <ol>
   <li>Get the preacher's sound into the computer. The best source is an <b>aux or record output from the sound desk</b> into the computer's line-in or a USB audio interface. A USB microphone near a speaker also works.</li>
   <li>In the <b>Scripture</b> tab, open <b>Audio input</b> and choose that input.</li>
   <li>Click <b>Test</b> and ask someone to speak. The <b>Level</b> bar should move well into the middle when they talk.</li>
-  <li>Choose <b>Enhanced Voice - Deepgram online</b> and enter your Deepgram API key for normal live use. Choose <b>Whisper Base - offline fallback</b> when the venue has no internet.</li>
 </ol>
 <div class="callout tip"><p><b>Tip</b>A clean feed from the sound desk is much more reliable than a room microphone: there is no echo, music or congregation noise.</p></div>
-<div class="callout"><p><b>Privacy</b>Enhanced Voice streams the selected microphone audio to Deepgram for transcription. Whisper Base processes it only on this computer.</p></div>
+<div class="callout"><p><b>Privacy</b>Enhanced Voice streams the selected audio to Deepgram for transcription, under your church's Deepgram account. Whisper offline processes it only on this computer.</p></div>
 
 <h2 id="listen">Start listening</h2>
 <p>Click <b>Start listening</b> in the Scripture tab. The badge changes from <b>Stopped</b> to listening, and what VerseLuma hears appears under <b>Heard</b>. Click again to stop.</p>
@@ -52,27 +78,42 @@
 <h2 id="go-live">When a passage is detected</h2>
 <table>
   <tr><th>Setting</th><th>What happens</th><th>Best for</th></tr>
-  <tr><td><b>Wait for me to send it live</b></td><td>The passage goes to Preview. You check it and press <kbd>Enter</kbd>.</td><td>Most churches — you stay in control.</td></tr>
-  <tr><td><b>Send live after 5 seconds</b></td><td>A countdown runs on Preview; press <kbd>Esc</kbd> to cancel it.</td><td>A confident operator who wants speed.</td></tr>
+  <tr><td><b>Smart</b> (recommended)</td><td>References VerseLuma is sure of go live after 1 second; others wait on Preview for you.</td><td>Most churches — fast, and you stay in control of doubtful ones.</td></tr>
+  <tr><td><b>Wait for me to send it live</b></td><td>The passage goes to Preview. You check it and press <kbd>Enter</kbd>.</td><td>Operators who want to approve everything.</td></tr>
+  <tr><td><b>Send live after 5 seconds</b></td><td>A countdown runs on Preview; press <kbd>Esc</kbd> to cancel it.</td><td>A confident operator who wants a moment to check.</td></tr>
   <tr><td><b>Send live immediately</b></td><td>The passage goes straight to the projector.</td><td>Small services without an operator.</td></tr>
 </table>
 
 <h2 id="confidence">How sure VerseLuma is</h2>
 <p>Every reference gets a confidence score. Clear references (“John chapter three verse sixteen”) follow your setting above. <b>Unsure</b> ones — a book name that sounds like another, or no verse number — only go to Preview, whatever the setting. <b>Very unsure</b> ones are ignored.</p>
-<p>The <b>Heard</b> card over the monitors shows the reference, how sure VerseLuma is, and <b>why</b> — for example “book name unclear” or “no verse number”. If it heard the wrong passage, click <b>Search</b> on the card: Scripture search opens with what was heard, ready for you to correct.</p>
+<p>The <b>Heard</b> card over the monitors shows the reference, how sure VerseLuma is, and <b>why</b>. If it heard the wrong passage, click one of the suggestions under <b>Or:</b>, or click <b>Search</b> to correct it in Scripture search.</p>
 <p>If the preacher corrects themselves — “no, Romans chapter <i>eight</i>” or “I mean verse seventeen” — VerseLuma replaces what it just showed.</p>
 
-<h2 id="log">Detection log</h2>
-<p>Click <b>Detection log…</b> under the recent detections to see every reference VerseLuma heard, how sure it was, what it did and why. Click <b>Show</b> beside an ignored one to use it anyway. Use <b>Copy</b> to send the log to support.</p>
+<h2 id="quotes">Verses quoted without a reference</h2>
+<p>Preachers often quote a verse without naming it: “For God so loved the world…”. VerseLuma recognises the words and asks on the card: <b>“Is this John 3:16?”</b>, with the verse text to compare. Click <b>Yes, show it</b> (or press <kbd>Enter</kbd>) to put it on screen, pick another verse under <b>Or:</b>, or click <b>×</b> to ignore it. Quotations never go live by themselves.</p>
 
-<h2 id="follow">Auto-follow</h2>
-<p>Press <b>Auto-follow</b> under the Live monitor and VerseLuma moves the slides on by itself as the passage is read aloud or a song is sung. It works while listening is on; press it again to stop.</p>
+<h2 id="follow">Follow the reading</h2>
+<p>Once a passage is live, VerseLuma follows along as it is read aloud and moves to the next verse or slide when the current one has been read — and on into the next verse of the chapter when the reader carries on. It also moves through song lyrics as they are sung. It works while listening is on; press <b>Auto-follow</b> under the Live monitor to turn it off or on.</p>
+<p>On the <b>stage display</b>, the words already read are dimmed and the phrase being read is underlined in gold, so the preacher and an interpreter always keep their place.</p>
+
+<h2 id="commands">Move by voice</h2>
+<p>While a passage is live, the preacher can move it by speaking:</p>
+<table>
+  <tr><th>The preacher says</th><th>VerseLuma</th></tr>
+  <tr><td>“Next verse”, “read on”, “keep reading”</td><td>Moves to the next verse.</td></tr>
+  <tr><td>“Previous verse”, “go back one verse”</td><td>Moves back one verse.</td></tr>
+  <tr><td>“Go back to verse 28”, “look at verse 30”</td><td>Jumps to that verse if it is in the passage on screen; otherwise shows that verse of the same chapter.</td></tr>
+</table>
+
+<h2 id="log">Detection log</h2>
+<p>Click <b>Detection log…</b> under the recent detections to see every reference VerseLuma heard, how sure it was, what it did and why, and how long it took from hearing it to putting it on screen. Click <b>Show</b> beside an ignored one to use it anyway. Use <b>Copy</b> to send the log to support.</p>
 
 <h2 id="tips">Tips for good results</h2>
 <ul>
   <li>Ask preachers to say “chapter” and “verse” — it makes references unmistakable.</li>
   <li>Keep the input level healthy: too quiet and words are missed, too loud and they distort.</li>
   <li>For books that sound alike (Philippians and Philemon, John and Joel), VerseLuma uses the passage already on screen and the books used earlier in the service to decide.</li>
+  <li>Voice detection pauses during songs, so lyrics are not mistaken for references.</li>
 </ul>
 
     <nav class="pager" aria-label="Chapters">

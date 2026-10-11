@@ -1,0 +1,38 @@
+VerseLuma 0.13.5 - Microsoft Store submission
+Package: VerseLuma-0.13.5-Store.appx  (version 0.13.5.0, identity DigitalTricksMarketingHub.VerseLuma)
+In Partner Center: open VerseLuma > Create a new submission (or Update) > Packages > drag in the .appx,
+remove the 0.12.0 package from the list, then update "What's new" and the certification notes below.
+
+=== "What's new in this version" (paste into the Store listing) ===
+- Enhanced Voice by Deepgram: Bible references on screen in about 1.5 seconds, tuned for African,
+  British, American and Indian English. New Deepgram accounts include $200 of free credit.
+- Offline Whisper voice is faster, ignores music and noise, and takes over if the internet drops.
+- Smart mode: sure references go live after 1 second; doubtful ones wait on Preview.
+- "Is this John 3:16?" - a verse quoted without its reference is offered with one click to show it.
+- Follow the reading: slides move on as the passage is read; the stage display underlines the
+  phrase being read.
+- Move by voice: "next verse", "read on", "previous verse", "go back to verse 16".
+- Birthday and anniversary celebration slides from your members list, richer text slides, more
+  moving backgrounds, Scripture layouts and song styles.
+- A clearer installer and many fixes.
+
+=== Description - add this paragraph near the top of the Store description ===
+Voice detection that keeps up with the preacher: VerseLuma listens for Bible references and quoted
+verses and puts the passage on screen in about a second and a half, then follows the reading verse
+by verse. Enhanced Voice uses your own Deepgram account (new accounts include $200 of free credit);
+the bundled offline engine works with no internet at all.
+
+=== Notes for certification ("Notes for certification" box) ===
+No account or sign-in is needed. Open VerseLuma, go to the Scripture tab and type "John 3:16",
+press Enter twice to show it on the projector window (Open projector in the top right).
+The app works offline. Voice detection is optional and off until the user clicks Start listening.
+By default it runs on the device (bundled Whisper). If the user chooses "Enhanced Voice - Deepgram
+online" and enters their own Deepgram API key, microphone audio is streamed to Deepgram for
+transcription; this is described in the privacy policy (https://verseluma.com/privacy.html).
+No Deepgram key is needed to test the app.
+
+=== After the Store approves and publishes 0.13.5 ===
+1. In D:\easy\website\public\releases\latest.json set "version": "0.13.5" and add short notes.
+2. In D:\easy\website: node build.mjs  then  npx wrangler deploy
+   (This also publishes the updated user manual and homepage.)
+3. On the What's new page change "Coming soon" to "In the Store" for 0.13.5.
