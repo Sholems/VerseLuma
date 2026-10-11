@@ -794,6 +794,10 @@ input[type="range"]:disabled { opacity: .35; }
 .heard-text .confidence { justify-self: start; margin-top: 2px; }
 .heard-text em { margin-top: 3px; overflow: hidden; color: var(--faint); font-size: 11px; font-style: normal; text-overflow: ellipsis; white-space: nowrap; }
 .heard-card .live-button { white-space: nowrap; }
+.heard-card.quote { flex-wrap: wrap; row-gap: 8px; border-color: rgba(255, 196, 76, .8); }
+.heard-card.quote .heard-text { flex: 1 1 220px; }
+.heard-card.quote .heard-text strong { white-space: normal; }
+.heard-card.quote .heard-text em { color: var(--muted); font-style: italic; white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 
 /* Scripture search: grey book completion inside the box (Space accepts it) */
 .finder-field { position: relative; flex: 1; min-width: 0; display: flex; }

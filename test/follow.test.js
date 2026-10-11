@@ -53,3 +53,38 @@ test('follows sung lyrics, ignoring chords', () => {
   assert.deepEqual(textWords("God’s LOVE, forever!"), ['gods', 'love', 'forever'])
   assert.ok(follower.vocabulary().includes('wretch'))
 })
+
+test('tracks the reading position through the slide', () => {
+  const follower = followerOn(v16, v17)
+  follower.hear('for god so loved the world')
+  assert.equal(follower.position, 6)
+  follower.hear('for god so loved the world that he gave his only', { final: true })
+  assert.equal(follower.position, 11)
+  follower.hear('begotten son that whosoever')
+  assert.ok(follower.position >= 14)
+})
+
+test('a single common word does not jump the reading position ahead', () => {
+  const follower = followerOn(v16, v17)
+  follower.hear('and the')
+  assert.equal(follower.position, 0)
+  follower.hear('the son', { final: true })
+  assert.equal(follower.position, 0)
+})
+
+test('moves on once the last word of the slide is read', () => {
+  const follower = followerOn(v16, null)
+  follower.next = ['for']
+  const words = slideWords(v16)
+  assert.equal(follower.hear(words.slice(0, 10).join(' '), { final: true }), false)
+  assert.equal(follower.hear(words.slice(10).join(' '), { final: true }), true)
+})
+
+test('words shared with the next verse do not move on while this one is being read', () => {
+  const reference = parseReference('Romans 8:29-30')
+  const [v29, v30] = buildSlides(reference, getPassage(reference), { versesPerSlide: '1' }).map(slide => ({ ...slide, kind: 'scripture' }))
+  const follower = followerOn(v29, v30)
+  assert.equal(follower.hear('for whom he did foreknow he also did predestinate', { final: true }), false)
+  assert.equal(follower.hear('to be conformed to the image of his son', { final: true }), false)
+  assert.equal(follower.hear('that he might be the firstborn among many brethren', { final: true }), true)
+})

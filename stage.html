@@ -15,6 +15,9 @@
       .fit { flex: 1; min-height: 0; overflow: hidden; line-height: 1.3; }
       .current-text, .next-text { font-family: "Sitka Text", Georgia, serif; }
       .current-text sup, .next-text sup { font-family: "Segoe UI", sans-serif; font-size: .45em; opacity: .6; margin-right: .2em; }
+      /* Following the reading: words already read fade a little; the phrase being read is underlined in gold. */
+      .current-text .read { opacity: .55; transition: opacity .4s; }
+      .current-text .reading { color: #ffd66b; text-decoration: underline 0.08em rgba(255, 214, 107, .7); text-underline-offset: .18em; transition: color .3s; }
       .waiting { color: #5f6979; margin: 0; }
       .next { color: #9aa4b5; }
       .next h2 { color: #7d8797; }

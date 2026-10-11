@@ -6,6 +6,7 @@ import { OUTPUT_ACTIONS, shortcutAction } from './shortcuts.js'
 import { chordSegments, semitonesBetween, transposeChord } from './chords.js'
 import { DEFAULT_STAGE_LAYOUTS, DEFAULT_TIMER_WARNINGS } from './stage-layouts.js'
 import { escapeHtml } from './html.js'
+import { normalizeWord } from './follow.js'
 
 const $ = selector => document.querySelector(selector)
 let feed = null
@@ -21,8 +22,21 @@ function chordHtml(summary, chords) {
 
 function body(summary) {
   if (summary.chordLines && feed?.chords?.show) return chordHtml(summary, feed.chords)
-  if (summary.verses) return summary.verses.map(verse => `<sup>${verse.number}</sup>${escapeHtml(verse.text)}`).join(' ')
+  if (summary.verses) return readingHtml(summary.verses, feed?.reading?.word || 0)
   return (summary.lines || []).map(escapeHtml).join('<br>')
+}
+
+// Scripture word by word, so the words already read can be dimmed and the phrase being read marked. Words are
+// counted the way the operator window follows the reading (punctuation-only pieces are not words).
+function readingHtml(verses, position) {
+  if (!position) return verses.map(verse => `<sup>${verse.number}</sup>${escapeHtml(verse.text)}`).join(' ')
+  let count = 0
+  return verses.map(verse => `<sup>${verse.number}</sup>` + String(verse.text).split(/(\s+)/).map(piece => {
+    if (!piece.trim() || !normalizeWord(piece)) return escapeHtml(piece)
+    const index = count++
+    const state = index < position - 3 ? 'read' : index < position ? 'reading' : ''
+    return state ? `<span class="${state}">${escapeHtml(piece)}</span>` : escapeHtml(piece)
+  }).join('')).join(' ')
 }
 
 // Largest text that fits its box, starting from a size set by the box's height.

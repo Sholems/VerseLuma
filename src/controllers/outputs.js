@@ -148,7 +148,7 @@ function sendStage() {
     timer: app.state.stageTimer,
     countdown: app.state.screenCountdown,
     chords: app.state.stageChords.show ? { ...app.state.stageChords, key: app.show.live?.playKey || app.state.stageChords.key } : null
-  }), ...app.stageFeedExtras() })
+  }), reading: app.readingPosition?.() || null, ...app.stageFeedExtras() })
 }
 
 async function renderScreens() {

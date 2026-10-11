@@ -147,7 +147,8 @@ const state = {
   screens: app.readScreens(),
   history: {},
   sharing: false,
-  followEnabled: localStorage.getItem('spoken-word-follow') === '1',
+  // Following the reading is on unless the operator has turned it off.
+  followEnabled: (localStorage.getItem('spoken-word-follow') ?? '1') === '1',
   stageChords: { show: false, key: '' },
   looks: readStoredLooks(),
   stream: lowerThirds.readStoredStreamSettings(),

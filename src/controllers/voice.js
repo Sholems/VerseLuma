@@ -5,6 +5,8 @@ import { chapterCount, findPassage, loadTranslation, verseCount } from '../bible
 import { escapeHtml } from '../html.js'
 import { IGNORE_BELOW, averageWordConfidence, resolveBook, scoreDetection } from '../voice-confidence.js'
 import { findVoiceQuoteMatch } from '../voice-quote-matcher.js'
+import { liveSlideForVerse } from '../voice-commands.js'
+import { parseReference } from '../reference-parser.js'
 
 let app = null
 let voice
@@ -19,7 +21,8 @@ export function register(context) {
   app = context
   Object.defineProperties(app, {
     voice: { get: () => voice, enumerable: true },
-    voiceLog: { get: () => log, enumerable: true }
+    voiceLog: { get: () => log, enumerable: true },
+    voiceCommandHeard: { get: () => voiceCommandHeard, enumerable: true }
   })
 }
 
@@ -73,7 +76,7 @@ function withBook(reference, book) {
   return { ...reference, book, reference: reference.reference.replace(reference.book, book) }
 }
 
-const OUTCOME_LABELS = { live: 'Sent live', preview: 'On preview', held: 'Preview only', ignored: 'Ignored', rejected: 'Not shown', waiting: 'Waiting' }
+const OUTCOME_LABELS = { live: 'Sent live', preview: 'On preview', held: 'Preview only', ignored: 'Ignored', rejected: 'Not shown', waiting: 'Waiting', moved: 'Moved', suggested: 'Asked' }
 
 function renderLog() {
   const list = app.$('#voiceLog')
@@ -114,6 +117,7 @@ async function handleDetection(found, { source, words = null, text = '', engine 
   reference = runTogetherChapter(reference)
   const { parsed, passage } = findPassage(reference, app.state.translation)
   const key = parsed.reference
+  if (handleWithinLive(parsed, found, { source, text })) return true
   // Partial speech repeats itself many times; only a finished phrase that repeats counts as "heard twice".
   const confirmsPreview = ['whisper', 'deepgram'].includes(engine) && key === app.previewReference()
   const repeated = source === 'final' && (confirmsPreview || log.some(entry => entry.key === key && entry.source === 'final' && Date.now() - entry.time < REPEAT_MS))
@@ -136,25 +140,62 @@ async function handleDetection(found, { source, words = null, text = '', engine 
   // Heard → on screen: now if it went live, or after the countdown.
   const latency = result.live ? (Date.now() - heardAt) / 1000 : result.seconds ? (Date.now() - heardAt) / 1000 + result.seconds : null
   record({ ...base, latency, outcome: result.live ? 'live' : result.held ? 'held' : 'preview', why: result.why + (latency !== null ? ` Heard → on screen ≈ ${latency.toFixed(1)} s.` : '') })
-  if (!result.live) showHeardCard(parsed.reference, confidence, base.alternatives)
+  if (!result.live) showHeardCard(parsed.reference, confidence, found.quote ? quoteAlternatives(meta) : base.alternatives, found.quote ? meta.quote : null)
+  if (found.quote && !result.live) log[0].outcome = 'suggested'
   return true
+}
+
+// A verse of the passage already live: "go back to verse 16" moves to its slide instead of starting a new
+// passage, and a live passage being read aloud is not mistaken for a quotation of something new.
+function handleWithinLive(parsed, found, { source, text }) {
+  const live = app.show.live
+  if (!live || live.kind !== 'scripture' || app.show.mode !== 'content') return false
+  const single = parsed.startVerse && (!parsed.endVerse || parsed.endVerse === parsed.startVerse)
+  const index = single ? liveSlideForVerse(live, parsed) : -1
+  if (found.quote) {
+    // Reading the passage on screen (or the verse that reading on adds) is Auto-follow's job.
+    const last = live.slides.at(-1)?.verses?.at(-1)?.number
+    const sameChapter = live.parsed?.book === parsed.book && live.parsed?.chapter === parsed.chapter
+    return index >= 0 || (sameChapter && parsed.startVerse === last + 1)
+  }
+  if (index < 0 || source === 'partial') return false
+  if (index !== live.index) app.show.setLiveIndex(index)
+  record({ heard: text, reference: parsed.reference, parsed, key: parsed.reference, book: parsed.book, source, outcome: 'moved', why: `${parsed.reference} is in the passage on screen, so the live slide moved to it.` })
+  return true
+}
+
+// Other verses the quotation could be, for one-click correction.
+function quoteAlternatives(meta) {
+  return (meta.quote?.alternatives || []).map(label => ({ label, value: parseReference(label) })).filter(option => option.value)
+}
+
+// Spoken navigation ("read on", "previous verse"), for the log.
+function voiceCommandHeard(text, command, moved) {
+  const live = app.show.live
+  const reference = live?.slides?.[live.index]?.reference || live?.title || ''
+  record({ heard: text, reference, outcome: 'moved', why: moved ? `Heard "${command.action === 'next' ? 'next verse' : 'previous verse'}".` : 'Heard a command, but there was nowhere to move.' })
 }
 
 // The "Heard" card over the Preview monitor: what voice detection put on preview, waiting for the operator.
 // It goes away by itself once that passage is live or something else is on preview.
 let heardReference = ''
 let heardAlternatives = []
-function showHeardCard(reference, confidence, alternatives = []) {
+function showHeardCard(reference, confidence, alternatives = [], quote = null) {
   const card = app.$('#heardCard')
   if (!card) return
   heardReference = reference
-  card.querySelector('[data-heard-ref]').textContent = reference
+  // A quotation without a reference is offered as a question: "Is this John 3:16?" with the verse to compare.
+  card.classList.toggle('quote', Boolean(quote))
+  card.querySelector('.heard-text small').textContent = quote ? 'Sounds like a quotation' : 'Heard'
+  card.querySelector('[data-heard-ref]').textContent = quote ? `Is this ${reference}?` : reference
+  card.querySelector('[data-heard-live]').firstChild.textContent = quote ? 'Yes, show it ' : 'Go live '
+  card.querySelector('[data-heard-dismiss]').setAttribute('aria-label', quote ? 'No, hide' : 'Hide')
   const score = card.querySelector('[data-heard-score]')
   score.textContent = `${confidence.score}% sure`
   score.className = `confidence ${confidence.level}`
   const reason = card.querySelector('[data-heard-reason]')
   if (reason) {
-    reason.textContent = confidence.reasons.slice(0, 2).join(' · ')
+    reason.textContent = quote ? `“${shorten(quote.text, 90)}”` : confidence.reasons.slice(0, 2).join(' · ')
     reason.title = confidence.reasons.join('\n')
   }
   heardAlternatives = alternatives
@@ -164,6 +205,11 @@ function showHeardCard(reference, confidence, alternatives = []) {
   card.classList.remove('arrive')
   void card.offsetWidth
   card.classList.add('arrive')
+}
+
+function shorten(text, length) {
+  const value = String(text || '').replace(/\s+/g, ' ').trim()
+  return value.length > length ? `${value.slice(0, length).replace(/\s+\S*$/, '')}…` : value
 }
 
 function hideHeardCard() {
@@ -243,7 +289,8 @@ export function setupVoice() {
   voice = createVoiceController({
     desktop: app.desktop,
     ui: app.ui,
-    getCurrentPassage: () => app.show.preview?.parsed || app.show.live?.parsed,
+    // "Verse 31" belongs to the passage being read (live), not to a suggestion waiting on preview.
+    getCurrentPassage: () => (app.show.live?.kind === 'scripture' && app.show.mode === 'content' ? app.show.live.parsed : null) || app.show.preview?.parsed || app.show.live?.parsed,
     getPreviewReference: app.previewReference,
     normalizeReference: parsed => findPassage(parsed, app.state.translation).parsed.reference,
     findQuoteMatch: text => findVoiceQuoteMatch(text, { translation: app.state.translation }),

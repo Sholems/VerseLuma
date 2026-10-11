@@ -58,6 +58,31 @@ export class Follower {
     this.heard = []
     this.settled = ''
     this.shownAt = this.now()
+    // How far into the current slide the reader has got: words before `position` have been read.
+    this.position = 0
+    this.committed = 0
+  }
+
+  // Moves the reading position along the current slide. Only the phrase in progress is matched, from where the
+  // last finished phrase ended, and at least two words in order must agree so a common word cannot jump ahead.
+  track(words, final) {
+    if (!this.current.length || !words.length) return this.position
+    let at = this.committed
+    let matches = 0
+    for (const [index, word] of words.entries()) {
+      // The first word may be some way ahead (the reader skipped or the engine missed words); later ones close by.
+      const reach = matches ? 4 : 8
+      for (let k = at; k < Math.min(at + reach, this.current.length); k++) {
+        if (!similar(this.current[k], word)) continue
+        if (!matches && word.length < 3 && index < words.length - 1 && !similar(this.current[k + 1] || '', words[index + 1])) continue
+        at = k + 1
+        matches++
+        break
+      }
+    }
+    if (matches >= 2 || (matches === 1 && at - this.committed <= 2)) this.position = Math.max(this.position, at)
+    if (final) this.committed = this.position
+    return this.position
   }
 
   // Every word the engine has heard for this slide: finished phrases plus the phrase in progress.
@@ -68,17 +93,24 @@ export class Follower {
   // Takes the words recognised so far in the current phrase; `final` when the phrase is complete.
   // Returns true when it is time to move to the next slide.
   hear(text, { final = false } = {}) {
-    if (!this.next.length) return false
     const words = textWords(text)
+    this.track(words, final)
+    if (!this.next.length) return false
     const recent = [...this.heard, ...words].slice(-10)
     if (final) this.heard = recent
     if (this.now() - this.shownAt < this.minimumMs) return false
 
     const nextStart = this.next.slice(0, 5)
     const needed = Math.min(this.minimumMatch, nextStart.length)
-    const beganNext = matchedInOrder(recent.slice(-6), nextStart) >= needed
+    const nextMatch = matchedInOrder(recent.slice(-6), nextStart)
+    // Verses often repeat each other's words ("whom he did foreknow … whom he did predestinate"): if the words
+    // fit where the reader already is on this slide at least as well, they are still reading this one.
+    const here = this.position ? matchedInOrder(recent.slice(-6), this.current.slice(Math.max(0, this.position - 6), this.position + 2)) : 0
+    const beganNext = nextMatch >= needed && nextMatch > here
     const currentEnd = this.current.slice(-4)
     const endedCurrent = currentEnd.length >= this.minimumMatch && matchedInOrder(recent.slice(-5), currentEnd) >= this.minimumMatch
-    return beganNext || endedCurrent
+    // Read to the last word of the slide.
+    const readAll = this.current.length >= this.minimumMatch && this.position >= this.current.length
+    return beganNext || endedCurrent || readAll
   }
 }
