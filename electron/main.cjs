@@ -856,6 +856,30 @@ app.whenReady().then(() => {
     if (event.sender !== operatorWindow?.webContents) throw new Error('Transcription is only available to the operator window.')
     return speechService.transcribe(audio)
   })
+  // Asks Deepgram, over HTTPS with a third of a second of silence, whether this key and these options are accepted,
+  // and returns its own reason when they are not.
+  ipcMain.handle('deepgram:check', async (event, { key = '', url = '' } = {}) => {
+    if (!fromOperator(event)) throw new Error('Voice settings are managed from the operator window.')
+    const target = String(url)
+    if (!target.startsWith('https://api.deepgram.com/v1/listen?')) throw new Error('Unexpected Deepgram address.')
+    const samples = 5333
+    const wav = Buffer.alloc(44 + samples * 2)
+    wav.write('RIFF', 0); wav.writeUInt32LE(36 + samples * 2, 4); wav.write('WAVE', 8); wav.write('fmt ', 12)
+    wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(16000, 24)
+    wav.writeUInt32LE(32000, 28); wav.writeUInt16LE(2, 32); wav.writeUInt16LE(16, 34); wav.write('data', 36); wav.writeUInt32LE(samples * 2, 40)
+    try {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), 12_000)
+      const response = await fetch(target, { method: 'POST', headers: { Authorization: `Token ${String(key).trim()}`, 'Content-Type': 'audio/wav' }, body: wav, signal: controller.signal })
+      clearTimeout(timer)
+      if (response.ok) return { ok: true, status: response.status }
+      let message = ''
+      try { const body = await response.json(); message = body.err_msg || body.message || body.reason || '' } catch {}
+      return { ok: false, status: response.status, message: String(message).slice(0, 300) }
+    } catch (error) {
+      return { ok: false, status: 0, message: error.name === 'AbortError' ? 'Deepgram did not answer in time.' : 'No internet connection to Deepgram.' }
+    }
+  })
   ipcMain.on('diagnostics:voice', (event, name, details = {}) => {
     if (!fromOperator(event)) return
     const eventName = ['deepgram-error', 'whisper-error', 'fallback-started'].includes(name) ? name : 'unknown'

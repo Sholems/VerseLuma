@@ -22,7 +22,7 @@ export const DEEPGRAM_KEYTERMS = ['Genesis', 'Exodus', 'Leviticus', 'Deuteronomy
   'Mark', 'Luke', 'John', 'Acts', 'Romans', 'Corinthians', 'Galatians', 'Ephesians', 'Philippians', 'Colossians', 'Thessalonians',
   'Timothy', 'Titus', 'Philemon', 'Hebrews', 'James', 'Peter', 'Jude', 'Revelation', 'chapter', 'verse']
 
-export function createDeepgramUrl({ model = DEFAULT_DEEPGRAM_MODEL, sampleRate = DEEPGRAM_SAMPLE_RATE } = {}) {
+export function createDeepgramUrl({ model = DEFAULT_DEEPGRAM_MODEL, sampleRate = DEEPGRAM_SAMPLE_RATE, keyterms = true } = {}) {
   const params = new URLSearchParams({
     model: normalizeDeepgramModel(model),
     language: 'en-US',
@@ -37,8 +37,16 @@ export function createDeepgramUrl({ model = DEFAULT_DEEPGRAM_MODEL, sampleRate =
     endpointing: '300'
   })
   // Nova-3 takes keyterms; Nova-2 the older "keywords".
-  for (const term of DEEPGRAM_KEYTERMS) params.append(normalizeDeepgramModel(model) === 'nova-3' ? 'keyterm' : 'keywords', term)
+  if (keyterms) for (const term of DEEPGRAM_KEYTERMS) params.append(normalizeDeepgramModel(model) === 'nova-3' ? 'keyterm' : 'keywords', term)
   return `wss://api.deepgram.com/v1/listen?${params}`
+}
+
+// The same request over plain HTTPS. A refused WebSocket only says "failed"; this returns Deepgram's own reason
+// (a wrong key, no credit, an option the account does not allow), used by Test key and when the stream fails.
+export function createDeepgramCheckUrl(options = {}) {
+  const url = new URL(createDeepgramUrl(options).replace('wss://', 'https://'))
+  for (const name of ['encoding', 'sample_rate', 'channels', 'interim_results', 'endpointing']) url.searchParams.delete(name)
+  return url.toString()
 }
 
 export function encodeLinear16(samples) {
@@ -105,6 +113,7 @@ export class DeepgramRecognitionController {
   constructor({
     apiKey,
     model = DEFAULT_DEEPGRAM_MODEL,
+    keyterms = true,
     WebSocketClass = globalThis.WebSocket,
     onTranscript = () => {},
     onPartial = () => {},
@@ -113,6 +122,7 @@ export class DeepgramRecognitionController {
   } = {}) {
     this.apiKey = String(apiKey || '').trim()
     this.model = normalizeDeepgramModel(model)
+    this.keyterms = keyterms
     this.WebSocketClass = WebSocketClass
     this.onTranscript = onTranscript
     this.onPartial = onPartial
@@ -138,7 +148,7 @@ export class DeepgramRecognitionController {
     // The timer alone must not keep a process (or a test) running.
     this.keepAlive.unref?.()
     this.stopped = false
-    const socket = new this.WebSocketClass(createDeepgramUrl({ model: this.model, sampleRate: this.sampleRate }), ['token', this.apiKey])
+    const socket = new this.WebSocketClass(createDeepgramUrl({ model: this.model, sampleRate: this.sampleRate, keyterms: this.keyterms }), ['token', this.apiKey])
     socket.binaryType = 'arraybuffer'
     this.socket = socket
     socket.onopen = () => {

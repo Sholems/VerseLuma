@@ -234,7 +234,10 @@ export class OfflineRecognitionController {
         if (!this.running) return
         const text = (typeof result === 'string' ? result : result?.text || '').replace(/\s+/g, ' ').trim()
         const normalized = text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
-        if (text && normalized !== this.lastTranscript) {
+        const recent = this.recentTranscripts || (this.recentTranscripts = [])
+        if (text && normalized && !recent.includes(normalized)) {
+          recent.push(normalized)
+          if (recent.length > 6) recent.shift()
           this.lastTranscript = normalized
           this.onTranscript(text)
         }

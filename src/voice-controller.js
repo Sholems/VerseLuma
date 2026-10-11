@@ -6,6 +6,7 @@ import {
 } from './audio-input.js'
 import {
   DEEPGRAM_API_KEY_STORAGE_KEY,
+  createDeepgramCheckUrl,
   DEEPGRAM_MODEL_STORAGE_KEY,
   DeepgramInterimSettler,
   DeepgramRecognitionController,
@@ -127,6 +128,7 @@ export function createVoiceController({
     deepgramKey: storage.getItem(DEEPGRAM_API_KEY_STORAGE_KEY) || '',
     deepgramModel: normalizeDeepgramModel(storage.getItem(DEEPGRAM_MODEL_STORAGE_KEY)),
     paused: false,
+    deepgramKeyterms: true,
     lastDeepgramDetection: null,
     heardWords: new Map(),
     detector: new TranscriptDetector(),
@@ -238,6 +240,53 @@ export function createVoiceController({
     return controller
   }
 
+  // Deepgram's own reason for refusing, in plain words.
+  function explainDeepgram(result) {
+    if (!result) return ''
+    if (result.ok) return 'Deepgram accepted the key.'
+    if (result.status === 401 || result.status === 403) return 'Deepgram rejected the API key. Copy it again from console.deepgram.com (API Keys).'
+    if (result.status === 402) return 'The Deepgram account has no credit left. Add credit at console.deepgram.com.'
+    if (result.status === 429) return 'Deepgram is limiting requests from this account. Try again in a minute.'
+    if (result.status === 0) return result.message || 'No internet connection to Deepgram.'
+    return `Deepgram refused the request (${result.status})${result.message ? `: ${result.message}` : ''}.`
+  }
+
+  async function checkDeepgram(keyterms = state.deepgramKeyterms) {
+    if (!desktop?.checkDeepgram) return null
+    return desktop.checkDeepgram({ key: state.deepgramKey, url: createDeepgramCheckUrl({ model: state.deepgramModel, keyterms }) })
+  }
+
+  // When the stream fails: ask Deepgram why. If only the Bible keyterms are refused, carry on without them;
+  // otherwise switch to Whisper offline and say why.
+  let deepgramRetried = false
+  async function handleDeepgramFailure(error, controller, session) {
+    controller?.stop()
+    let reason = error
+    try {
+      const withTerms = await checkDeepgram(state.deepgramKeyterms)
+      if (withTerms && !withTerms.ok && withTerms.status === 400 && state.deepgramKeyterms) {
+        const without = await checkDeepgram(false)
+        if (without?.ok && !deepgramRetried && session === state.session && state.listening) {
+          deepgramRetried = true
+          state.deepgramKeyterms = false
+          desktop?.logVoiceEvent?.('deepgram-error', { message: `Keyterms refused, continuing without them: ${withTerms.message}`, engine: 'deepgram' })
+          state.speech = await setupDeepgramRecognition(session)
+          ui.listenBadge.textContent = 'Enhanced'
+          return state.speech
+        }
+      }
+      if (withTerms?.ok && !deepgramRetried && session === state.session && state.listening) {
+        // The account is fine: a passing network problem. Reconnect once before giving up on Deepgram.
+        deepgramRetried = true
+        state.speech = await setupDeepgramRecognition(session)
+        return state.speech
+      }
+      const explained = explainDeepgram(withTerms)
+      if (explained) reason = new Error(explained)
+    } catch {}
+    return switchToWhisperFallback(reason, null, session)
+  }
+
   let fallbackPromise = null
   async function switchToWhisperFallback(error, failedController = null, session = state.session) {
     if (fallbackPromise || state.activeEngine === 'whisper') return fallbackPromise
@@ -281,6 +330,7 @@ export function createVoiceController({
     const controller = new DeepgramRecognitionController({
       apiKey: state.deepgramKey,
       model: state.deepgramModel,
+      keyterms: state.deepgramKeyterms,
       onTranscript: (text, words) => {
         settler.clear()
         state.transcript = `${state.transcript} ${text}`.trim().slice(-700)
@@ -302,7 +352,7 @@ export function createVoiceController({
       onStatus: statusName => {
         if (state.listening) ui.listenBadge.textContent = statusName === 'connected' ? 'Enhanced' : 'Listening'
       },
-      onError: error => { void switchToWhisperFallback(error, controller, session) }
+      onError: error => { void handleDeepgramFailure(error, controller, session) }
     })
     // Connect now rather than when the first sound arrives, so the first reference is not slowed by the handshake.
     controller.start()
@@ -457,6 +507,8 @@ export function createVoiceController({
     if (state.starting) return
     state.starting = true
     const session = ++state.session
+    deepgramRetried = false
+    state.deepgramKeyterms = true
     ui.listenButton.disabled = true
     try {
       if (state.audioPurpose === 'test') await stopAudioInput()
@@ -546,6 +598,23 @@ export function createVoiceController({
     }
   }
 
+  async function testDeepgramKey() {
+    state.deepgramKey = String(ui.deepgramKey?.value || '').trim()
+    state.deepgramModel = normalizeDeepgramModel(ui.deepgramModel?.value)
+    if (!state.deepgramKey) { ui.deepgramStatus.textContent = 'Paste your Deepgram API key first.'; return }
+    storage.setItem(DEEPGRAM_API_KEY_STORAGE_KEY, state.deepgramKey)
+    ui.deepgramTest.disabled = true
+    ui.deepgramStatus.textContent = 'Checking with Deepgram…'
+    let result = await checkDeepgram(true)
+    if (result && !result.ok && result.status === 400) {
+      const without = await checkDeepgram(false)
+      if (without?.ok) result = { ok: true, note: 'Accepted (Bible keyterms are not available on this account, so they will be left out).' }
+    }
+    ui.deepgramStatus.textContent = result?.note || explainDeepgram(result) || 'Could not check the key.'
+    ui.deepgramStatus.dataset.verdict = result?.ok ? 'good' : 'bad'
+    ui.deepgramTest.disabled = false
+  }
+
   function initialize() {
     if (ui.engine) ui.engine.value = state.engine
     if (ui.deepgramKey) ui.deepgramKey.value = state.deepgramKey
@@ -555,6 +624,7 @@ export function createVoiceController({
     }
     renderProviderSettings()
     ui.soundCheck?.addEventListener('click', soundCheck)
+    ui.deepgramTest?.addEventListener('click', testDeepgramKey)
     ui.listenButton.addEventListener('click', toggleListening)
     ui.testAudio.addEventListener('click', async () => {
       if (state.listening) return

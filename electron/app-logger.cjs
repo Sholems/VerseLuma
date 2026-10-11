@@ -30,6 +30,7 @@ class AppLogger {
   }
 
   info(event, details) { this.write('info', event, details) }
+  warn(event, details) { this.write('warn', event, details) }
   error(event, details) { this.write('error', event, details) }
 }
 

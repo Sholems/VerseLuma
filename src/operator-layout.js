@@ -92,6 +92,7 @@ export function operatorLayout({ desktop, topbarLogo }) {
           ${desktop?.isDesktop ? `<label class="field"><span class="field-label">Recognition engine</span><select id="engine">${voiceEngineOptions()}</select></label>
           <div id="deepgramSettings" class="voice-provider-settings" hidden>
             <label class="field"><span class="field-label">Deepgram API key</span><input id="deepgramKey" type="password" placeholder="Paste your Deepgram key" autocomplete="off"></label>
+            <div class="row"><button id="deepgramTest" class="button" type="button">Test key</button><span id="deepgramStatus" class="hint"></span></div>
             <label class="field"><span class="field-label">Deepgram model</span><select id="deepgramModel">${deepgramModelOptions()}</select></label>
             <p class="hint">Enhanced Voice uses internet and your own Deepgram account. If the connection drops, VerseLuma continues with bundled Whisper Base offline.</p>
           </div>` : ''}

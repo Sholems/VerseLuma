@@ -151,3 +151,19 @@ test('new interim speech replaces the pending local settlement', () => {
   assert.deepEqual(cancelled, [1])
   assert.deepEqual(settled, ['John 3:16'])
 })
+
+test('the key check asks the same question over HTTPS, with or without keyterms', async () => {
+  const { createDeepgramCheckUrl, createDeepgramUrl } = await import('../src/deepgram-recognition.js')
+  const check = new URL(createDeepgramCheckUrl({ model: 'nova-3' }))
+  assert.equal(check.origin + check.pathname, 'https://api.deepgram.com/v1/listen')
+  assert.equal(check.searchParams.get('model'), 'nova-3')
+  assert.equal(check.searchParams.get('encoding'), null)
+  assert.ok(check.searchParams.getAll('keyterm').length > 10)
+  assert.equal(new URL(createDeepgramUrl({ keyterms: false }).replace('wss:', 'https:')).searchParams.getAll('keyterm').length, 0)
+})
+
+test('the app log has a warn level (a missing one crashed the main process)', async () => {
+  const { createRequire } = await import('node:module')
+  const { AppLogger } = createRequire(import.meta.url)('../electron/app-logger.cjs')
+  assert.equal(typeof AppLogger.prototype.warn, 'function')
+})

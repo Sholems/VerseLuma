@@ -1,6 +1,6 @@
 {
   "name": "verseluma",
-  "version": "0.13.1",
+  "version": "0.13.2",
   "buildVersion": "0.13.1.0",
   "private": true,
   "description": "Voice-assisted Bible scripture presentation for live church services",

@@ -9,6 +9,7 @@ contextBridge.exposeInMainWorld('spokenWordDesktop', {
   getSpeechEngineStatus: model => ipcRenderer.invoke('speech:status', model),
   transcribeAudio: audio => ipcRenderer.invoke('speech:transcribe', audio),
   logVoiceEvent: (name, details) => ipcRenderer.send('diagnostics:voice', name, details),
+  checkDeepgram: options => ipcRenderer.invoke('deepgram:check', options),
   openOutput: displayId => ipcRenderer.invoke('presenter:open-output', displayId),
   openStage: displayId => ipcRenderer.invoke('presenter:open-stage', displayId),
   closeStage: () => ipcRenderer.invoke('presenter:close-stage'),
