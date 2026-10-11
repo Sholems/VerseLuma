@@ -1,14 +1,15 @@
 <!-- title: Voice detection | description: Let VerseLuma listen to the preacher and prepare each passage as it is mentioned — set up the microphone, choose how it goes live, and handle corrections. -->
-<p>With voice detection on, VerseLuma listens to the preacher. When it hears a reference such as “turn with me to Romans chapter eight, verse twenty-eight”, the passage is ready on Preview — or live, if you choose. Speech is recognised <b>on this computer</b>; no audio is sent anywhere.</p>
+<p>With voice detection on, VerseLuma listens to the preacher. When it hears a reference such as “turn with me to Romans chapter eight, verse twenty-eight”, the passage is ready on Preview — or live, if you choose. <b>Enhanced Voice</b> uses Deepgram online for the fastest, most accurate results; bundled <b>Whisper Base</b> works offline and takes over automatically if the connection drops.</p>
 
 <h2 id="setup">Set up the microphone</h2>
 <ol>
   <li>Get the preacher's sound into the computer. The best source is an <b>aux or record output from the sound desk</b> into the computer's line-in or a USB audio interface. A USB microphone near a speaker also works.</li>
   <li>In the <b>Scripture</b> tab, open <b>Audio input</b> and choose that input.</li>
   <li>Click <b>Test</b> and ask someone to speak. The <b>Level</b> bar should move well into the middle when they talk.</li>
-  <li>Leave <b>Recognition engine</b> on <b>Bible words only (recommended)</b>. <b>Full transcript</b> writes down everything said but is slower and less accurate at catching references.</li>
+  <li>Choose <b>Enhanced Voice - Deepgram online</b> and enter your Deepgram API key for normal live use. Choose <b>Whisper Base - offline fallback</b> when the venue has no internet.</li>
 </ol>
 <div class="callout tip"><p><b>Tip</b>A clean feed from the sound desk is much more reliable than a room microphone: there is no echo, music or congregation noise.</p></div>
+<div class="callout"><p><b>Privacy</b>Enhanced Voice streams the selected microphone audio to Deepgram for transcription. Whisper Base processes it only on this computer.</p></div>
 
 <h2 id="listen">Start listening</h2>
 <p>Click <b>Start listening</b> in the Scripture tab. The badge changes from <b>Stopped</b> to listening, and what VerseLuma hears appears under <b>Heard</b>. Click again to stop.</p>

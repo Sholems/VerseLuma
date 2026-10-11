@@ -1,7 +1,6 @@
 const { app, BrowserWindow, clipboard, dialog, ipcMain, protocol, screen, session, shell, utilityProcess } = require('electron')
 const fs = require('node:fs')
 const path = require('node:path')
-const { Readable } = require('node:stream')
 const { fileURLToPath } = require('node:url')
 const { BackgroundLibrary, IMAGE_EXTENSIONS, VIDEO_EXTENSIONS, CONVERT_VIDEO_EXTENSIONS } = require('./background-library.cjs')
 const { fileResponse } = require('./file-response.cjs')
@@ -20,14 +19,11 @@ const { UtilityClient } = require('./utility-client.cjs')
 const { DEFAULT_UPDATE_MANIFEST_URL, checkForUpdates } = require('./update-check.cjs')
 const { STORE_PAGE, isStorePackage, runStoreStep } = require('./store-update.cjs')
 
-const VOSK_MODEL_SCHEME = 'vosk-model'
 const MEDIA_SCHEME = 'sw-media'
 const OUTPUT_CONTROL_ACTIONS = new Set(['next', 'previous', 'black', 'clear', 'logo'])
 
-// The Vosk speech engine runs in a web worker and downloads its model with fetch(), which cannot read file:// URLs.
 // Imported background pictures and videos are served from the app's data folder under sw-media://backgrounds/.
 protocol.registerSchemesAsPrivileged([
-  { scheme: VOSK_MODEL_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } },
   { scheme: MEDIA_SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true, stream: true } }
 ])
 
@@ -122,32 +118,6 @@ function configurePermissions() {
     const audioOnly = details.mediaTypes?.length === 1 && details.mediaTypes[0] === 'audio'
     if (permission === 'midi') return callback(isTrustedRendererUrl(requestingUrl))
     callback(permission === 'media' && audioOnly && isTrustedRendererUrl(requestingUrl))
-  })
-}
-
-function getVoskDirectory() {
-  return app.isPackaged ? path.join(process.resourcesPath, 'vosk') : path.join(app.getAppPath(), 'vendor', 'vosk')
-}
-
-function registerVoskModelProtocol() {
-  protocol.handle(VOSK_MODEL_SCHEME, async request => {
-    const url = new URL(request.url)
-    const fileName = decodeURIComponent(url.pathname.replace(/^\//, ''))
-    if (url.hostname !== 'models' || !/^[\w.-]+\.tar\.gz$/.test(fileName)) return new Response('Not found', { status: 404 })
-
-    const filePath = path.join(getVoskDirectory(), fileName)
-    try {
-      const { size } = await fs.promises.stat(filePath)
-      return new Response(Readable.toWeb(fs.createReadStream(filePath)), {
-        headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Content-Type': 'application/gzip',
-          'Content-Length': String(size)
-        }
-      })
-    } catch {
-      return new Response('Not found', { status: 404 })
-    }
   })
 }
 
@@ -824,7 +794,6 @@ app.whenReady().then(() => {
   try { logger = new AppLogger(path.join(app.getPath('userData'), 'logs')) } catch {}
   logger.info('app.start', { version: app.getVersion(), packaged: app.isPackaged })
   configurePermissions()
-  registerVoskModelProtocol()
   backgroundLibrary = new BackgroundLibrary(path.join(app.getPath('userData'), 'backgrounds'))
   mediaStore = new MediaStore(path.join(app.getPath('userData'), 'media'))
   bibleLibrary = new BibleLibrary(path.join(app.getPath('userData'), 'bibles'))
@@ -875,27 +844,25 @@ app.whenReady().then(() => {
   registerMediaProtocol()
   registerBackgroundHandlers()
   speechService = new OfflineSpeechService({
-    downloadDirectory: path.join(app.getPath('userData'), 'speech-models'),
     isPackaged: app.isPackaged,
     resourcesPath: process.resourcesPath,
     appPath: app.getAppPath()
   })
-  ipcMain.handle('speech:status', (event, model) => {
+  ipcMain.handle('speech:status', event => {
     if (event.sender !== operatorWindow?.webContents) throw new Error('Speech status is only available to the operator window.')
-    return speechService.start(String(model || speechService.modelName || 'tiny'))
-  })
-  ipcMain.handle('speech:download', async (event, name) => {
-    if (!fromOperator(event)) throw new Error('Speech recognition is managed from the operator window.')
-    const sender = event.sender
-    return speechService.download(String(name || ''), progress => { if (!sender.isDestroyed()) sender.send('speech:download-progress', { name, ...progress }) })
-  })
-  ipcMain.handle('speech:model', (event, name) => {
-    if (!fromOperator(event)) throw new Error('Speech recognition is managed from the operator window.')
-    return speechService.setModel(String(name || 'tiny'))
+    return speechService.start()
   })
   ipcMain.handle('speech:transcribe', (event, audio) => {
     if (event.sender !== operatorWindow?.webContents) throw new Error('Transcription is only available to the operator window.')
     return speechService.transcribe(audio)
+  })
+  ipcMain.on('diagnostics:voice', (event, name, details = {}) => {
+    if (!fromOperator(event)) return
+    const eventName = ['deepgram-error', 'whisper-error', 'fallback-started'].includes(name) ? name : 'unknown'
+    logger.warn(`voice.${eventName}`, {
+      message: String(details?.message || '').slice(0, 500),
+      engine: String(details?.engine || '').slice(0, 40)
+    })
   })
   ipcMain.handle('presenter:open-output', (event, displayId) => {
     if (event.sender !== operatorWindow?.webContents) throw new Error('Only the operator window can open the projector.')
@@ -956,7 +923,7 @@ app.whenReady().then(() => {
   })
 
   createOperatorWindow()
-  speechService.start().catch(error => logger.error('speech.start-failed', error))
+  speechService.warmup().catch(error => logger.error('speech.start-failed', error))
 })
 
 process.on('uncaughtExceptionMonitor', error => logger.error('process.uncaught-exception', error))

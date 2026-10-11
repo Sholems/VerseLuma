@@ -1,19 +1,17 @@
 // Auto-follow: moving on as the reader reads or the congregation sings.
 // Split out of src/main.js; names from other parts of the operator window are reached through `app`.
-import { FollowRecognizer } from '../vosk-recognition.js'
 import { Follower, slideWords, textWords } from '../follow.js'
 import { neighbouringVerses } from '../bible.js'
 
 let app = null
 let follower
-let followRecognizer
 let followKey
 
 // Called once, before anything runs, so every module can reach this one through app.
 export function register(context) {
   app = context
   Object.defineProperties(app, {
-    followRecognizer: { get: () => followRecognizer, set: value => { followRecognizer = value }, enumerable: true },
+    hearFollowTranscript: { get: () => hearFollowTranscript, enumerable: true },
     updateFollow: { get: () => updateFollow, enumerable: true }
   })
 }
@@ -21,14 +19,6 @@ export function register(context) {
 // Auto-follow: move on as the reader reads or the congregation sings: runs where this section used to be in src/main.js.
 export function setupFollow() {
   follower = new Follower()
-
-  followRecognizer = new FollowRecognizer({
-    onPhrase: (text, final) => {
-      if (!app.state.followEnabled || !app.voice.listening || app.show.mode !== 'content') return
-      if (follower.hear(text, { final })) app.show.step(1)
-    }
-  })
-
   followKey = ''
 
   app.$('#followToggle').addEventListener('click', () => {
@@ -41,6 +31,11 @@ export function setupFollow() {
   })
 
   app.voice.initialize()
+}
+
+function hearFollowTranscript(text, final = false) {
+  if (!app.state.followEnabled || !app.voice.listening || app.show.mode !== 'content') return
+  if (follower.hear(text, { final })) app.show.step(1)
 }
 
 function followTargets() {
@@ -63,11 +58,9 @@ function updateFollow() {
     : 'Move to the next verse or line automatically as it is read or sung (needs Start listening)'
   if (!targets) {
     followKey = ''
-    followRecognizer.setVocabulary([])
     return
   }
   if (targets.key === followKey) return
   followKey = targets.key
   follower.setTargets(targets)
-  followRecognizer.setVocabulary(follower.vocabulary())
 }

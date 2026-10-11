@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { checkRecognitionReadiness, createSerialDetectionHandler, requiredWhisperModel, resolveAvailableVoiceEngine, savedVoiceEngine } from '../src/voice-controller.js'
+import { checkRecognitionReadiness, createSerialDetectionHandler, resolveAvailableVoiceEngine, savedVoiceEngine } from '../src/voice-controller.js'
 
 test('processes overlapping recognition callbacks in arrival order', async () => {
   const events = []
@@ -32,79 +32,60 @@ test('continues processing after one recognition callback fails', async () => {
   assert.equal(await handle('good'), 'good')
 })
 
-test('knows which Whisper model each recognition engine needs', () => {
-  assert.equal(requiredWhisperModel('vosk'), null)
-  assert.equal(requiredWhisperModel('whisper'), 'tiny')
-  assert.equal(requiredWhisperModel('both'), 'tiny')
-  assert.equal(requiredWhisperModel('both-base'), 'base')
-  assert.equal(requiredWhisperModel('whisper-tiny-full'), 'tinyFull')
-  assert.equal(requiredWhisperModel('whisper-base'), 'base')
-  assert.equal(requiredWhisperModel('whisper-small'), 'small')
-  assert.equal(requiredWhisperModel('whisper-medium'), 'medium')
-  assert.equal(requiredWhisperModel('whisper-turbo'), 'largeTurbo')
+test('defaults new installations and legacy offline choices to Whisper', () => {
+  assert.equal(savedVoiceEngine({ getItem: () => null }), 'whisper')
+  assert.equal(savedVoiceEngine({ getItem: () => 'vosk' }), 'whisper')
+  assert.equal(savedVoiceEngine({ getItem: () => 'both-base' }), 'whisper')
+  assert.equal(savedVoiceEngine({ getItem: () => 'deepgram' }), 'deepgram')
 })
 
-test('defaults new installations to fast plus accurate recognition', () => {
-  assert.equal(savedVoiceEngine({ getItem: () => null }), 'both')
-  assert.equal(savedVoiceEngine({ getItem: () => 'vosk' }), 'vosk')
-})
-
-test('checks Vosk and Whisper before reporting fast plus stable as ready', async () => {
-  const loadedModels = []
+test('checks the bundled Whisper Base model before reporting offline fallback as ready', async () => {
   const requestedSpeechModels = []
   const ready = await checkRecognitionReadiness({
-    engine: 'both',
-    accent: 'africa',
+    engine: 'whisper',
     desktop: {
       getSpeechEngineStatus: async model => {
         requestedSpeechModels.push(model)
         return { available: true, modelKey: model }
       }
-    },
-    loadVosk: async url => loadedModels.push(url)
+    }
   })
 
   assert.equal(ready.available, true)
-  assert.deepEqual(requestedSpeechModels, ['tiny'])
-  assert.equal(loadedModels.length, 1)
-  assert.match(loadedModels[0], /en-in/)
+  assert.deepEqual(requestedSpeechModels, ['base'])
+  assert.match(ready.message, /Whisper Base offline ready/)
 })
 
-test('does not call fast plus accurate ready when Whisper Base is missing', async () => {
+test('does not call the offline fallback ready when Whisper Base is missing', async () => {
   const ready = await checkRecognitionReadiness({
-    engine: 'both-base',
-    accent: 'us',
+    engine: 'whisper',
     desktop: {
       getSpeechEngineStatus: async () => ({ available: false, modelKey: 'base', error: 'ggml-base.en.bin is missing' })
-    },
-    loadVosk: async () => true
+    }
   })
 
   assert.equal(ready.available, false)
   assert.match(ready.message, /ggml-base\.en\.bin is missing/)
 })
 
-test('falls back from unavailable optional engines to the bundled recommended engine', async () => {
+test('falls back from unavailable Deepgram to bundled Whisper without changing providers', async () => {
   const requestedSpeechModels = []
   const resolved = await resolveAvailableVoiceEngine({
-    engine: 'whisper-medium',
-    accent: 'us',
+    engine: 'deepgram',
     desktop: {
       getSpeechEngineStatus: async model => {
         requestedSpeechModels.push(model)
-        return model === 'medium'
-          ? { available: false, modelKey: 'medium', error: 'Medium English is not installed (ggml-medium.en.bin).' }
-          : { available: true, modelKey: model }
+        return { available: true, modelKey: model }
       }
     },
-    loadVosk: async () => true
+    deepgramApiKey: ''
   })
 
   assert.equal(resolved.fallback, true)
-  assert.equal(resolved.engine, 'both')
-  assert.deepEqual(requestedSpeechModels, ['medium', 'tiny'])
-  assert.match(resolved.message, /Whisper Medium/)
-  assert.match(resolved.message, /Balanced/)
+  assert.equal(resolved.engine, 'whisper')
+  assert.deepEqual(requestedSpeechModels, ['base'])
+  assert.match(resolved.message, /Deepgram/)
+  assert.match(resolved.message, /Whisper Base/)
 })
 
 test('requires a Deepgram API key for Enhanced Voice', async () => {

@@ -3,13 +3,9 @@ const path = require('node:path')
 const { MODELS } = require('../electron/offline-speech.cjs')
 
 const ROOT = path.resolve(__dirname, '..')
-const requiredWhisperModels = Object.values(MODELS).filter(model => model.required !== false)
-
 const required = [
-  ...['whisper-cli.exe', 'LICENSES.txt', ...requiredWhisperModels.map(model => model.file)]
-    .map(file => path.join(ROOT, 'vendor', 'whisper', file)),
-  ...['vosk-model-small-en-us-0.15.tar.gz', 'vosk-model-small-en-in-0.4.tar.gz', 'LICENSE.txt']
-    .map(file => path.join(ROOT, 'vendor', 'vosk', file))
+  ...['whisper-cli.exe', 'whisper-server.exe', 'LICENSES.txt', ...Object.values(MODELS).map(model => model.file)]
+    .map(file => path.join(ROOT, 'vendor', 'whisper', file))
 ]
 
 const missing = required.filter(file => !fs.existsSync(file))

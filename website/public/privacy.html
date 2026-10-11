@@ -29,10 +29,10 @@
   <main id="main">
 <div class="page">
     <h1>Privacy policy</h1>
-    <p class="lead">Last updated: 30 September 2026</p>
+    <p class="lead">Last updated: 10 October 2026</p>
 
     <p>VerseLuma is presentation software for churches: it shows Bible passages, song lyrics and other slides on projectors, stage screens and livestreams. This policy explains what information the VerseLuma desktop app handles and what happens to it.</p>
-    <p class="summary"><strong>In short: VerseLuma works on your computer. It does not send your information, your microphone audio or your church’s content to us or to anyone else.</strong></p>
+    <p class="summary"><strong>In short: VerseLuma keeps your church’s content on your computer. Offline Voice keeps microphone audio on the computer; Enhanced Voice sends microphone audio to Deepgram for transcription when you choose that mode.</strong></p>
 
     <h2>Information the app handles</h2>
     <h3>Your church’s content</h3>
@@ -41,8 +41,9 @@
     <h3>The microphone</h3>
     <p>If you turn on voice detection, VerseLuma listens to the microphone you choose so that it can recognise Bible references as they are spoken (for example “John chapter three, verse sixteen”).</p>
     <ul>
-      <li>Speech is turned into text <strong>on your computer</strong> by the built-in speech engines (Whisper and Vosk).</li>
-      <li>Audio and transcripts are <strong>not sent over the internet</strong> and are not recorded to disk.</li>
+      <li><strong>Whisper Base — offline fallback</strong> turns speech into text on your computer. Its audio is not sent over the internet.</li>
+      <li><strong>Enhanced Voice — Deepgram online</strong> streams microphone audio to Deepgram for transcription using the API key you provide. Deepgram returns transcript text to VerseLuma. Their handling of that data is governed by your Deepgram account and Deepgram’s terms and privacy policy.</li>
+      <li>VerseLuma does not intentionally record microphone audio to disk. Your Deepgram API key is stored on this computer.</li>
       <li>A short history of detected references may be kept on your computer to help you troubleshoot detection.</li>
       <li>You can turn voice detection off at any time; the app works fully without it.</li>
     </ul>

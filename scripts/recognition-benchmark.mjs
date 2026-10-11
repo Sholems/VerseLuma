@@ -1,6 +1,6 @@
 // Plays spoken phrases into the desktop app through a fake microphone and reports what it detects.
 //
-//   node scripts/recognition-benchmark.mjs --engine all       compare every offline engine the app exposes
+//   node scripts/recognition-benchmark.mjs --engine all       compare every voice engine the app exposes
 //   node scripts/recognition-benchmark.mjs --dev              use the development build (run `npm run build` first)
 //   node scripts/recognition-benchmark.mjs --engine whisper   compare one engine
 //   node scripts/recognition-benchmark.mjs --recordings DIR   use your own WAV recordings instead of synthetic speech
@@ -204,7 +204,7 @@ try {
 
   const ranked = summaries.filter(result => !result.skipped).sort((a, b) => b.accuracy - a.accuracy || a.engine.localeCompare(b.engine))
   if (ranked.length) {
-    console.log('\nOffline ranking:')
+    console.log('\nRecognition ranking:')
     for (const result of ranked) {
       console.log(`- ${result.engine}: ${result.correct}/${result.total} (${Math.round(result.accuracy * 100)}%)`)
     }

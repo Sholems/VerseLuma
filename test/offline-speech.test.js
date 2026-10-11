@@ -6,7 +6,7 @@ import path from 'node:path'
 import { createRequire } from 'node:module'
 
 const require = createRequire(import.meta.url)
-const { MODELS, OfflineSpeechService } = require('../electron/offline-speech.cjs')
+const { BIBLE_REFERENCE_PROMPT, MODELS, OfflineSpeechService } = require('../electron/offline-speech.cjs')
 const packageJson = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, '..', 'package.json'), 'utf8'))
 
 function makeSpeechFiles(files) {
@@ -17,61 +17,42 @@ function makeSpeechFiles(files) {
   return root
 }
 
-test('declares tiny and base Whisper models for offline recognition', () => {
-  assert.equal(MODELS.tiny.file, 'ggml-tiny.en-q5_1.bin')
-  assert.equal(MODELS.tinyFull.file, 'ggml-tiny.en.bin')
+test('declares only the bundled Whisper Base model for offline recognition', () => {
+  assert.deepEqual(Object.keys(MODELS), ['base'])
   assert.equal(MODELS.base.file, 'ggml-base.en.bin')
-  assert.equal(MODELS.small.file, 'ggml-small.en.bin')
-  assert.equal(MODELS.medium.file, 'ggml-medium.en.bin')
-  assert.equal(MODELS.largeTurbo.file, 'ggml-large-v3-turbo.bin')
+  assert.match(BIBLE_REFERENCE_PROMPT, /Bible book/)
+  assert.match(BIBLE_REFERENCE_PROMPT, /chapter and verse/)
 })
 
-test('reports requested model availability without mutating the selected model', async () => {
-  const appPath = makeSpeechFiles(['whisper-cli.exe', MODELS.tiny.file])
+test('reports bundled Whisper Base availability', async () => {
+  const appPath = makeSpeechFiles(['whisper-server.exe', MODELS.base.file])
   const service = new OfflineSpeechService({ isPackaged: false, appPath, resourcesPath: '' })
 
-  assert.equal((await service.start('tiny')).available, true)
-  const base = await service.start('base')
-  assert.equal(base.available, false)
+  const base = await service.start()
+  assert.equal(base.available, true)
   assert.equal(base.modelKey, 'base')
-  assert.match(base.error, /Base English needs a one-time download/)
-  assert.equal(base.downloadable, true)
-  assert.equal((await service.start()).modelKey, 'tiny')
+  assert.equal(base.downloadable, false)
 
   fs.rmSync(appPath, { recursive: true, force: true })
 })
 
-test('explains missing optional Whisper models without asking for reinstall', async () => {
-  const appPath = makeSpeechFiles(['whisper-cli.exe', MODELS.tiny.file])
+test('asks for reinstall when bundled Whisper Base is missing', async () => {
+  const appPath = makeSpeechFiles(['whisper-server.exe'])
   const service = new OfflineSpeechService({ isPackaged: false, appPath, resourcesPath: '' })
 
-  const medium = await service.start('medium')
-  assert.equal(medium.available, false)
-  assert.equal(medium.modelKey, 'medium')
-  assert.match(medium.error, /Medium English needs a one-time download \(about 1\.5 GB\)/)
-  assert.doesNotMatch(medium.error, /Reinstall/)
+  const base = await service.start()
+  assert.equal(base.available, false)
+  assert.match(base.error, /ggml-base\.en\.bin/)
+  assert.match(base.error, /Reinstall/)
 
   fs.rmSync(appPath, { recursive: true, force: true })
 })
 
-test('the installer carries the required model; the others are downloaded on demand', () => {
+test('the installer carries Whisper Base and no Vosk resource', () => {
   const whisperResource = packageJson.build.extraResources.find(resource => resource.to === 'whisper')
-  for (const model of Object.values(MODELS)) {
-    if (model.required !== false) {
-      assert.ok(whisperResource.filter.includes(model.file), `${model.file} should be copied into packaged builds`)
-      assert.ok(fs.existsSync(path.resolve(import.meta.dirname, '..', 'vendor', 'whisper', model.file)), `${model.file} should exist in vendor/whisper`)
-    } else {
-      assert.ok(!whisperResource.filter.includes(model.file), `${model.file} is downloaded on demand, not shipped`)
-    }
-  }
-})
-
-test('a downloaded model is found in the download folder', async () => {
-  const appPath = makeSpeechFiles(['whisper-cli.exe', MODELS.tiny.file])
-  const downloadDirectory = fs.mkdtempSync(path.join(os.tmpdir(), 'vl-dl-'))
-  fs.writeFileSync(path.join(downloadDirectory, MODELS.base.file), 'lmgg')
-  const service = new OfflineSpeechService({ isPackaged: false, appPath, resourcesPath: '', downloadDirectory })
-  assert.equal((await service.start('base')).available, true)
-  fs.rmSync(appPath, { recursive: true, force: true })
-  fs.rmSync(downloadDirectory, { recursive: true, force: true })
+  assert.ok(whisperResource.filter.includes(MODELS.base.file))
+  assert.ok(whisperResource.filter.includes('whisper-server.exe'))
+  assert.ok(fs.existsSync(path.resolve(import.meta.dirname, '..', 'vendor', 'whisper', MODELS.base.file)))
+  assert.ok(fs.existsSync(path.resolve(import.meta.dirname, '..', 'vendor', 'whisper', 'whisper-server.exe')))
+  assert.equal(packageJson.build.extraResources.some(resource => resource.to === 'vosk'), false)
 })

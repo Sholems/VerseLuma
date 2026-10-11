@@ -1,22 +1,13 @@
 const { spawn } = require('node:child_process')
-const { randomBytes } = require('node:crypto')
 const fs = require('node:fs')
-const os = require('node:os')
+const net = require('node:net')
 const path = require('node:path')
 
 const MODELS = {
-  tiny: { file: 'ggml-tiny.en-q5_1.bin', label: 'Tiny English Q5', threads: 1, required: true },
-  tinyFull: { file: 'ggml-tiny.en.bin', label: 'Tiny English', threads: 1, required: false },
-  base: { file: 'ggml-base.en.bin', label: 'Base English', threads: 2, required: false },
-  small: { file: 'ggml-small.en.bin', label: 'Small English', threads: 3, required: false },
-  medium: { file: 'ggml-medium.en.bin', label: 'Medium English', threads: 4, required: false },
-  largeTurbo: { file: 'ggml-large-v3-turbo.bin', label: 'Large v3 Turbo', threads: 4, required: false }
+  base: { file: 'ggml-base.en.bin', label: 'Base English', threads: 1, required: true }
 }
+const BIBLE_REFERENCE_PROMPT = 'Church sermon. Transcribe Bible book, chapter and verse exactly.'
 const MAX_AUDIO_BYTES = 2 * 1024 * 1024
-// Only Tiny Q5 ships in the installer. The others are downloaded once, when the operator chooses them, from the
-// official whisper.cpp model release, into the app's data folder; after that they work offline.
-const MODEL_SOURCE = 'https://huggingface.co/ggerganov/whisper.cpp/resolve/main/'
-const DOWNLOAD_MB = { tinyFull: 75, base: 142, small: 466, medium: 1500, largeTurbo: 1600 }
 
 function getWhisperDirectory({ isPackaged, resourcesPath, appPath }) {
   return isPackaged ? path.join(resourcesPath, 'whisper') : path.join(appPath, 'vendor', 'whisper')
@@ -36,134 +27,146 @@ function validatePcmWav(buffer) {
   }
 }
 
-function runProcess(executable, args, options, onSpawn) {
+function availablePort() {
   return new Promise((resolve, reject) => {
-    const child = spawn(executable, args, options)
-    onSpawn?.(child)
-    let output = ''
-    let diagnostics = ''
-    const timeout = setTimeout(() => {
-      child.kill()
-      reject(new Error('Offline transcription timed out.'))
-    }, 30_000)
+    const server = net.createServer()
+    server.unref()
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const port = server.address().port
+      server.close(error => error ? reject(error) : resolve(port))
+    })
+  })
+}
 
-    child.stdout.on('data', chunk => { output = `${output}${chunk}`.slice(-8000) })
-    child.stderr.on('data', chunk => { diagnostics = `${diagnostics}${chunk}`.slice(-8000) })
-    child.once('error', error => {
-      clearTimeout(timeout)
-      reject(error)
-    })
-    child.once('exit', code => {
-      clearTimeout(timeout)
-      if (code === 0) resolve(output)
-      else reject(new Error(`Offline speech engine stopped with code ${code}. ${diagnostics}`.trim()))
-    })
+function waitForServer(port, child, diagnostics, timeoutMs = 30_000) {
+  return new Promise((resolve, reject) => {
+    const deadline = Date.now() + timeoutMs
+    let timer = null
+    let settled = false
+    const finish = error => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      child.off('error', failed)
+      child.off('exit', exited)
+      if (error) reject(error)
+      else resolve()
+    }
+    const failed = error => finish(error)
+    const exited = code => finish(new Error(`Offline speech engine stopped with code ${code}. ${diagnostics()}`.trim()))
+    const probe = () => {
+      if (settled) return
+      const socket = net.createConnection({ host: '127.0.0.1', port })
+      socket.unref()
+      socket.once('connect', () => {
+        socket.destroy()
+        finish()
+      })
+      socket.once('error', () => {
+        socket.destroy()
+        if (Date.now() >= deadline) finish(new Error(`Offline speech engine did not start. ${diagnostics()}`.trim()))
+        else timer = setTimeout(probe, 100)
+      })
+    }
+    child.once('error', failed)
+    child.once('exit', exited)
+    probe()
   })
 }
 
 class OfflineSpeechService {
   constructor(options) {
     this.directory = getWhisperDirectory(options)
-    this.downloadDirectory = options.downloadDirectory || path.join(os.tmpdir(), 'verseluma-models')
-    this.downloads = new Map()
-    this.executable = path.join(this.directory, 'whisper-cli.exe')
-    this.setModel('tiny')
-    this.tempDirectory = path.join(os.tmpdir(), 'verseluma')
+    this.executable = path.join(this.directory, 'whisper-server.exe')
+    this.modelName = 'base'
+    this.model = this.modelPath()
     this.queue = Promise.resolve()
-    this.activeProcess = null
+    this.serverProcess = null
+    this.serverPort = null
+    this.serverPromise = null
+    this.activeAbort = null
+    this.stopping = false
     this.lastError = ''
   }
 
-  // 'tiny' is quickest; 'base' is noticeably more accurate and needs a Core i5 or better.
-  setModel(name) {
-    const choice = MODELS[name] ? name : 'tiny'
-    this.modelName = choice
-    this.model = this.modelPath(choice)
-    return choice
+  modelPath() {
+    return path.join(this.directory, MODELS.base.file)
   }
 
-  // A model shipped with VerseLuma, or one downloaded earlier.
-  modelPath(name) {
-    const file = MODELS[name].file
-    const bundled = path.join(this.directory, file)
-    if (fs.existsSync(bundled)) return bundled
-    return path.join(this.downloadDirectory, file)
-  }
-
-  // Downloads a model once; onProgress({ received, total }). Resolves when it is ready to use.
-  download(name, onProgress = () => {}) {
-    if (!MODELS[name] || !DOWNLOAD_MB[name]) return Promise.reject(new Error('That speech model cannot be downloaded.'))
-    if (this.downloads.has(name)) return this.downloads.get(name)
-    const work = (async () => {
-      const target = path.join(this.downloadDirectory, MODELS[name].file)
-      if (fs.existsSync(target)) return { ready: true, file: target }
-      await fs.promises.mkdir(this.downloadDirectory, { recursive: true })
-      const partial = `${target}.part`
-      const response = await fetch(MODEL_SOURCE + MODELS[name].file)
-      if (!response.ok || !response.body) throw new Error(`The download failed (${response.status}). Check the internet connection and try again.`)
-      const total = Number(response.headers.get('content-length')) || DOWNLOAD_MB[name] * 1024 * 1024
-      const file = fs.createWriteStream(partial)
-      let received = 0
-      let lastReport = 0
-      try {
-        for await (const chunk of response.body) {
-          received += chunk.length
-          if (!file.write(chunk)) await new Promise(resolve => file.once('drain', resolve))
-          if (Date.now() - lastReport > 400) { lastReport = Date.now(); onProgress({ received, total }) }
-        }
-        await new Promise((resolve, reject) => file.end(error => error ? reject(error) : resolve()))
-      } catch (error) {
-        file.destroy()
-        await fs.promises.rm(partial, { force: true })
-        throw new Error(`The download stopped: ${error.message}`)
-      }
-      // A whisper.cpp model starts with the bytes "lmgg".
-      const handle = await fs.promises.open(partial, 'r')
-      const head = Buffer.alloc(4)
-      await handle.read(head, 0, 4, 0)
-      await handle.close()
-      if (received < 1024 * 1024 || head.toString('ascii') !== 'lmgg') {
-        await fs.promises.rm(partial, { force: true })
-        throw new Error('The downloaded file is not a speech model. Try again later.')
-      }
-      await fs.promises.rename(partial, target)
-      onProgress({ received, total: received })
-      if (name === this.modelName) this.model = target
-      return { ready: true, file: target }
-    })()
-    this.downloads.set(name, work)
-    work.finally(() => this.downloads.delete(name)).catch(() => {})
-    return work
-  }
-
-  async start(name = this.modelName) {
-    const modelName = MODELS[name] ? name : this.modelName
-    const modelPath = this.modelPath(modelName)
+  async start() {
+    const modelPath = this.modelPath()
     const executableAvailable = fs.existsSync(this.executable)
     const modelAvailable = fs.existsSync(modelPath)
     const available = executableAvailable && modelAvailable
     const missing = [
-      executableAvailable ? null : 'whisper-cli.exe',
-      modelAvailable ? null : MODELS[modelName].file
+      executableAvailable ? null : 'whisper-server.exe',
+      modelAvailable ? null : MODELS.base.file
     ].filter(Boolean)
-    let error = null
-    if (!available) {
-      const model = MODELS[modelName]
-      error = !executableAvailable || model.required !== false
-        ? `Offline speech files are missing (${missing.join(', ')}). Reinstall VerseLuma.`
-        : `${model.label} needs a one-time download (about ${DOWNLOAD_MB[modelName] >= 1000 ? `${(DOWNLOAD_MB[modelName] / 1000).toFixed(1)} GB` : `${DOWNLOAD_MB[modelName]} MB`}).`
-    }
-    if (!available && modelName === this.modelName) this.lastError = error
+    const error = available ? null : `Offline speech files are missing (${missing.join(', ')}). Reinstall VerseLuma.`
+    if (!available) this.lastError = error
     return {
       available,
       engine: 'Whisper.cpp',
-      model: MODELS[modelName].label,
-      modelKey: modelName,
-      modelFile: MODELS[modelName].file,
-      downloadable: !modelAvailable && executableAvailable && Boolean(DOWNLOAD_MB[modelName]),
-      downloadMb: DOWNLOAD_MB[modelName] || 0,
+      model: MODELS.base.label,
+      modelKey: 'base',
+      modelFile: MODELS.base.file,
+      downloadable: false,
+      downloadMb: 0,
       error
     }
+  }
+
+  async warmup() {
+    const status = await this.start()
+    if (!status.available) throw new Error(status.error)
+    await this.ensureServer()
+    return status
+  }
+
+  async ensureServer() {
+    if (this.serverProcess && this.serverPort) return this.serverPort
+    if (this.serverPromise) return this.serverPromise
+    this.stopping = false
+    this.serverPromise = this.launchServer().catch(error => {
+      this.lastError = error.message
+      this.serverProcess = null
+      this.serverPort = null
+      this.serverPromise = null
+      throw error
+    })
+    return this.serverPromise
+  }
+
+  async launchServer() {
+    const port = await availablePort()
+    let diagnostics = ''
+    const child = spawn(this.executable, [
+      '--host', '127.0.0.1',
+      '--port', String(port),
+      '--model', this.model,
+      '--language', 'en',
+      '--threads', String(MODELS[this.modelName].threads),
+      '--audio-ctx', '256',
+      '--prompt', BIBLE_REFERENCE_PROMPT
+    ], {
+      cwd: this.directory,
+      windowsHide: true,
+      stdio: ['ignore', 'ignore', 'pipe']
+    })
+    this.serverProcess = child
+    child.stderr.on('data', chunk => { diagnostics = `${diagnostics}${chunk}`.slice(-8000) })
+    child.once('exit', code => {
+      if (this.serverProcess !== child) return
+      this.serverProcess = null
+      this.serverPort = null
+      this.serverPromise = null
+      if (!this.stopping && code !== 0) this.lastError = `Offline speech engine stopped with code ${code}. ${diagnostics}`.trim()
+    })
+    await waitForServer(port, child, () => diagnostics)
+    this.serverPort = port
+    this.lastError = ''
+    return port
   }
 
   async transcribe(value) {
@@ -177,54 +180,41 @@ class OfflineSpeechService {
   async transcribeSegment(buffer) {
     const status = await this.start()
     if (!status.available) throw new Error(status.error)
-
-    await fs.promises.mkdir(this.tempDirectory, { recursive: true })
-    const id = randomBytes(12).toString('hex')
-    const audioPath = path.join(this.tempDirectory, `${id}.wav`)
-    const outputBase = path.join(this.tempDirectory, id)
-    const transcriptPath = `${outputBase}.txt`
-    await fs.promises.writeFile(audioPath, buffer)
-
-    // Measured on a dual-core i5 laptop: 1 thread ~3s, 2 threads ~3-4s, 4 threads ~13-17s per segment.
-    // Extra threads fight the operator window for CPU, so keep a single thread.
-    const threads = MODELS[this.modelName].threads
-    const args = [
-      '--model', this.model,
-      '--file', audioPath,
-      '--language', 'en',
-      '--no-timestamps',
-      '--no-prints',
-      '--threads', String(threads),
-      '--audio-ctx', '256',
-      '--output-txt',
-      '--output-file', outputBase
-    ]
-
+    const port = await this.ensureServer()
+    const form = new FormData()
+    form.append('file', new Blob([buffer], { type: 'audio/wav' }), 'speech.wav')
+    form.append('response_format', 'json')
+    this.activeAbort = new AbortController()
+    const timeout = setTimeout(() => this.activeAbort?.abort(new Error('Offline transcription timed out.')), 30_000)
     try {
-      const output = await runProcess(this.executable, args, {
-        cwd: this.directory,
-        windowsHide: true,
-        stdio: ['ignore', 'pipe', 'pipe']
-      }, child => { this.activeProcess = child })
-      const fileText = fs.existsSync(transcriptPath) ? await fs.promises.readFile(transcriptPath, 'utf8') : ''
-      return { text: (fileText || output).replace(/\s+/g, ' ').trim() }
+      const response = await fetch(`http://127.0.0.1:${port}/inference`, {
+        method: 'POST',
+        body: form,
+        signal: this.activeAbort.signal
+      })
+      if (!response.ok) throw new Error(`Offline speech engine returned HTTP ${response.status}.`)
+      const result = await response.json()
+      return { text: String(result?.text || '').replace(/\s+/g, ' ').trim() }
     } finally {
-      this.activeProcess = null
-      await Promise.allSettled([
-        fs.promises.rm(audioPath, { force: true }),
-        fs.promises.rm(transcriptPath, { force: true })
-      ])
+      clearTimeout(timeout)
+      this.activeAbort = null
     }
   }
 
   stop() {
-    if (this.activeProcess && !this.activeProcess.killed) this.activeProcess.kill()
-    this.activeProcess = null
+    this.stopping = true
+    this.activeAbort?.abort()
+    this.activeAbort = null
+    if (this.serverProcess && !this.serverProcess.killed) this.serverProcess.kill()
+    this.serverProcess = null
+    this.serverPort = null
+    this.serverPromise = null
   }
 }
 
 module.exports = {
-  MODEL_NAME: MODELS.tiny.file,
+  BIBLE_REFERENCE_PROMPT,
+  MODEL_NAME: MODELS.base.file,
   MODELS,
   OfflineSpeechService,
   getWhisperDirectory,

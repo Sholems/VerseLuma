@@ -89,20 +89,18 @@ export function operatorLayout({ desktop, topbarLogo }) {
           </div>
           <div class="meter-row"><span class="field-label">Level</span><div id="audioMeter" class="audio-meter" role="meter" aria-label="Audio input level" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i id="audioLevel"></i></div><button id="refreshAudio" class="link-button" type="button">Refresh</button></div>
           <div class="row"><button id="soundCheck" class="button" type="button">Sound check (8 s)</button></div>
-          ${desktop?.isDesktop ? `<label class="field"><span class="field-label">Preacher's accent</span><select id="accent"><option value="africa">African English support (India-trained model)</option><option value="us">American / general English</option></select></label>
-          <label class="field"><span class="field-label">Recognition engine</span><select id="engine">${voiceEngineOptions()}</select></label>
-          <button id="downloadModel" class="button" type="button" hidden>Download</button>
+          ${desktop?.isDesktop ? `<label class="field"><span class="field-label">Recognition engine</span><select id="engine">${voiceEngineOptions()}</select></label>
           <div id="deepgramSettings" class="voice-provider-settings" hidden>
             <label class="field"><span class="field-label">Deepgram API key</span><input id="deepgramKey" type="password" placeholder="Paste your Deepgram key" autocomplete="off"></label>
             <label class="field"><span class="field-label">Deepgram model</span><select id="deepgramModel">${deepgramModelOptions()}</select></label>
-            <p class="hint">Enhanced Voice uses internet and your own Deepgram account. Offline recognition remains available without it.</p>
+            <p class="hint">Enhanced Voice uses internet and your own Deepgram account. If the connection drops, VerseLuma continues with bundled Whisper Base offline.</p>
           </div>` : ''}
           <label class="switch"><input type="checkbox" id="pauseDuringSongs" checked><span></span>Pause voice detection while a song is live</label>
         </details>
 
         <section class="group">
           <label class="field"><span class="field-label">When a passage is detected</span>
-            <select id="autoMode"><option value="smart">Smart — sure ones go live after 3 seconds (recommended)</option><option value="confirm">Wait for me to send it live</option><option value="countdown">Send live after 5 seconds</option><option value="automatic">Send live immediately</option></select>
+            <select id="autoMode"><option value="smart">Smart — sure ones go live after 1 second (recommended)</option><option value="confirm">Wait for me to send it live</option><option value="countdown">Send live after 5 seconds</option><option value="automatic">Send live immediately</option></select>
           </label>
         </section>
       </div>

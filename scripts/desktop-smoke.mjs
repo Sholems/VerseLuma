@@ -11,7 +11,7 @@ const synthesis = spawnSync('powershell.exe', ['-NoProfile', '-Command', [
   'Add-Type -AssemblyName System.Speech',
   '$synth = New-Object System.Speech.Synthesis.SpeechSynthesizer',
   `$synth.SetOutputToWaveFile('${speechSample.replaceAll("'", "''")}')`,
-  "$synth.Speak('John chapter three verse sixteen')",
+  `$synth.SpeakSsml('<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="en-US"><break time="800ms"/>John chapter three verse sixteen<break time="800ms"/></speak>')`,
   '$synth.Dispose()'
 ].join('; ')], { encoding: 'utf8', windowsHide: true })
 if (synthesis.status !== 0) throw new Error(`Could not create offline speech sample: ${synthesis.stderr}`)

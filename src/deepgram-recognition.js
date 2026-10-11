@@ -32,7 +32,8 @@ export function createDeepgramUrl({ model = DEFAULT_DEEPGRAM_MODEL, sampleRate =
     interim_results: 'true',
     smart_format: 'true',
     numerals: 'true',
-    // A phrase is finished after 300 ms of quiet (preachers rarely pause long).
+    // The local interim settler covers server finalization latency. UtteranceEnd is not
+    // requested because VerseLuma consumes Results and Deepgram rejects unsupported low values.
     endpointing: '300'
   })
   // Nova-3 takes keyterms; Nova-2 the older "keywords".
@@ -61,6 +62,42 @@ export function parseDeepgramMessage(data) {
     words: Array.isArray(alternative.words)
       ? alternative.words.map(item => ({ word: String(item.word || ''), conf: Number(item.confidence) })).filter(item => item.word && Number.isFinite(item.conf))
       : null
+  }
+}
+
+// Deepgram can show a correct terminal interim reference before its server-side endpoint event arrives.
+// This short local quiet window lets VerseLuma act on that text without waiting several more seconds.
+export class DeepgramInterimSettler {
+  constructor({
+    delayMs = 320,
+    onSettled = () => {},
+    setTimer = globalThis.setTimeout,
+    clearTimer = globalThis.clearTimeout
+  } = {}) {
+    this.delayMs = delayMs
+    this.onSettled = onSettled
+    this.setTimer = setTimer
+    this.clearTimer = clearTimer
+    this.timer = null
+    this.version = 0
+  }
+
+  push(text, words = null) {
+    this.clear()
+    const transcript = String(text || '').trim()
+    if (!transcript) return
+    const version = this.version
+    this.timer = this.setTimer(() => {
+      if (version !== this.version) return
+      this.timer = null
+      this.onSettled(transcript, words)
+    }, this.delayMs)
+  }
+
+  clear() {
+    this.version += 1
+    if (this.timer !== null) this.clearTimer(this.timer)
+    this.timer = null
   }
 }
 

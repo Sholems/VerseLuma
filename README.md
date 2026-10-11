@@ -77,12 +77,12 @@ The browser development version is still available with `npm run dev`.
 
 Connect an auxiliary output from the church mixer to the presentation computer through a USB audio interface. Choose that interface in **Audio input**, then use **Test input** to confirm that its signal reaches the app. A clean mixer feed will recognise speech better than the laptop's built-in microphone.
 
-The selected input feeds the offline speech engine directly, and quiet inputs are boosted automatically. Two engines are available under **Recognition engine**:
+The selected input feeds the chosen recognition engine directly, and quiet inputs are boosted automatically. Two modes are available under **Recognition engine**:
 
-- **Bible words only (recommended)** uses the bundled Vosk model. It listens only for book names, numbers and words such as "chapter", "verse" and "to", and ignores everything else. This is fast, works continuously, and catches references far more reliably on ordinary laptops. The transcript is rough: it shows the Bible words and common words it heard.
-- **Full transcript** uses the bundled Whisper.cpp engine. It writes down everything that is said, but is slower and much less accurate at catching references.
+- **Enhanced Voice - Deepgram online** is the recommended live-service mode. It uses the church's own Deepgram API key, acts on stable interim references without waiting for server finalization, and sends high-confidence detections after a one-second safety beat in Smart mode.
+- **Whisper Base - offline fallback** is bundled with the installer and runs entirely on the presentation computer. It starts automatically if Deepgram is unavailable, and it can also be selected as the normal engine for venues without internet.
 
-Both run locally without an internet connection. The first time the Vosk engine starts, it unpacks its model, which can take a little while; later starts are quick.
+Deepgram needs an internet connection and sends microphone audio to Deepgram for transcription. Whisper needs no internet connection and does not send microphone audio away from the computer.
 
 If the app closes unexpectedly, diagnostics are saved in `%APPDATA%\VerseLuma\logs\app.log`. The previous log is kept as `app.previous.log` after the log reaches 1 MB.
 
@@ -94,7 +94,7 @@ Record yourself reading references into the service microphone (16-bit WAV). Nam
 node scripts/recognition-benchmark.mjs --recordings "C:\Users\You\Recordings"
 ```
 
-Add `--engine whisper` to compare the Whisper engine. Without `--recordings`, the script uses synthetic Windows speech.
+Use `--engine whisper` to test the bundled offline engine. Deepgram benchmarking requires an API key in the test profile. Without `--recordings`, the script uses synthetic Windows speech.
 
 ## Voice workflow
 
@@ -103,7 +103,7 @@ Add `--engine whisper` to compare the Whisper engine. Without `--recordings`, th
 3. Click **Start listening**.
 4. When a reference is detected, it appears on **Preview**. Check it, then press **Enter** to send it live, or let the countdown finish.
 
-Voice recognition, the Bible database, manual search, settings and projector presentation all work offline. The first startup can take a few seconds while the local speech model is loaded into memory.
+Whisper voice recognition, the Bible database, manual search, settings and projector presentation all work offline. The first Whisper startup can take a few seconds while the local speech model is loaded into memory.
 
 ## Licence
 

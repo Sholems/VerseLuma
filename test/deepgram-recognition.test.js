@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  DeepgramInterimSettler,
   DeepgramRecognitionController,
   createDeepgramUrl,
   encodeLinear16,
@@ -101,6 +102,52 @@ test('lower latency: 16 kHz audio, short endpointing and Bible keyterms', async 
   const nova3 = new URL(createDeepgramUrl({ model: 'nova-3' }))
   assert.equal(nova3.searchParams.get('sample_rate'), String(DEEPGRAM_SAMPLE_RATE))
   assert.equal(nova3.searchParams.get('endpointing'), '300')
+  assert.equal(nova3.searchParams.has('utterance_end_ms'), false)
   assert.ok(nova3.searchParams.getAll('keyterm').includes('Philippians'))
   assert.ok(new URL(createDeepgramUrl({ model: 'nova-2' })).searchParams.getAll('keywords').includes('Habakkuk'))
+})
+
+test('settles a terminal interim reference locally without waiting for Deepgram finalization', () => {
+  let scheduled = null
+  let scheduledAfter = null
+  const settled = []
+  const controller = new DeepgramInterimSettler({
+    delayMs: 320,
+    setTimer: (callback, delay) => {
+      scheduled = callback
+      scheduledAfter = delay
+      return 1
+    },
+    clearTimer: () => {},
+    onSettled: (text, words) => settled.push({ text, words })
+  })
+  const words = [{ word: 'John', conf: 0.97 }]
+
+  controller.push('John 3:16', words)
+  assert.equal(scheduledAfter, 320)
+  assert.deepEqual(settled, [])
+  scheduled()
+  assert.deepEqual(settled, [{ text: 'John 3:16', words }])
+})
+
+test('new interim speech replaces the pending local settlement', () => {
+  const scheduled = []
+  const cancelled = []
+  const settled = []
+  const controller = new DeepgramInterimSettler({
+    setTimer: callback => {
+      scheduled.push(callback)
+      return scheduled.length
+    },
+    clearTimer: id => cancelled.push(id),
+    onSettled: text => settled.push(text)
+  })
+
+  controller.push('John 3', null)
+  controller.push('John 3:16', null)
+  scheduled[0]()
+  scheduled[1]()
+
+  assert.deepEqual(cancelled, [1])
+  assert.deepEqual(settled, ['John 3:16'])
 })

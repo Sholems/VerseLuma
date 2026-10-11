@@ -1,6 +1,7 @@
 {
   "name": "verseluma",
-  "version": "0.12.9",
+  "version": "0.13.1",
+  "buildVersion": "0.13.1.0",
   "private": true,
   "description": "Voice-assisted Bible scripture presentation for live church services",
   "author": "VerseLuma",
@@ -34,13 +35,7 @@
     "kjv": "1.0.0",
     "pdfjs-dist": "^6.3.289",
     "qrcode-generator": "^2.0.4",
-    "vite": "^7.1.7",
-    "vosk-browser": "^0.0.8"
-  },
-  "overrides": {
-    "vosk-browser": {
-      "uuid": "^11.1.1"
-    }
+    "vite": "^7.1.7"
   },
   "build": {
     "appId": "org.verseluma.desktop",
@@ -62,17 +57,9 @@
         "filter": [
           "*.dll",
           "whisper-cli.exe",
-          "ggml-tiny.en-q5_1.bin",
+          "whisper-server.exe",
+          "ggml-base.en.bin",
           "LICENSES.txt"
-        ]
-      },
-      {
-        "from": "vendor/vosk",
-        "to": "vosk",
-        "filter": [
-          "vosk-model-small-en-us-0.15.tar.gz",
-          "vosk-model-small-en-in-0.4.tar.gz",
-          "LICENSE*"
         ]
       },
       {

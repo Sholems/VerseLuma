@@ -65,7 +65,7 @@ export function scoreDetection({ reference, meta = {}, source = 'final', wordCon
   return { score: clamped, level: confidenceLevel(clamped), reasons }
 }
 
-// Average engine confidence for the words of the reference (Vosk gives [{ word, conf }] for a finished phrase).
+// Average engine confidence for the words of the reference (Deepgram gives [{ word, conf }]).
 export function averageWordConfidence(words, heardText) {
   if (!Array.isArray(words) || !words.length) return null
   const wanted = new Set(String(heardText || '').split(/\s+/).filter(Boolean))

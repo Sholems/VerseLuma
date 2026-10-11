@@ -1,13 +1,13 @@
 # VerseLuma Privacy Policy
 
-_Last updated: 30 September 2026_
+_Last updated: 10 October 2026_
 
 VerseLuma is presentation software for churches: it shows Bible passages, song lyrics and other slides on
 projectors, stage screens and livestreams. This policy explains what information the VerseLuma desktop app handles
 and what happens to it.
 
-**In short: VerseLuma works on your computer. It does not send your information, your microphone audio or your
-church's content to us or to anyone else.**
+**In short: VerseLuma keeps your church's content on your computer. Offline Voice keeps microphone audio on the
+computer; Enhanced Voice sends microphone audio to Deepgram for transcription when you choose that mode.**
 
 ## Information the app handles
 
@@ -19,8 +19,9 @@ computer, in VerseLuma's data folder. We do not receive a copy. Backups you make
 If you turn on voice detection, VerseLuma listens to the microphone you choose so that it can recognise Bible
 references as they are spoken (for example "John chapter three, verse sixteen").
 
-- Speech is turned into text **on your computer** by the built-in speech engines (Whisper and Vosk).
-- Audio and transcripts are **not sent over the internet** and are not recorded to disk.
+- **Whisper Base - offline fallback** turns speech into text on your computer. Its audio is not sent over the internet.
+- **Enhanced Voice - Deepgram online** streams microphone audio to Deepgram for transcription using the API key you provide. Deepgram returns transcript text to VerseLuma. Their handling of that data is governed by your Deepgram account and Deepgram's terms and privacy policy.
+- VerseLuma does not intentionally record microphone audio to disk. Your Deepgram API key is stored on this computer.
 - A short history of detected references may be kept on your computer to help you troubleshoot detection.
 - You can turn voice detection off at any time; the app works fully without it.
 

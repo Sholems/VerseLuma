@@ -96,7 +96,7 @@ function record(entry) {
 }
 
 // A detection from the voice controller: judge it, then preview it, send it live, or hold it back.
-async function handleDetection(found, { source, words = null, text = '', engine = 'vosk', mode = engine, heardAt = Date.now() }) {
+async function handleDetection(found, { source, words = null, text = '', engine = 'whisper', mode = engine, heardAt = Date.now() }) {
   if (!found) return false
   if (found.waiting) {
     if (source === 'final') record({ heard: text, reference: found.heard, outcome: 'waiting', why: 'Heard a chapter; waiting to see if a verse follows.' })
@@ -119,7 +119,7 @@ async function handleDetection(found, { source, words = null, text = '', engine 
   const repeated = source === 'final' && (confirmsPreview || log.some(entry => entry.key === key && entry.source === 'final' && Date.now() - entry.time < REPEAT_MS))
   if (!correction && key === app.previewReference() && !confirmsPreview) return false
   const confidence = scoreDetection({ reference: parsed, meta, source, wordConfidence: averageWordConfidence(words, heardReference || meta.heard), context, correction, repeated, relative, resolvedBook })
-  const requiresConfirmation = (mode.startsWith('both') && engine === 'vosk' && !correction) || found.quote
+  const requiresConfirmation = Boolean(found.quote)
   const base = { heard: text, reference: parsed.reference, parsed, key, book: parsed.book, confidence, source, engine, mode, alternatives: alternativesFor(parsed, meta) }
 
   if (!passage.length) {
@@ -131,7 +131,7 @@ async function handleDetection(found, { source, words = null, text = '', engine 
     if (source !== 'partial') record({ ...base, outcome: 'ignored', why: `Too unsure to show (${confidence.score}%). ${confidence.reasons.filter(reason => reason.startsWith('-')).join('; ')}` })
     return false
   }
-  const result = app.showVoiceDetection(parsed, { confidence, correction, sinceAutoLive: Date.now() - lastAutoLive, requiresConfirmation, confirmationReason: found.quote ? 'quote' : 'fast' })
+  const result = app.showVoiceDetection(parsed, { confidence, correction, sinceAutoLive: Date.now() - lastAutoLive, requiresConfirmation })
   if (result.live && app.state.autoMode === 'automatic') lastAutoLive = Date.now()
   // Heard → on screen: now if it went live, or after the countdown.
   const latency = result.live ? (Date.now() - heardAt) / 1000 : result.seconds ? (Date.now() - heardAt) / 1000 + result.seconds : null
@@ -252,7 +252,7 @@ export function setupVoice() {
       app.updateFollow()
       app.updateHealth?.()
     },
-    onSamples: (samples, sampleRate) => app.followRecognizer.append(samples, sampleRate)
+    onTranscript: (text, final) => app.hearFollowTranscript(text, final)
   })
 
   app.$('#voiceLog').addEventListener('click', event => {

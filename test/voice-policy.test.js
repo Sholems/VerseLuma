@@ -5,18 +5,8 @@ import { decideVoiceAction } from '../src/voice-policy.js'
 const high = { level: 'high', score: 91 }
 const medium = { level: 'medium', score: 68 }
 
-test('holds fast recognition in combined mode until accurate confirmation arrives', () => {
-  const decision = decideVoiceAction({ confidence: high, autoMode: 'automatic', requiresConfirmation: true })
-
-  assert.deepEqual(decision, {
-    action: 'preview',
-    held: true,
-    why: 'Fast recognition put this on Preview. Waiting for accurate confirmation before sending it live.'
-  })
-})
-
 test('explains why quoted Bible text waits for confirmation', () => {
-  const decision = decideVoiceAction({ confidence: high, autoMode: 'automatic', requiresConfirmation: true, confirmationReason: 'quote' })
+  const decision = decideVoiceAction({ confidence: high, autoMode: 'automatic', requiresConfirmation: true })
 
   assert.deepEqual(decision, {
     action: 'preview',
@@ -37,9 +27,9 @@ test('keeps weaker detections on preview', () => {
   assert.equal(decision.held, true)
 })
 
-test('smart mode: very sure detections go live after 1 second, sure ones after 3', async () => {
+test('smart mode: every high-confidence detection goes live after 1 second', async () => {
   const { decideVoiceAction } = await import('../src/voice-policy.js')
   assert.equal(decideVoiceAction({ confidence: { level: 'high', score: 97 }, autoMode: 'smart' }).seconds, 1)
-  assert.equal(decideVoiceAction({ confidence: { level: 'high', score: 88 }, autoMode: 'smart' }).seconds, 3)
+  assert.equal(decideVoiceAction({ confidence: { level: 'high', score: 88 }, autoMode: 'smart' }).seconds, 1)
   assert.equal(decideVoiceAction({ confidence: { level: 'high', score: 97 }, autoMode: 'countdown' }).seconds, undefined)
 })
